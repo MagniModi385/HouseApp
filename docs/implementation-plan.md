@@ -28,21 +28,23 @@
                                 │
                     ┌───────────┴────────────┐
                     │                        │
-              PostgreSQL (RDS)           AWS S3 (images)
+              PostgreSQL (Docker)      AWS S3 (images)
 ```
 
 ---
 
 ## 2. Model Recommendations
 
-| Task | Primary (OpenRouter) | Fallback (Fireworks) | Notes |
-|------|---------------------|----------------------|-------|
-| **Vision / Component detection** | `meta-llama/llama-3.2-11b-vision-instruct` | `accounts/fireworks/models/llama-v3p2-11b-vision-instruct` | Cheap, JSON-structured output |
-| **Exterior/quality guardrails** | `google/gemini-flash-1.5` via OpenRouter | `accounts/fireworks/models/llama-v3p2-11b-vision-instruct` | Fast classification + refusal reasoning |
-| **Image generation (redesign)** | `blackforestlabs/flux-dev` via OpenRouter | `accounts/fireworks/models/flux-1-dev` | High-quality architectural render |
-| **Report summarization** | `openai/gpt-4o-mini` | `accounts/fireworks/models/llama-v3p1-8b-instruct` | Material rationale text |
+| Task | Primary (OpenRouter free) | Notes |
+|------|---------------------------|-------|
+| **Vision / Component detection** | `nvidia/nemotron-3.5-super-vl:free` | 120B MoE multimodal; accepts images + text; returns JSON with prompts |
+| **Exterior/quality guardrails** | `nvidia/nemotron-3.5-super-vl:free` | Same vision model used for quality, safety, and exterior classification |
+| **Image generation (redesign)** | `recraft/recraft-v4.1-flash-v2` (cheapest on OpenRouter, ~$0.007/image) OR fallback overlay | Free image generation is not available on OpenRouter/Fireworks; use the cheapest paid model or the deterministic fallback renderer |
+| **Report summarization / JSON reasoning** | `nvidia/nemotron-3-ultra-550b-a55b:free` | 550B MoE; very strong for structured output and text reasoning |
 
-> **Fallback path:** If AI generation fails (rate limit, policy, or poor result), the backend switches to a deterministic **overlay/mock renderer**: segments from vision are color-mapped to selected materials, blended onto the original image with Pillow, and returned as the redesigned preview.
+> **Free-tier limits on OpenRouter:** free model IDs end in `:free` and are capped at 20 requests/minute and 50 requests/day until the account has purchased at least $10 of credits (then 1,000/day). Failed requests count toward the daily cap. Plan the fallback renderer so the demo works even when free limits are hit.
+>
+> **Fallback path:** If AI generation fails (rate limit, policy, cost, or poor result), the backend switches to a deterministic **overlay/mock renderer**: segments from vision are color-mapped to selected materials, blended onto the original image with Pillow, and returned as the redesigned preview.
 
 ---
 
@@ -57,11 +59,13 @@ All uploaded images pass three gates before being accepted into the redesign pip
    - Max file size: 10 MB
 
 2. **Content safety gate**
-   - OpenRouter/Fireworks vision model prompt: *"Is this image safe for work and suitable for a family-friendly home renovation tool? Respond with JSON: `{safe: bool, reason: string}`".*
+   - Model: `nvidia/nemotron-3.5-super-vl:free` via OpenRouter.
+   - Prompt: *"Is this image safe for work and suitable for a family-friendly home renovation tool? Respond with JSON: `{safe: bool, reason: string}`".*
    - Reject NSFW, violence, text-heavy ads, watermarked stock photos
 
 3. **Exterior/house relevance gate**
-   - Vision model prompt: *"Is this a clear exterior photograph of a standalone house or villa? Identify visible structure components. Return JSON: `{is_exterior: bool, components: [...], confidence: 0-1}`".*
+   - Model: `nvidia/nemotron-3.5-super-vl:free` via OpenRouter.
+   - Prompt: *"Is this a clear exterior photograph of a standalone house or villa? Identify visible structure components. Return JSON: `{is_exterior: bool, components: [...], confidence: 0-1}`".*
    - Reject interiors, sketches, empty lots, vehicles-only
 
 All guardrails return structured error codes so the UI can show helpful messages.
@@ -219,6 +223,7 @@ Once an image is validated, the next phase uses its S3 URL and `image_id` to det
 ```
 
 **Prompt Template (Vision)**
+- Model: `nvidia/nemotron-3.5-super-vl:free` via OpenRouter.
 ```
 Analyze the attached exterior house image. Identify the components:
 wall, window, balcony, pillar, parapet, gate, roof_edge.
@@ -311,6 +316,7 @@ Assigned materials and quantities are used by the cost engine and AI redesign.
 ```
 
 **AI Image Generation Prompt**
+- Model: `recraft/recraft-v4.1-flash-v2` via OpenRouter (cheapest option; no free image-generation model is currently available).
 ```
 Redraw the attached house exterior using the following materials:
 - Walls: {material_name}, {color/texture}
@@ -470,8 +476,7 @@ CI green; ready for production build and AWS deployment.
 
 **Deliverables**
 - Docker images pushed to Amazon ECR.
-- Backend running on ECS Fargate or EC2.
-- RDS PostgreSQL instance.
+- Backend running on ECS Fargate or EC2 (single container includes FastAPI + PostgreSQL, or use separate containers with Docker Compose on EC2).
 - S3 bucket for images.
 - Frontend hosted on AWS Amplify.
 
@@ -486,13 +491,13 @@ CI green; ready for production build and AWS deployment.
                           │
 ┌─────────────────────────▼─────────────────────────────────────┐
 │              Application Load Balancer + ECS Fargate       │
-│                       FastAPI API                             │
+│                    FastAPI + PostgreSQL                       │
 └─────────────────────────┬─────────────────────────────────────┘
                           │
-            ┌─────────────┼─────────────┐
-            │             │             │
-          RDS          ElastiCache     S3
-       PostgreSQL    (optional cache)  Images
+            ┌─────────────┴─────────────┐
+            │                           │
+       ElastiCache (optional)         S3
+       Cache                             Images
 ```
 
 **Amplify Hosting Notes**
@@ -503,13 +508,12 @@ CI green; ready for production build and AWS deployment.
 **Key AWS Resources**
 - **ECR:** Store Docker images.
 - **ECS/Fargate:** Run backend containers.
-- **RDS:** PostgreSQL database.
 - **S3:** Image storage with lifecycle rules.
 - **Amplify:** Frontend CI/CD and hosting.
 
 **Monitoring**
 - CloudWatch logs for Fargate tasks.
-- RDS performance insights.
+- CloudWatch logs for the PostgreSQL container (if using ECS sidecar) or EC2 instance logs.
 - S3 access logs.
 
 **Continue From Here**
