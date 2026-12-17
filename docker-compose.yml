@@ -1,0 +1,94 @@
+name: houseapp
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: houseapp
+      POSTGRES_PASSWORD: houseapp
+      POSTGRES_DB: houseapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U houseapp -d houseapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s3:
+    # S3-compatible object storage for local development.
+    # RustFS replaces MinIO: the MinIO images were removed from Docker Hub and Quay in 2026.
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: houseapp
+      RUSTFS_SECRET_KEY: houseapp-secret
+    ports:
+      - "9000:9000"
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "true"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment: &backend_env
+      DATABASE_URL: postgresql+psycopg://houseapp:houseapp@db:5432/houseapp
+      S3_ENDPOINT_URL: http://s3:9000
+      S3_BUCKET: houseapp
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: houseapp
+      S3_SECRET_KEY: houseapp-secret
+      LOG_LEVEL: INFO
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "true"
+    command: python -m app.worker
+    environment: *backend_env
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      db:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+
+  web:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm install --include=dev && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8000
+    volumes:
+      - ./frontend:/app
+      - web_node_modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  s3_data:
+  web_node_modules:

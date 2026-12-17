@@ -8,7 +8,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | Phase | Status | Owner / session | Started | Finished | Tasks done | Notes |
 |---|---|---|---|---|---|---|
 | P0 Spikes and decisions | In progress | commandcode-agent | 2026-12-18 | | P0.1, P0.4 (synthetic), P0.8 (ADR-004/005 accepted; others proposed) | P0.2/P0.3/P0.5–P0.7 need owner input (photos, API keys) |
-| P1 Bootstrap, local stack, CI | Not started | | | | | |
+| P1 Bootstrap, local stack, CI | Done | commandcode-agent | 2026-12-18 | 2026-12-18 | P1.1–P1.9 | `make up` → `/ready` 200, web loads, `noop` job succeeds |
 | P2 Auth, projects, ownership | Not started | | | | | |
 | P3 Upload and guardrails | Not started | | | | | |
 | P4 Detection and outlines | Not started | | | | | |
@@ -58,6 +58,9 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 
 | Date | Phase / task | Deviation | Reason | ADR |
 |---|---|---|---|---|
+| 2026-12-18 | P1.4 / P1.7 | Local S3-compatible service is RustFS (`rustfs/rustfs`), not MinIO | MinIO Docker images were removed from Docker Hub and Quay in Sep 2026; the S3 API wrapper is unchanged | — |
+| 2026-12-18 | P1.6 / P1.8 | Frontend lint uses oxlint instead of eslint | Vite 8 `react-ts` template ships oxlint; zero-config and fast (0 warnings on 14 files) | — |
+| 2026-12-18 | P1 | Committed directly to `main`; no `develop`/feature branches yet | Repo started on `main` at the owner's direction | — |
 
 ## Open issues
 
@@ -67,6 +70,37 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 2 | Phase 0 fixtures P0.2–P0.3 need licensed exterior photos + real measurements | P0 | High | P0 |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, commandcode-agent, Phase 1
+- Done: P1.1–P1.9. Backend skeleton (`app.main`, settings, JSON logs + request
+  ID, `/health`, `/ready`, error format), SQLAlchemy 2 + Alembic migration
+  `0001` (`jobs`, `ai_calls`), S3 `Storage` class, worker (`python -m app.worker`
+  with claim/heartbeat/reaper/retries/noop), frontend skeleton (React 19 + Vite
+  8 + Tailwind v4, router, TanStack Query, Zustand toast store, API client,
+  error-code copy, Vite `/api` proxy), `docker-compose.yml` (db, s3, api,
+  worker, web), `Makefile`, GitHub Actions for backend/frontend, pre-commit,
+  README, `docs/architecture.md`, `infra/README.md`.
+- Half-done: none in P1. Phase 0's P0.2/P0.3/P0.5–P0.7 remain blocked on owner
+  input (photos, API keys).
+- How to verify:
+  - `docker compose up --build -d` then `curl http://localhost:8000/ready`
+    → 200 `{"status":"ready","checks":{"database":"ok","storage":"ok"}}`;
+    `curl http://localhost:5173` → 200.
+  - `docker compose run --rm api alembic upgrade head && docker compose exec -T api python -c "..."`
+    or `make migrate`; a queued `noop` job reaches `succeeded` in the worker.
+  - `cd backend && DATABASE_URL=... S3_ENDPOINT_URL=... uv run pytest -q`
+    → 19 passed (includes storage roundtrip against RustFS).
+  - `cd frontend && npm run lint && npm run typecheck && npm test && npm run build`
+    → clean, 4 tests passed, build succeeds.
+- Next step: Phase 2 (auth, projects, ownership, app shell) — P2.1.
+- Watch out for:
+  - The shell here has `NODE_ENV=production` and npm's `omit=dev`, so run
+    `npm install --include=dev`; Vitest forces `NODE_ENV=test` in config.
+  - Docker Desktop was not running at the start; it was launched with
+    `open -a Docker`.
+  - MinIO images are unavailable (deviation above); compose uses RustFS.
+  - Phase 0 still has open blockers; Phase 2 depends on Phase 1 only, so it is
+    unblocked.
 
 ### 2026-12-18, commandcode-agent, Phase 0
 - Done: P0.1 (`docs/PROGRESS.md`), P0.4 synthetic measurement spike

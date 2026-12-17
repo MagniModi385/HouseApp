@@ -1,0 +1,56 @@
+name: Backend CI
+
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/backend-ci.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend-ci.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: houseapp
+          POSTGRES_PASSWORD: houseapp
+          POSTGRES_DB: houseapp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U houseapp -d houseapp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      s3:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: houseapp
+          RUSTFS_SECRET_KEY: houseapp-secret
+        ports: ["9000:9000"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9000/health"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://houseapp:houseapp@127.0.0.1:5432/houseapp
+      S3_ENDPOINT_URL: http://127.0.0.1:9000
+      S3_BUCKET: houseapp
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: houseapp
+      S3_SECRET_KEY: houseapp-secret
+      LOG_LEVEL: INFO
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --extra dev
+      - run: uv run ruff check app alembic
+      - run: uv run ruff format --check app alembic
+      - run: uv run alembic upgrade head && uv run alembic downgrade -1 && uv run alembic upgrade head
+      - run: uv run pytest -q
