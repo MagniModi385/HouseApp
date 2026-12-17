@@ -8,7 +8,7 @@
 | **State of the repo when this plan was written** | Commit `9b79a43`: docs only (problem statement + v1 plan). No code exists yet |
 | **Stack (kept from v1)** | FastAPI · PostgreSQL 16 (SQLAlchemy 2 + Alembic) · React + Vite + TypeScript + Tailwind · JWT |
 | **Hosting** | One AWS EC2 instance running Docker Compose: Caddy (HTTPS, serves the web app), api, worker and PostgreSQL in a container. S3 holds photos, renders, reports and database backups. Images are built in GitHub Actions and stored in GitHub Container Registry. No ECR, ECS, Fargate, RDS or Amplify (owner's choice, 2026-12-18) |
-| **Added in v2** | Background worker (Postgres job queue) · S3-compatible local storage (MinIO) · geometry layer (OpenCV + Shapely) · segmentation model · canvas region editor (react-konva) |
+| **Added in v2** | Background worker (Postgres job queue) · S3-compatible local storage (RustFS; MinIO images were removed in 2026) · geometry layer (OpenCV + Shapely) · segmentation model · canvas region editor (react-konva) |
 
 ---
 
@@ -141,7 +141,7 @@ The project page is a wizard. Each step can be revisited. A step whose inputs ch
 ```
 
 - **api** and **worker** are one Docker image started with different commands. The api also reads and writes S3 (uploads and short-lived download links). On the EC2 instance, S3 is reached with the instance role, so no access keys live on the server.
-- **Local development** uses the same layout with MinIO in place of S3 and the Vite dev server in place of Caddy.
+- **Local development** uses the same layout with an S3-compatible container (RustFS) in place of S3 and the Vite dev server in place of Caddy.
 - **Queue:** a `jobs` table polled with `SELECT … FOR UPDATE SKIP LOCKED`. That keeps the service count low for a prototype. ADR-004 may switch to Redis + arq if load requires it.
 - **Provider adapters** (`app/ai/providers/`) hide which company runs each model, so a model can be changed through configuration alone.
 - **Same origin:** in development the Vite proxy forwards `/api`; in production Caddy serves the web app and forwards `/api/*` on the same domain. That allows an httpOnly refresh cookie and needs no CORS set-up.
@@ -352,10 +352,10 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 | P1.1 | Repo layout: `backend/`, `frontend/`, `spikes/`, `fixtures/`, `docs/`, `infra/` |
 | P1.2 | Backend skeleton: app factory, Pydantic Settings, JSON logs with request ID, `/health` (alive) and `/ready` (DB + storage), one error format `{error_code, message, details}` |
 | P1.3 | SQLAlchemy 2 + Alembic; first migration with `jobs` and `ai_calls` |
-| P1.4 | `app/storage.py`: put/get/presign/delete over the S3 API; MinIO in compose; buckets created on start in dev |
+| P1.4 | `app/storage.py`: put/get/presign/delete over the S3 API; S3-compatible container (RustFS) in compose; buckets created on start in dev |
 | P1.5 | Worker skeleton `python -m app.worker`: queue, heartbeat, reaper, retries, graceful shutdown, a `noop` job type |
 | P1.6 | Frontend skeleton: Vite + React + TS + Tailwind, router, TanStack Query, Zustand, API client, error toasts mapped from `error_code`, Vite proxy for `/api` |
-| P1.7 | `docker-compose.yml` for development: api, worker, db (Postgres 16, the same major version as production), minio, web. The production compose file follows in P13.2. `Makefile`: `up`, `down`, `test`, `lint`, `migrate`, `seed`, `smoke-ai` |
+| P1.7 | `docker-compose.yml` for development: api, worker, db (Postgres 16, the same major version as production), s3 (RustFS), web. The production compose file follows in P13.2. `Makefile`: `up`, `down`, `test`, `lint`, `migrate`, `seed`, `smoke-ai` |
 | P1.8 | CI (GitHub Actions): ruff + pytest against a Postgres service container; eslint + tsc + vitest + build. `.pre-commit-config.yaml` |
 | P1.9 | `README.md` run instructions; `.env.example` for backend and frontend |
 
@@ -571,7 +571,7 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 | ID | Task |
 |---|---|
 | P13.1 | **Host** (Terraform for the few resources, or a step-by-step runbook in `infra/`; ADR-007). One EC2 instance on Ubuntu LTS or Amazon Linux 2023. Size per ADR-001: start at 2 vCPU / 8 GB (e.g. t3.large) if segmentation runs on the CPU in the worker, otherwise 2 vCPU / 4 GB. Encrypted gp3 EBS volume (start at 50 GB) for Docker and the Postgres data. Elastic IP and a DNS A record. Security group: only 80 and 443 open to the internet. Admin access through SSM Session Manager, so no SSH port is open (or port 22 from one admin IP only). Docker Engine + Compose plugin, automatic security updates, Docker log rotation (`json-file`, `max-size`) |
-| P13.2 | **Production compose** `docker-compose.prod.yml`. `caddy`: automatic Let's Encrypt certificate; serves the SPA build baked into its image; forwards `/api/*` to the api. `api` and `worker` from the same image. `postgres:16` with its data on a named volume on the EBS disk; **its port is not published**, so only the compose network reaches it; memory settings sized to the instance. Every service has `restart: unless-stopped`, a healthcheck, and CPU/memory limits, so a busy worker can't starve the api (worker concurrency set by environment variable). In production, S3 replaces MinIO: a private bucket with public access blocked, encryption and lifecycle rules, reached through the **instance role**, so no access keys are on the host |
+| P13.2 | **Production compose** `docker-compose.prod.yml`. `caddy`: automatic Let's Encrypt certificate; serves the SPA build baked into its image; forwards `/api/*` to the api. `api` and `worker` from the same image. `postgres:16` with its data on a named volume on the EBS disk; **its port is not published**, so only the compose network reaches it; memory settings sized to the instance. Every service has `restart: unless-stopped`, a healthcheck, and CPU/memory limits, so a busy worker can't starve the api (worker concurrency set by environment variable). In production, S3 replaces the local S3-compatible container: a private bucket with public access blocked, encryption and lifecycle rules, reached through the **instance role**, so no access keys are on the host |
 | P13.3 | **Secrets**: SSM Parameter Store SecureStrings under `/houseapp/` (DB password, JWT secret, AI keys). `deploy.sh` writes them to `/opt/houseapp/.env` (owner root, mode 600) at deploy time. The instance role can read only `/houseapp/*` and the one bucket. Nothing secret is stored in git, images or compose files |
 | P13.4 | **Build and deploy** (GitHub Actions on `main`). Build the api/worker image and the Caddy + SPA image; push both to **GitHub Container Registry**, tagged with the git SHA. Deploy over SSM Run Command (or SSH) by running `deploy.sh <sha>` on the host: (1) `pg_dump` to S3; (2) pull the new images; (3) run migrations, `docker compose run --rm api alembic upgrade head`; (4) restart api, worker and caddy; (5) wait for healthy containers and `/ready`; (6) if any check fails, start the previous tag again (the previous images stay on the host) and report failure. Migrations must work with the previous release too (add first, remove in a later release), so rolling back the app never needs a database downgrade. A deploy causes a few seconds of downtime, which is acceptable for the prototype |
 | P13.5 | **Database backups**. Nightly `pg_dump -Fc` to S3 (cron or systemd timer on the host), kept 30 days by a lifecycle rule. Daily EBS snapshots through Data Lifecycle Manager, 7 kept. Targets, written in `docs/operations.md`: data loss at most 24 hours (RPO), service back within about 1 hour (RTO). If less data loss is needed later, add WAL archiving (e.g. WAL-G or pgBackRest) to S3 |
