@@ -40,6 +40,11 @@ administrator (to see Settings) with:
 make create-admin EMAIL=you@example.com
 ```
 
+Photo check: by default a fake model says every photo is a fine house. To use a real model
+set `AI_VISION_PROVIDER=openai_compat` plus `AI_VISION_BASE_URL`, `AI_VISION_MODEL` and
+`AI_VISION_API_KEY` in your shell or a root `.env` before `make up` (examples in
+`backend/.env.example`).
+
 Other commands:
 
 ```bash

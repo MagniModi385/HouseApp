@@ -10,7 +10,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | P0 Spikes and decisions | In progress | commandcode-agent, claude-code | 2026-12-18 | | P0.1, P0.4 (synthetic only), P0.8 (ADR-004/005 accepted; others proposed) | Real-photo measurement (P0.4) still needs 3–5 tape-measured houses. P0.2/P0.3 partly covered by public facade datasets (see fixtures/README.md); P0.6 render spike needs no key; local models need no key |
 | P1 Bootstrap, local stack, CI | Done | commandcode-agent | 2026-12-18 | 2026-12-18 | P1.1–P1.9, plus hardening (see hand-off 2026-12-18, claude-code) | `make up` → `/ready` 200, web loads, `noop` job succeeds. Hardening branch not yet run in CI |
 | P2 Auth, projects, ownership | In progress | claude-code | 2026-12-18 | | P2.1–P2.6 written | Frontend: 24 tests pass locally (PowerShell), lint, typecheck and build clean. Backend: lint and the 10 database-free unit tests pass; the tests that need Postgres have NOT been run (no Docker here) |
-| P3 Upload and guardrails | Not started | | | | | |
+| P3 Upload and guardrails | In progress | claude-code | 2026-12-18 | | P3.1–P3.6 written | Frontend 40 tests pass; backend: Stage 1 checks, model adapter and rules covered by 80 database-free tests that pass; the Postgres-backed API tests are unrun |
 | P4 Detection and outlines | Not started | | | | | |
 | P5 Region editor and measurement | Not started | | | | | |
 | P6 Catalogue, variants, quantities | Not started | | | | | |
@@ -72,9 +72,27 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 3 | Font rule (one even sans-serif): Tailwind's default is the system font stack, which differs per device. Decide: bundle Inter (`@fontsource-variable/inter`) or accept the system font. The PDF image also needs the same font installed (P9) | P1 | Low | P2 / P9 |
 | 4 | `rustfs/rustfs:latest` is unpinned in compose and CI | P1 | Low | P2 |
 | 5 | Pre-commit covers only the backend | P1 | Low | P2 |
-| 6 | Phase 1 hardening and Phase 2 backend tests were written without Docker or Postgres running here; the Postgres-backed tests have not been run | P1, P2 | Medium | next `make test` or CI run |
+| 6 | Phase 1 hardening, Phase 2 and Phase 3 backend tests were written without Docker or Postgres running here; the Postgres-backed tests have not been run | P1–P3 | Medium | next `make test` or CI run |
+| 7 | When the browser resizes a photo the 35 mm focal length in its metadata is lost (the server keeps it only for photos sent as they were). Matters only if the single-reference calibration (method C) ever uses it | P3 | Low | P5 |
+| 8 | Stage 2 quality is untested: no real model has looked at real photos yet (P0.7). Small models may be weak at high-rise vs low-rise and at the safety flag | P3 | Medium | P0.7 |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, claude-code, Phase 3 (upload, normalisation, guardrails)
+- Done (written; Postgres-backed tests not yet run):
+  - **P3.1** browser: photo preparation (upright, at most 2048 px, JPEG, original kept when small or undecodable), upload with progress, retry on a dropped connection and on an expired session.
+  - **P3.2** `POST /projects/{id}/images`: Stage 1 checks (type by content, 15 MB, 720/1000 px, blur, exposure, duplicates, EXIF orientation, metadata stripped), three stored copies, queued check, 202.
+  - **P3.3** `guardrail_check` job: admin limits, model call through one OpenAI-style adapter (or the fake), rules in `guardrails.py`, `ai_calls` rows, `check_pending` instead of failure.
+  - **P3.4/P3.5** list, read (presigned links), tag a side, delete (files too), re-check; four sides per project.
+  - **P3.6** upload step in the web app: photo guide, side choice, per-photo status and plain-language notes, "Check again", "Remove".
+  - Migration `0003`; `docs/user-workflow.md`; architecture notes.
+- Half-done: the Postgres-backed backend tests (`test_images_api.py`, the extended `test_ownership.py`, the earlier ones). 80 database-free tests pass, including all of Stage 1, the model adapter (HTTP faked), the rules and the settings.
+- How to verify: `make up`, sign in, open a project, step 2 "Upload photos", add a real photo. With the fake model it becomes "Looks good". Then set a real model (README) and try an interior photo.
+- Next step: run `make test`; then ADR-003 (try a local model on a few real photos, P0.7); then Phase 4 or, as planned, Phase 5.
+- Watch out for:
+  - The quota counts every model call, including failed ones.
+  - When the browser resizes a photo its 35 mm focal length is lost (open issue 7).
+  - `AI_VISION_PROVIDER=fake` is refused when `APP_ENV=production`.
 
 ### 2026-12-18, claude-code, Phase 2 (auth, projects, ownership, app shell)
 - Done (written; DB-backed backend tests not yet run):

@@ -93,6 +93,23 @@ backend/app/
   (only "Project details" is open), and an admin-only Settings page. The API client
   refreshes the session once on a 401 and repeats the request.
 
+## Photos and the photo check (Phase 3)
+
+- **Upload** `POST /projects/{id}/images` (multipart): Stage 1 checks in `image_checks.py`
+  (format by magic bytes, size, resolution, blur, exposure, duplicate hash, EXIF orientation
+  applied, all metadata removed), then three JPEG copies are stored under
+  `projects/<project>/images/<image>/` and a `guardrail_check` job is queued. 202 returns the
+  photo (`checking`) and the job id.
+- **Stage 2** `guardrail_check` (worker): checks the admin limits (`ai_limits.py`), asks the
+  vision model through `app/ai/providers/` (one `openai_compat` adapter for DeepSeek, Gemini,
+  Groq, OpenRouter, Ollama, vLLM, llama.cpp; `fake` for development), parses the answer into
+  `VisionCheck` and lets `guardrails.py` decide. Every call is written to `ai_calls`. When the
+  model can't be used the photo becomes `check_pending` (not an error); `POST
+  /images/{id}/recheck` queues the check again.
+- **Sides:** four rows per project (`front`, `left`, `right`, `rear`), created with the
+  project; a photo is tagged to one.
+- **Ownership:** `owned_image` resolves a photo through its project; other users get 404.
+
 ## Frontend layout
 
 ```

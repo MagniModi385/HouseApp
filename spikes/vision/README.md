@@ -1,6 +1,6 @@
 # Vision-check spike (P0.7)
 
-**Status: Not started.** Needs a handful of exterior photos and negatives
+**Status: Not started (the app side is built: Phase 3).** Needs a handful of exterior photos and negatives
 (datasets in `fixtures/README.md`), plus either a local model (no key) or a
 provider key.
 
@@ -24,8 +24,10 @@ prompt-injection text inside photos (plan §5.9).
 
 ## Candidates (details and data terms in ADR-003)
 
-Local, private: Qwen3-VL 4B/8B, Gemma 3 4B via Ollama or MLX-VLM (run natively
-on the Mac, not in Docker). Hosted: DeepSeek V4.1 Flash, Crux Alpha (free only
+Local, private: Qwen3-VL 4B/8B, Gemma 3 4B and VisionPsy2-850M (Apache-2.0, 1.7 GB,
+image before text, thinking off; see ADR-003) via Ollama, MLX-VLM, llama.cpp or vLLM (run
+natively on the Mac, not in Docker). The app talks to all of them through
+`AI_VISION_PROVIDER=openai_compat`. Hosted: DeepSeek V4.1 Flash, Crux Alpha (free only
 until 2026-12-22, prompts may be used for training, test photos only), Gemini
 free tier, Groq free preview, OpenRouter `:free` vision models, Mistral free
 mode.
