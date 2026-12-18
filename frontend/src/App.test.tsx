@@ -1,33 +1,109 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import App from './App'
+import { resetAfterEachTest } from './test/hooks'
+import { mockApi, project, tokenResponse, user } from './test/mockApi'
+import { renderApp, signIn } from './test/renderApp'
 
-function renderApp(initialPath = '/') {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <App />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+const noSession = {
+  status: 401,
+  body: { error_code: 'NOT_AUTHENTICATED', message: 'sign in' },
 }
 
+resetAfterEachTest()
+
 describe('App shell', () => {
-  it('renders the home page', () => {
-    renderApp()
-    expect(
-      screen.getByRole('heading', { name: /plan your exterior renovation/i }),
-    ).toBeInTheDocument()
+  it('sends a signed-out visitor to the sign-in page', async () => {
+    mockApi({ 'POST /auth/refresh': () => noSession })
+    renderApp('/')
+    expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()
   })
 
   it('renders the not-found page for unknown routes', () => {
+    mockApi({ 'POST /auth/refresh': () => noSession })
     renderApp('/no-such-page')
     expect(screen.getByRole('heading', { name: /page not found/i })).toBeInTheDocument()
+  })
+
+  it('restores an existing sign-in when the page opens', async () => {
+    mockApi({
+      'POST /auth/refresh': () => ({ body: tokenResponse() }),
+      'GET /projects': () => ({ body: [project()] }),
+    })
+    renderApp('/')
+    expect(await screen.findByRole('heading', { name: /your projects/i })).toBeInTheDocument()
+    expect(await screen.findByText('Our house')).toBeInTheDocument()
+    expect(screen.getByText('Alice')).toBeInTheDocument()
+  })
+
+  it('signs in and shows the dashboard', async () => {
+    const { calls } = mockApi({
+      'POST /auth/refresh': () => noSession,
+      'POST /auth/login': () => ({ body: tokenResponse() }),
+      'GET /projects': () => ({ body: [] }),
+    })
+    renderApp('/login')
+
+    fireEvent.change(await screen.findByLabelText('E-mail'), {
+      target: { value: 'alice@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('heading', { name: /your projects/i })).toBeInTheDocument()
+    const login = calls.find((c) => c.path === '/auth/login')
+    expect(login?.body).toEqual({ email: 'alice@example.com', password: 'correct horse' })
+  })
+
+  it('explains a wrong password in plain language', async () => {
+    mockApi({
+      'POST /auth/refresh': () => noSession,
+      'POST /auth/login': () => ({
+        status: 401,
+        body: { error_code: 'INVALID_CREDENTIALS', message: 'bad' },
+      }),
+    })
+    renderApp('/login')
+
+    fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'a@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The e-mail or password is not correct.',
+    )
+  })
+
+  it('creates an account', async () => {
+    const { calls } = mockApi({
+      'POST /auth/refresh': () => noSession,
+      'POST /auth/register': () => ({ status: 201, body: tokenResponse() }),
+      'GET /projects': () => ({ body: [] }),
+    })
+    renderApp('/register')
+
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Alice' } })
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'alice@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('heading', { name: /your projects/i })).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/auth/register')?.body).toEqual({
+      email: 'alice@example.com',
+      password: 'correct horse',
+      name: 'Alice',
+    })
+  })
+
+  it('signs out and returns to the sign-in page', async () => {
+    signIn(user)
+    mockApi({
+      'GET /projects': () => ({ body: [] }),
+      'POST /auth/logout': () => ({ status: 204 }),
+    })
+    renderApp('/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()
   })
 })

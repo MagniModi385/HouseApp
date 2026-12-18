@@ -83,6 +83,30 @@ export const errorCopy: Record<string, ErrorCopy> = {
   ADMIN_REQUIRED: {
     message: 'Only an administrator can change this.',
   },
+  // Accounts and projects
+  NOT_AUTHENTICATED: { message: 'Please sign in to continue.' },
+  TOKEN_EXPIRED: { message: 'Your session has ended.', fix: 'Sign in again.' },
+  TOKEN_INVALID: { message: 'Your session is not valid any more.', fix: 'Sign in again.' },
+  REFRESH_INVALID: { message: 'Your session has ended.', fix: 'Sign in again.' },
+  REFRESH_EXPIRED: { message: 'Your session has ended.', fix: 'Sign in again.' },
+  REFRESH_REUSED: {
+    message: 'Your session was closed for safety.',
+    fix: 'Sign in again.',
+  },
+  REFRESH_RACE: { message: 'Your session is being renewed.', fix: 'Try again in a moment.' },
+  INVALID_CREDENTIALS: {
+    message: 'The e-mail or password is not correct.',
+    fix: 'Check them and try again.',
+  },
+  EMAIL_ALREADY_REGISTERED: {
+    message: 'An account with this e-mail already exists.',
+    fix: 'Sign in instead.',
+  },
+  RATE_LIMITED: {
+    message: 'Too many attempts.',
+    fix: 'Wait a minute and try again.',
+  },
+  PROJECT_NOT_FOUND: { message: 'That project could not be found.' },
   // API and transport errors
   JOB_NOT_FOUND: { message: 'That task could not be found.' },
   JOB_NOT_CANCELLABLE: { message: 'That task has already finished.' },
