@@ -162,6 +162,27 @@ describe('editor state', () => {
     expect(state.version).toBe(9)
   })
 
+  it('adopts frames made for the user without leaving unsaved changes, and saves them with the next edit', () => {
+    const made = newPlane(square, 'front', 1)
+    let state = run(loaded(), { type: 'adoptFrames', planes: [made] })
+    expect(state.present.planes).toEqual([made])
+    expect(state.saved.planes).toEqual([made])
+    expect(isDirty(state)).toBe(false)
+    expect(canUndo(state)).toBe(false)
+    expect(state.selectedPlaneId).toBe(made.id)
+
+    state = run(state, { type: 'patchPlane', id: made.id, patch: { calibration: { method: 'A', width_m: 8, height_m: 6, references: [] } } })
+    expect(isDirty(state)).toBe(true)
+    state = run(state, { type: 'undo' })
+    expect(state.present.planes).toEqual([made]) // undo goes back to the frame, not to no frame
+    expect(isDirty(state)).toBe(false)
+  })
+
+  it('adopting no frames changes nothing', () => {
+    const state = loaded()
+    expect(run(state, { type: 'adoptFrames', planes: [] })).toBe(state)
+  })
+
   it('keeps only the last hundred steps', () => {
     let state = loaded()
     for (let i = 0; i < 130; i++) {

@@ -97,6 +97,10 @@ export function formatLength(metres: number, units: DisplayUnits): string {
 export const formatBand = (low: number, high: number, m2: number) =>
   m2 > 0 ? `±${Math.round(((high - low) / 2 / m2) * 100)}%` : ''
 
+/** The same band in plain words: "about 6% either way". */
+export const formatBandPlain = (low: number, high: number, m2: number) =>
+  m2 > 0 ? `about ${Math.round(((high - low) / 2 / m2) * 100)}% either way` : ''
+
 export const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 export const midpoint = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]

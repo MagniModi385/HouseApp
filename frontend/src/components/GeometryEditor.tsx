@@ -1,13 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ImageOff } from 'lucide-react'
 import { useCallback, useContext, useEffect, useState } from 'react'
 
-import { getMeasurements, listSides, patchSide, type SideInfo } from '../api/geometry'
 import { listImages, type ImageItem } from '../api/images'
 import type { Project } from '../api/projects'
 import { useAssist } from '../hooks/useAssist'
 import { useGeometryEditor } from '../hooks/useGeometryEditor'
-import { errorCode } from '../lib/apiError'
 import { calibrationProblem } from '../lib/calibration'
 import {
   canRedo,
@@ -20,26 +18,22 @@ import {
   type Reference,
   type Snapshot,
 } from '../lib/editorState'
+import { newFramesForWalls } from '../lib/frames'
 import { distance, labelInfo, minPoints, type Point } from '../lib/geometry'
-import { showErrorToast } from '../lib/toastError'
-import { Button, EmptyState, Skeleton, Tabs, type SaveStateValue } from '../ui'
+import { Button, EmptyState, Skeleton, type SaveStateValue } from '../ui'
 import { SplitWorkspace, useReportSaveState, WorkspaceContext } from '../workspace'
-import { CalibrationPanel } from './CalibrationPanel'
-import { MeasurementsPanel } from './MeasurementsPanel'
-import { WallsTab } from './measure/WallsTab'
+import { MeasurePanel } from './measure/MeasurePanel'
 import { AssistCard } from './outline/AssistCard'
+import { Checklist } from './outline/Checklist'
 import { DrawCard } from './outline/DrawCard'
 import { EditorToolbar } from './outline/EditorToolbar'
 import { OutlineTips } from './outline/OutlineTips'
-import { PartCard } from './outline/PartCard'
+import { PartButtons } from './outline/PartButtons'
 import { PhotoSwitcher } from './outline/PhotoSwitcher'
 import { PhotoCanvas, type Tool } from './PhotoCanvas'
 import { RegionPanel } from './RegionPanel'
-import { SidesPanel } from './SidesPanel'
 
 const CLOSE_PX = 6
-
-type MeasureTab = 'walls' | 'scale' | 'sides' | 'results'
 
 /** The shape of the editor, shown while the photos or the saved outlines load. */
 function EditorSkeleton({ label }: { label: string }) {
@@ -127,7 +121,8 @@ function EditorBody({
     void refreshMeasurements()
     void queryClient.invalidateQueries({ queryKey: ['project', project.id] })
   }, [refreshMeasurements, queryClient, project.id])
-  const editor = useGeometryEditor(image.id, onSaved)
+  // The Measure step starts with a wall frame for every wall outline that has none, so nobody draws the same wall twice.
+  const editor = useGeometryEditor(image.id, onSaved, mode === 'measure' ? image.side : false)
   const { state, dispatch } = editor
   const { regions, planes } = state.present
 
@@ -136,12 +131,12 @@ function EditorBody({
   const [draft, setDraft] = useState<Point[]>([])
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [fitSignal, setFitSignal] = useState(0)
-  const [pendingAxis, setPendingAxis] = useState<Reference['axis'] | null>(null)
+  // marking a known length on the photo: which line is wanted ("any": either way, it is worked out from the clicks)
+  const [marking, setMarking] = useState<Reference['axis'] | 'any' | null>(null)
   const [referenceStart, setReferenceStart] = useState<Point | null>(null)
   // A message about the work as it was when the save was tried; it goes away with the next edit.
   const [problemAt, setProblemAt] = useState<{ at: Snapshot; text: string } | null>(null)
   const [failedAt, setFailedAt] = useState<Snapshot | null>(null)
-  const [tab, setTab] = useState<MeasureTab>('walls')
   const assist = useAssist(image.id)
 
   const dirty = isDirty(state)
@@ -169,10 +164,21 @@ function EditorBody({
     if (tool === 'draw') setDraft([])
     if (tool === 'assist' || next === 'assist') assist.reset()
     if (tool === 'reference') {
-      setPendingAxis(null)
+      setMarking(null)
       setReferenceStart(null)
     }
     setTool(next)
+  }
+
+  /** Choosing a part starts outlining it at once (with help, when that is what is switched on). */
+  const choosePart = (label: string) => {
+    if (label !== drawLabel && tool === 'draw') setDraft([])
+    setDrawLabel(label)
+    if (tool === 'assist' && labelInfo(label).kind === 'polygon') {
+      assist.reset()
+      return
+    }
+    chooseTool('draw')
   }
 
   // ---- drawing
@@ -193,7 +199,7 @@ function EditorBody({
   const cancelDrawing = () => {
     assist.reset()
     setDraft([])
-    setPendingAxis(null)
+    setMarking(null)
     setReferenceStart(null)
     setTool('select')
   }
@@ -221,61 +227,55 @@ function EditorBody({
     setTool('select')
   }
 
-  // ---- walls and scale
+  // ---- walls and their size
   const addWall = () => {
-    dispatch({ type: 'addPlane', plane: newPlane(defaultCorners(image.width, image.height), image.side, planes.length + 1) })
+    // a wall outline with no frame gets one from its own shape; otherwise a frame in the middle of the photo
+    const [fromOutline] = newFramesForWalls(regions, planes, image.side)
+    dispatch({
+      type: 'addPlane',
+      plane: fromOutline ?? newPlane(defaultCorners(image.width, image.height), image.side, planes.length + 1),
+    })
     setTool('select')
-    setTab('walls')
+  }
+
+  const startMarking = (axis: Reference['axis'] | 'any') => {
+    setMarking(axis)
+    setReferenceStart(null)
+    setTool('reference')
   }
 
   const onReferencePoint = (point: Point) => {
-    if (!plane || !pendingAxis) return
+    if (!plane || !marking) return
     if (!referenceStart) {
       setReferenceStart(point)
       return
     }
-    const spec: CalibrationSpec = plane.calibration ?? { method: 'B-measured', references: [] }
-    const reference: Reference = { p1: referenceStart, p2: point, axis: pendingAxis, length_m: 0 }
+    if (distance(referenceStart, point) < CLOSE_PX) return
+    const axis =
+      marking === 'any'
+        ? Math.abs(point[0] - referenceStart[0]) >= Math.abs(point[1] - referenceStart[1])
+          ? 'horizontal'
+          : 'vertical'
+        : marking
+    const spec: CalibrationSpec = plane.calibration ?? { method: plane.oblique ? 'B-measured' : 'C', references: [] }
+    const reference: Reference = { p1: referenceStart, p2: point, axis, length_m: 0 }
     dispatch({
       type: 'patchPlane',
       id: plane.id,
       patch: { calibration: { ...spec, references: [...spec.references, reference] } },
     })
     setReferenceStart(null)
-    setPendingAxis(null)
+    setMarking(null)
     setTool('select')
   }
 
-  // ---- sides
-  const sides = useQuery({ queryKey: ['sides', project.id], queryFn: () => listSides(project.id), enabled: mode === 'measure' })
-  const measurements = useQuery({
-    queryKey: ['measurements', project.id],
-    queryFn: () => getMeasurements(project.id),
-    enabled: mode === 'measure',
-  })
-  const sideChange = useMutation({
-    mutationFn: (p: { id: string; changes: Partial<SideInfo> }) =>
-      patchSide(project.id, p.id, state.version, p.changes),
-    onSuccess: (side) => {
-      if (side.project_version) dispatch({ type: 'setVersion', version: side.project_version })
-      void queryClient.invalidateQueries({ queryKey: ['sides', project.id] })
-      void refreshMeasurements()
-    },
-    onError: (error) => {
-      showErrorToast(errorCode(error))
-      void editor.reload()
-      void queryClient.invalidateQueries({ queryKey: ['sides', project.id] })
-    },
-  })
-
   const save = async () => {
     if (mode === 'measure') {
-      // a half-finished scale would be refused by the server: say what is missing, where it is fixed
+      // a half-finished size would be refused by the server: say what is missing, where it is fixed
       const unfinished = planes.find((p) => calibrationProblem(p))
       if (unfinished) {
         setProblemAt({ at: state.present, text: calibrationProblem(unfinished) ?? '' })
         dispatch({ type: 'selectPlane', id: unfinished.id })
-        setTab('scale')
         return
       }
     }
@@ -289,6 +289,14 @@ function EditorBody({
   const nextLabel = labelInfo(drawLabel)
   const assistAvailable = Boolean(assist.status?.available)
   const assistReady = assistAvailable && nextLabel.kind === 'polygon'
+  const armed = tool === 'draw' || tool === 'assist'
+
+  const counts = {
+    walls: regions.filter((r) => r.label === 'wall').length,
+    windows: regions.filter((r) => r.label === 'window').length,
+    doors: regions.filter((r) => r.label === 'door').length,
+  }
+  const ready = !dirty && state.saved.regions.some((r) => r.label === 'wall')
 
   const photo = (
     <div className="space-y-3">
@@ -331,7 +339,7 @@ function EditorBody({
         onRemoveVertex={(id, index) => dispatch({ type: 'removeVertex', id, index })}
         onPlaneCorners={(id, corners) => dispatch({ type: 'setCorners', id, corners })}
         onReferencePoint={(point) => {
-          if (pendingAxis) onReferencePoint(point)
+          if (marking) onReferencePoint(point)
         }}
         assist={
           mode === 'regions' && tool === 'assist'
@@ -347,15 +355,18 @@ function EditorBody({
       />
       <p className="text-small text-ink-soft">
         {mode === 'regions'
-          ? 'Scroll or pinch to zoom. Drag the white handles to change a shape; double-click (or press and hold) a handle to remove it; click a small circle on a side to add a handle.'
-          : 'Scroll or pinch to zoom. Drag the numbered corners of the wall onto the corners of the wall in the photo.'}
+          ? 'Choose a part, then click around it on the photo. Drag the white dots to fine-tune a shape.'
+          : plane
+            ? 'Drag the corners if they are not on the corners of the wall.'
+            : 'Outline a wall in step 3 and its frame appears here.'}
       </p>
     </div>
   )
 
   const regionsPanel = (
     <>
-      <PartCard label={drawLabel} onLabel={setDrawLabel} tool={tool} assistAvailable={assistAvailable} />
+      <Checklist counts={counts} ready={ready} />
+      <PartButtons label={drawLabel} armed={armed} onChoose={choosePart} assistAvailable={assistAvailable} />
       {tool === 'draw' && (
         <DrawCard label={drawLabel} points={draft.length} onFinish={finishDraft} onCancel={cancelDrawing} />
       )}
@@ -400,78 +411,23 @@ function EditorBody({
   )
 
   const measurePanel = (
-    <Tabs<MeasureTab>
-      label="Measuring"
-      value={tab}
-      onChange={setTab}
-      items={[
-        {
-          value: 'walls',
-          label: 'Walls',
-          content: (
-            <WallsTab
-              planes={planes}
-              selectedId={state.selectedPlaneId}
-              onSelect={(id) => dispatch({ type: 'selectPlane', id })}
-              onAdd={addWall}
-              onPatch={(id, patch) => dispatch({ type: 'patchPlane', id, patch })}
-              onDelete={(id) => dispatch({ type: 'deletePlane', id })}
-              onGoToScale={() => setTab('scale')}
-            />
-          ),
-        },
-        {
-          value: 'scale',
-          label: 'Scale',
-          content: plane ? (
-            <CalibrationPanel
-              plane={plane}
-              regions={regions}
-              units={project.display_units}
-              pendingAxis={pendingAxis}
-              problem={problem}
-              saved={plane.status === 'calibrated' && !dirty && Boolean(plane.scale_x)}
-              onChange={(calibration) => dispatch({ type: 'patchPlane', id: plane.id, patch: { calibration } })}
-              onStartReference={(axis) => {
-                setPendingAxis(axis)
-                setReferenceStart(null)
-                setTool('reference')
-              }}
-              onCancelReference={cancelDrawing}
-            />
-          ) : (
-            <EmptyState
-              as="h3"
-              title="Add a wall first"
-              action={<Button onClick={() => setTab('walls')}>Go to Walls</Button>}
-            >
-              The scale belongs to a wall. Add a wall and move its corners onto the wall in the photo.
-            </EmptyState>
-          ),
-        },
-        {
-          value: 'sides',
-          label: 'Sides',
-          content: sides.data ? (
-            <SidesPanel
-              sides={sides.data}
-              units={project.display_units}
-              busy={sideChange.isPending}
-              onChange={(id, changes) => sideChange.mutate({ id, changes })}
-            />
-          ) : (
-            <div aria-busy="true" className="space-y-3">
-              <Skeleton className="h-32 w-full" />
-              <Skeleton className="h-32 w-full" />
-            </div>
-          ),
-        },
-        {
-          value: 'results',
-          label: 'Results',
-          content: <MeasurementsPanel data={measurements.data} units={project.display_units} stale={dirty} />,
-        },
-      ]}
+    <MeasurePanel
+      project={project}
+      planes={planes}
+      regions={regions}
+      selectedPlaneId={state.selectedPlaneId}
+      version={state.version}
+      dirty={dirty}
+      problem={problem}
+      marking={marking !== null}
+      onSelectPlane={(id) => dispatch({ type: 'selectPlane', id })}
+      onPatchPlane={(id, patch) => dispatch({ type: 'patchPlane', id, patch })}
+      onAddWall={addWall}
+      onDeleteWall={(id) => dispatch({ type: 'deletePlane', id })}
+      onStartMarking={startMarking}
+      onCancelMarking={cancelDrawing}
+      onVersion={(version) => dispatch({ type: 'setVersion', version })}
+      onReload={() => void editor.reload()}
     />
   )
 

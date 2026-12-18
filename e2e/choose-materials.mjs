@@ -52,17 +52,16 @@ const info = await page.evaluate(() => {
   return { scale: s.scaleX(), x: s.x(), y: s.y(), w: s.width(), h: s.height() }
 })
 console.log('stage', info, 'box', box)
+const part = (name) => page.getByRole('group', { name: 'What do you want to outline?' }).getByRole('button', { name })
 const at = (px, py) => [box.x + info.x + px * info.scale, box.y + info.y + py * info.scale]
 
-await page.getByLabel('Part to outline').selectOption('wall')
-await page.getByRole('button', { name: 'Draw' }).click()
+await part('Wall').click() // choosing a part starts the drawing
 for (const [px, py] of [[150, 200], [850, 200], [850, 900], [150, 900]]) {
   const [sx, sy] = at(px, py)
   await page.mouse.click(sx, sy)
 }
 await page.getByRole('button', { name: 'Finish outline' }).click()
-await page.getByLabel('Part to outline').selectOption('window')
-await page.getByRole('button', { name: 'Draw' }).click()
+await part('Window').click()
 for (const [px, py] of [[300, 350], [450, 350], [450, 500], [300, 500]]) {
   const [sx, sy] = at(px, py)
   await page.mouse.click(sx, sy)
@@ -74,8 +73,9 @@ await page.getByRole('button', { name: 'Save' }).click()
 await page.getByText('Saved', { exact: true }).waitFor()
 step('outlines saved')
 
-// drag a vertex of the (selected) window by 30 px
-await page.getByRole('button', { name: 'Window' }).click()
+// drag a vertex of the window by 30 px: pick it in the (folded) list of outlines
+await page.getByText('Outlines on this photo').click()
+await page.getByRole('region', { name: 'Outlines' }).getByRole('button', { name: 'Window' }).click()
 const handle = await page.evaluate(() => {
   const K = window.Konva
   const s = K.stages[K.stages.length - 1]
@@ -95,10 +95,9 @@ await page.getByText('Saved', { exact: true }).waitFor()
 step('undo returned to the saved state')
 
 await page.getByRole('button', { name: /4\. Measure/ }).click()
-await page.getByRole('button', { name: 'Add a wall' }).click()
+// the wall frame is made from the wall outline by itself: only the size is asked for
+await page.getByLabel('Width (ft)').waitFor()
 await page.waitForTimeout(500)
-await page.getByRole('tab', { name: 'Scale' }).click()
-await page.getByLabel(/I know the wall.s width and height/).check()
 await page.getByLabel('Width (ft)').fill('26')
 await page.getByLabel('Height (ft)').fill('20')
 await page.getByRole('button', { name: 'Save' }).click()
@@ -106,7 +105,6 @@ await page.getByText('Saved', { exact: true }).waitFor()
 await page.waitForTimeout(800)
 step('wall saved with a scale')
 await page.screenshot({ path: 'shots/shot-measure.png', fullPage: true })
-await page.getByRole('tab', { name: 'Results' }).click()
 const text = await page.getByRole('region', { name: 'Measurements' }).innerText()
 console.log(text.replace(/\n+/g, ' | ').slice(0, 700))
 

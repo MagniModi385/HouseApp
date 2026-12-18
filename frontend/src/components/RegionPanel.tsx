@@ -1,16 +1,16 @@
-import { Eye, EyeOff, Trash } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Trash } from 'lucide-react'
 
 import type { EditorPlane, EditorRegion } from '../lib/editorState'
 import {
   LABELS,
   defaultAttributes,
   fromDisplayLength,
-  labelInfo,
   lengthUnit,
   toDisplayLength,
   type DisplayUnits,
 } from '../lib/geometry'
-import { Badge, Button, Card, CardBody, CardFooter, CardHeader, Checkbox, Field, Input, Select, Swatch, cn } from '../ui'
+import { Badge, Button, Card, CardBody, Checkbox, Field, Input, Select, Swatch, cn } from '../ui'
+import { MoreOptions } from './MoreOptions'
 
 interface Props {
   regions: EditorRegion[]
@@ -196,133 +196,130 @@ export function RegionPanel(props: Props) {
 
   return (
     <div className="space-y-4">
-      <Card as="section" aria-label="Outlines">
-        <CardHeader
-          as="h3"
-          title="Outlines on this photo"
-          description={regions.length > 0 ? 'Pick one to change it. The eye shows or hides a kind of part.' : undefined}
-        />
-        {regions.length === 0 ? (
-          <p className="px-4 py-4 text-body text-ink-soft sm:px-6">
-            None yet. Choose a part, press Draw, and click around it.
-          </p>
-        ) : (
-          <ul className="mt-2 max-h-96 divide-y divide-line overflow-y-auto border-t border-line">
-            {used.map((l) => {
-              const rows = sorted.filter((r) => r.label === l.id)
-              const hidden = hiddenLabels.has(l.id)
-              const toggle = (
-                <VisibilityToggle
-                  name={l.name}
-                  shown={!hidden}
-                  onChange={() => props.onToggleLabel(l.id)}
-                />
-              )
-              const row = (region: EditorRegion, index: number | null) => (
-                <OutlineRow
-                  key={region.id}
-                  name={l.name}
-                  color={index === null ? l.color : null}
-                  hidden={hidden}
-                  selected={region.id === selectedId}
-                  index={index}
-                  onSelect={() => props.onSelect(region.id)}
-                />
-              )
-              // One outline of a kind: the row carries the colour and the eye. Several: a heading with both.
-              if (rows.length === 1) {
-                return (
-                  <li key={l.id} className="flex items-center gap-1 px-2 py-1 sm:px-4">
-                    {row(rows[0], null)}
-                    {toggle}
-                  </li>
-                )
-              }
-              return (
-                <li key={l.id} className="px-2 py-1 sm:px-4">
-                  <div className="flex items-center gap-2 pl-3">
-                    <Swatch hex={l.color} />
-                    <span className="min-w-0 flex-1 truncate text-label font-medium text-ink">{l.name}</span>
-                    <Badge>{rows.length}</Badge>
-                    {toggle}
-                  </div>
-                  <ul className="space-y-0.5 pb-1">
-                    {rows.map((region, index) => (
-                      <li key={region.id}>{row(region, index + 1)}</li>
-                    ))}
-                  </ul>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Card>
-
       {selected && (
         <Card as="section" aria-label="Selected outline">
-          <CardHeader
-            as="h3"
-            title="Selected outline"
-            action={<Swatch hex={labelInfo(selected.label).color} size="md" />}
-          />
-          <CardBody className="space-y-4 sm:pt-4">
-            <Field label="What is it?">
-              <Select
-                value={selected.label}
-                onChange={(e) =>
-                  props.onPatch(selected.id, {
-                    label: e.target.value,
-                    attributes: defaultAttributes(e.target.value),
-                  })
-                }
-              >
-                {LABELS.filter((l) => l.kind === selected.geometry_type).map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <AttributeFields
-              region={selected}
-              units={units}
-              onChange={(attributes) => props.onPatch(selected.id, { attributes })}
-            />
-            {planes.length > 0 && (
-              <Field label="Which wall is it on?">
+          <CardBody className="space-y-3 sm:py-4">
+            <div className="flex items-end gap-3">
+              <Field label="What is it?" className="min-w-0 flex-1">
                 <Select
-                  value={selected.plane_id ?? ''}
-                  onChange={(e) => props.onPatch(selected.id, { plane_id: e.target.value || null })}
+                  value={selected.label}
+                  onChange={(e) =>
+                    props.onPatch(selected.id, {
+                      label: e.target.value,
+                      attributes: defaultAttributes(e.target.value),
+                    })
+                  }
                 >
-                  <option value="">Decide for me</option>
-                  {planes.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
+                  {LABELS.filter((l) => l.kind === selected.geometry_type).map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
                     </option>
                   ))}
                 </Select>
               </Field>
-            )}
-          </CardBody>
-          <CardFooter className="justify-between">
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => props.onMoveZ(selected.id, 1)}>
-                Bring forward
-              </Button>
-              <Button size="sm" onClick={() => props.onMoveZ(selected.id, -1)}>
-                Send back
+              <Button
+                variant="ghost"
+                className="text-bad! hover:bg-bad-tint! hover:text-bad-strong!"
+                icon={<Trash className="size-4" />}
+                onClick={() => props.onDelete(selected.id)}
+              >
+                Delete outline
               </Button>
             </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-bad! hover:bg-bad-tint! hover:text-bad-strong!"
-              icon={<Trash className="size-4" />}
-              onClick={() => props.onDelete(selected.id)}
-            >
-              Delete outline
-            </Button>
-          </CardFooter>
+            <MoreOptions label="More options">
+              <AttributeFields
+                region={selected}
+                units={units}
+                onChange={(attributes) => props.onPatch(selected.id, { attributes })}
+              />
+              {planes.length > 0 && (
+                <Field label="Which wall is it on?">
+                  <Select
+                    value={selected.plane_id ?? ''}
+                    onChange={(e) => props.onPatch(selected.id, { plane_id: e.target.value || null })}
+                  >
+                    <option value="">Decide for me</option>
+                    {planes.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => props.onMoveZ(selected.id, 1)}>
+                  Bring forward
+                </Button>
+                <Button size="sm" onClick={() => props.onMoveZ(selected.id, -1)}>
+                  Send back
+                </Button>
+              </div>
+            </MoreOptions>
+          </CardBody>
+        </Card>
+      )}
+
+      {regions.length === 0 ? (
+        <p className="px-1 text-small text-ink-soft">
+          No outlines yet. Choose Wall, Window or Door above, then click around it on the photo.
+        </p>
+      ) : (
+        <Card as="section" aria-label="Outlines">
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card px-4 text-body font-medium text-ink-soft select-none hover:text-ink sm:px-6 [&::-webkit-details-marker]:hidden">
+              Outlines on this photo
+              <Badge>{regions.length}</Badge>
+              <ChevronDown aria-hidden="true" className="ml-auto size-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="px-4 pb-1 text-small text-ink-soft sm:px-6">
+              Pick one to change it. The eye shows or hides a kind of part.
+            </p>
+            <ul className="max-h-72 divide-y divide-line overflow-y-auto border-t border-line">
+              {used.map((l) => {
+                const rows = sorted.filter((r) => r.label === l.id)
+                const hidden = hiddenLabels.has(l.id)
+                const toggle = (
+                  <VisibilityToggle name={l.name} shown={!hidden} onChange={() => props.onToggleLabel(l.id)} />
+                )
+                const row = (region: EditorRegion, index: number | null) => (
+                  <OutlineRow
+                    key={region.id}
+                    name={l.name}
+                    color={index === null ? l.color : null}
+                    hidden={hidden}
+                    selected={region.id === selectedId}
+                    index={index}
+                    onSelect={() => props.onSelect(region.id)}
+                  />
+                )
+                // One outline of a kind: the row carries the colour and the eye. Several: a heading with both.
+                if (rows.length === 1) {
+                  return (
+                    <li key={l.id} className="flex items-center gap-1 px-2 py-0.5 sm:px-4">
+                      {row(rows[0], null)}
+                      {toggle}
+                    </li>
+                  )
+                }
+                return (
+                  <li key={l.id} className="px-2 py-0.5 sm:px-4">
+                    <div className="flex items-center gap-2 pl-3">
+                      <Swatch hex={l.color} />
+                      <span className="min-w-0 flex-1 truncate text-label font-medium text-ink">{l.name}</span>
+                      <Badge>{rows.length}</Badge>
+                      {toggle}
+                    </div>
+                    <ul className="space-y-0.5 pb-1">
+                      {rows.map((region, index) => (
+                        <li key={region.id}>{row(region, index + 1)}</li>
+                      ))}
+                    </ul>
+                  </li>
+                )
+              })}
+            </ul>
+          </details>
         </Card>
       )}
     </div>

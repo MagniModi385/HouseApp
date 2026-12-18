@@ -123,7 +123,7 @@ describe('step statuses', () => {
     })
     expect(wall.regions.state).toBe('done')
     expect(wall.measure.state).toBe('todo')
-    expect(wall.measure.needs).toMatch(/add a wall/i)
+    expect(wall.measure.needs).toMatch(/type the wall.s width and height/i)
 
     const windowOnly = computeStepStatuses({
       images: [photo()],
@@ -150,7 +150,7 @@ describe('step statuses', () => {
   it('a wall frame that has no size yet is not finished, and holds everything after it back', () => {
     const s = computeStepStatuses(everything({ measurements: measured({ warnings: [{ code: 'PLANE_NOT_CALIBRATED' }] }) }))
     expect(s.measure.state).toBe('todo')
-    expect(s.measure.needs).toMatch(/give every wall its size/i)
+    expect(s.measure.needs).toMatch(/type the width and height of each wall/i)
     expect(s.materials).toEqual({ state: 'locked', reason: 'Finish step 4 first', fix: 'measure' })
     expect(s.report.state).toBe('locked')
   })

@@ -41,35 +41,54 @@ await page.getByRole('button', { name: /3\. Outline the parts/ }).tap()
 await page.locator('canvas').first().waitFor()
 await page.waitForTimeout(800)
 
-const overflow = await page.evaluate(() => ({
-  scrollWidth: document.documentElement.scrollWidth,
-  innerWidth: window.innerWidth,
-}))
-console.log('page width', overflow)
+// sideways scroll is measured against 390, not innerWidth: mobile Chrome widens the layout viewport to fit wide content
+const sideways = async (name) => {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - 390)
+  console.log(`${name}: ${wide > 1 ? `SCROLLS SIDEWAYS by ${wide}px` : 'fits 390 px'}`)
+  if (wide > 1) throw new Error(`${name} scrolls sideways by ${wide}px`)
+}
+await sideways('outline step')
 await page.screenshot({ path: 'shots/shot-mobile-outline.png', fullPage: true })
 
-await page.getByLabel('Part to outline').selectOption('door')
-await page.getByRole('button', { name: 'Draw' }).tap()
-await page.locator('canvas').first().scrollIntoViewIfNeeded()
-await page.evaluate(() => window.scrollBy(0, 200))
-const box = await page.locator('canvas').first().boundingBox()
-console.log('canvas box now', box)
-const info = await page.evaluate(() => {
-  const s = window.Konva.stages.at(-1)
-  return { scale: s.scaleX(), x: s.x(), y: s.y() }
-})
-const at = (px, py) => [box.x + info.x + px * info.scale, box.y + info.y + py * info.scale]
-for (const [px, py] of [[400, 700], [520, 700], [520, 940], [400, 940]]) {
-  const [sx, sy] = at(px, py)
-  await page.touchscreen.tap(sx, sy)
-  await page.waitForTimeout(450) // slower than a double-tap
+const part = (name) => page.getByRole('group', { name: 'What do you want to outline?' }).getByRole('button', { name })
+
+// tap around a part (slower than a double-tap) and finish it
+const tapOutline = async (name, points) => {
+  await part(name).tap() // choosing a part starts the drawing
+  await page.locator('canvas').first().scrollIntoViewIfNeeded()
+  const box = await page.locator('canvas').first().boundingBox()
+  const info = await page.evaluate(() => {
+    const s = window.Konva.stages.at(-1)
+    return { scale: s.scaleX(), x: s.x(), y: s.y() }
+  })
+  for (const [px, py] of points) {
+    await page.touchscreen.tap(box.x + info.x + px * info.scale, box.y + info.y + py * info.scale)
+    await page.waitForTimeout(450)
+  }
+  await page.getByRole('button', { name: 'Finish outline' }).tap()
 }
-await page.getByRole('button', { name: 'Finish outline' }).tap()
-await page.getByRole('button', { name: 'Door' }).waitFor()
+await tapOutline('Wall', [[150, 200], [850, 200], [850, 900], [150, 900]])
+await tapOutline('Door', [[400, 700], [520, 700], [520, 940], [400, 940]])
+await page.getByRole('region', { name: 'Selected outline' }).waitFor()
 step('drew an outline with touch taps')
 await page.getByRole('button', { name: 'Save' }).tap()
 await page.getByText('Saved', { exact: true }).waitFor()
 step('saved from the phone')
 await page.screenshot({ path: 'shots/shot-mobile-done.png', fullPage: true })
+await sideways('outline step after drawing')
+
+// step 4 on the phone: the wall frame is made from the outline, only the size is asked for
+await page.getByRole('button', { name: /4\. Measure/ }).tap()
+await page.getByLabel('Width (ft)').waitFor()
+await sideways('measure step')
+await page.getByLabel('Width (ft)').fill('26')
+await page.getByLabel('Height (ft)').fill('20')
+await page.getByRole('button', { name: 'Save' }).tap()
+await page.getByText('Saved', { exact: true }).waitFor()
+await page.getByRole('region', { name: 'Measurements' }).getByText('Walls (1)').waitFor()
+step('wall measured from the phone')
+await sideways('measure step with a result')
+await page.screenshot({ path: 'shots/shot-mobile-measure.png', fullPage: true })
+
 console.log('errors:', logs.length ? logs : 'none')
 await browser.close()

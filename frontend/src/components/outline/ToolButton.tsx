@@ -8,8 +8,12 @@ interface ToolButtonProps {
   icon: ReactNode
   /** Words shown next to the icon (from 640 px up). The accessible name stays `label`. */
   text?: string
+  /** Show the words on a phone too (they are hidden below 640 px by default). */
+  textOnPhone?: boolean
   /** For a tool that stays on: whether it is the one in use. */
   pressed?: boolean
+  /** For a button that opens more tools: whether they are showing. */
+  expanded?: boolean
   disabled?: boolean
   /** A second tooltip line, for example why the tool cannot be used right now. */
   hint?: string
@@ -17,18 +21,19 @@ interface ToolButtonProps {
 }
 
 /** An icon button for the editor's toolbar, with a tooltip on hover and keyboard focus. */
-export function ToolButton({ label, icon, text, pressed, disabled, hint, onClick }: ToolButtonProps) {
+export function ToolButton({ label, icon, text, textOnPhone, pressed, expanded, disabled, hint, onClick }: ToolButtonProps) {
   return (
     <span className="group relative inline-flex">
       <button
         type="button"
         aria-label={label}
         aria-pressed={pressed}
+        aria-expanded={expanded}
         disabled={disabled}
         onClick={onClick}
         className={cn(
           'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control text-body font-medium transition-colors sm:min-h-10 sm:min-w-10',
-          text && 'px-3 max-sm:px-0',
+          text && (textOnPhone ? 'px-3' : 'px-3 max-sm:px-0'),
           pressed
             ? 'bg-brand text-white hover:bg-brand-strong'
             : 'text-ink-soft hover:bg-line hover:text-ink active:bg-line-strong',
@@ -39,7 +44,7 @@ export function ToolButton({ label, icon, text, pressed, disabled, hint, onClick
           {icon}
         </span>
         {text && (
-          <span aria-hidden="true" className="max-sm:hidden">
+          <span aria-hidden="true" className={textOnPhone ? undefined : 'max-sm:hidden'}>
             {text}
           </span>
         )}

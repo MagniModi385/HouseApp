@@ -88,7 +88,7 @@ missing ("To go on: ..."). Typing the address of a later step sends you back to 
 | 1 Project details | always (the defaults are fine) | |
 | 2 Upload photos | at least one photo passed the checks | "Add at least one photo of the house" |
 | 3 Outline the parts | **at least one wall is outlined and saved** (windows and doors are optional but get taken off the wall) | "Outline at least one wall on a photo, then press Save" / "You have changes that are not saved yet" |
-| 4 Measure | every wall frame has its size, and at least one wall is measured | "Add a wall..." / "Give every wall its size..." |
+| 4 Measure | every wall has its size typed (or measured another way) and saved | "Type the width and height of each wall" |
 | 5 Choose materials | at least one part has a material in the design in use | "Choose a material for at least one part" |
 | 6 Preview | a preview has been made for the design in use | "Press Make preview" |
 | 7 Estimate | the estimate has been worked out | "Press Work out the estimate" |
@@ -97,11 +97,11 @@ missing ("To go on: ..."). Typing the address of a later step sends you back to 
 A warning that something looks odd (a very tall wall, an out-of-date preview) does not stop you. Only a
 missing piece does.
 
-**Outlining and measuring in one paragraph.** Step 3 is only drawing: you trace the **whole wall** (draw
-around the whole wall, windows included) and, separately, each window and door on top of it. Step 4 turns
-the drawing into real sizes: you place a **wall frame** (four corners on the wall's corners, which lets the
-app straighten the perspective) and give it a size (type the wall's width and height, mark a known length,
-or use a door as the ruler). Each outline is attached to the wall frame it overlaps most. Windows, doors and
+**Outlining and measuring in one paragraph.** Step 3 is only drawing: you trace the **whole wall** (windows
+included) and, separately, each window and door on top of it. Step 4 turns the drawing into real sizes: the app
+makes a **wall frame** from your wall outline (its four corners, which lets it straighten the perspective; drag
+them if they are off), and you type the wall's width and height (or use a door, or a known length, as the ruler).
+Each outline is attached to the wall frame it overlaps most. Windows, doors and
 gates that sit on a wall are **subtracted from that wall's area** and counted on their own, so the order you
 draw them in does not matter, and you never cut a hole in the wall outline yourself.
 
@@ -138,54 +138,57 @@ about what to upload instead. A refused photo never blocks you from continuing w
 
 ## 3. The building's parts (PS 5.2)
 
-### 3.1 Outline a wall and a window by hand  `[ ]`
-**Do** step 3. Choose **Wall**, press **Draw**, click the four corners of the **whole** wall, press Enter (or
-double-click). Choose **Window**, outline one window (it can sit inside the wall outline). Press **Save**.
-Before the wall is saved, **Next** stays shut and says why; try it once.
-**You should see** coloured outlines, each listed under "Outlines on this photo". The header says
-"All changes saved" after you save.
+### 3.1 Outline a wall and a window  `[ ]`
+**Do** step 3. Press the big **Wall** button, then click around the **whole** wall (a click on each corner) and press
+Enter or double-click to finish. Press **Window** and outline one window (it can sit inside the wall outline). Press **Door**
+and outline a door. Press **Save**.
+**You should see** a checklist at the top right ("1. Trace the whole wall (needed), 2. Windows and doors (optional), 3. Press
+Save, then Next") ticking itself off, with counts ("Walls 1, Windows 2, Doors 1"). Choosing a part starts drawing at once;
+there is no separate Draw button. Until the wall is saved, **Next** stays shut and says why.
 
 ### 3.2 Review and correct  `[ ]`  *(PS 5.2: "review the detected regions, adjust or correct")*
-**Do** select an outline; drag a white handle; drag a small circle on an edge to add a handle; double-click a handle to
-remove it; drag the whole outline; use **Undo** and **Redo**; **Bring forward / Send back** on overlapping parts; the **eye**
-to hide a kind of part.
-**You should see** every change at once and Undo bringing the old shape back.
+**Do** click an outline to select it; drag a white dot to reshape it; drag a small circle on an edge to add a dot; double-click a
+dot to remove it; drag the whole outline; use **Undo**. Under **More tools**: Select, Move the photo, Redo, Fit to screen. On a selected outline,
+**More options** has "Cut it out of the wall area", which wall it is on, and Bring forward / Send back.
+**You should see** every change at once and Undo bringing the old shape back. **Delete outline** is always visible.
 
 ### 3.3 Outline with help  `[ ]`  *(needs `make segmenter`)*
-**Do** press **Outline with help**, click once on a window or door, wait for the suggestion, accept it. Then try a box drawn
-around a window.
-**You should see** a suggested outline in about a second (4 seconds the very first time). A **box** is more accurate than a
-click. A suggestion is only a suggestion: you accept or reject it, and you can still edit it afterwards.
+**Do** press **Outline with help**, choose a part, click once on a window or door (or drag a box around it), wait for the
+suggestion, accept it.
+**You should see** a suggested outline in about a second (4 seconds the very first time). A **box** is more accurate than a click.
+A suggestion is only a suggestion: you accept or reject it and can still edit it.
 
 ### 3.4 Every part type  `[ ]`
-**Do** try the other kinds in the "Part to outline" list: balcony, parapet, compound wall, pillar, railing, roof edge,
-and the "in front" things (tree, car, pole).
-**You should see** each one asks for its own details (railing height, whether a parapet counts both sides, pillar faces).
-Things in front (tree, car) are not measured but they stay in front in the preview.
+**Do** open **More parts** and try balcony, parapet, compound wall, pillar, railing, roof edge, and the "in front" things (tree, car, pole).
+**You should see** each one asks for its own details under **More options** (railing height, whether a parapet counts both sides, pillar
+faces). Things in front are not measured but stay in front in the preview.
 
 ---
 
 ## 4. Area estimation (PS 5.5)
 
-### 4.1 Give a wall its size  `[ ]`
-**Do** step 4. On the **Walls** tab press **Add a wall** and move its four numbered corners onto the corners of the wall in
-the photo. On the **Scale** tab choose **I know the wall's width and height** and type them. Save.
-**You should see** the result on the **Results** tab: wall, window and door areas with a **± percentage** next to each, and
-a "Whole house" total. Windows and doors are cut out of the wall around them.
+### 4.1 Give the wall its size  `[ ]`
+**Do** step 4. The wall you outlined already has its frame on the photo (the app makes it from your outline: you do not place anything).
+Check that the four corner dots sit on the corners of the wall; drag them if not. Type the wall's **Width** and **Height**.
+Press **Save**.
+**You should see** "What we measured": wall, window and door areas, square feet first, each with "about 6% either way", and
+"Windows and doors are taken off the walls". **Next** opens.
 
-### 4.2 The other ways to give the scale  `[ ]`
-**Do** try **Mark a length across** (drag a line over something you know the length of), then **Use my door outline as the ruler**
-(it assumes a standard 3 x 7 ft door and says so).
-**You should see** a wider ± for these methods than for typed width and height, and a note on the door method that a wider
-or taller door than standard gives a wrong area.
+### 4.2 When you do not know the size  `[ ]`
+**Do** open **I do not know the size** and try **Use my door as the ruler** (needs a door outlined on that wall), then **Mark a length I know**
+(drag a line over something you know the length of and type that length).
+**You should see** a rougher figure than typed width and height (the door way is about 10% either way, and says a wider or taller door
+than the usual 3 x 7 ft makes every area wrong).
 
 ### 4.3 Sanity warnings  `[ ]`
 **Do** type an impossible height (for example 40 ft on a one-storey house).
-**You should see** a warning ("a wall is taller than the number of storeys allows", or similar). It warns, it does not stop you.
+**You should see** one short warning ("a wall is taller than the number of storeys allows" or similar). It warns, it does not stop you.
 
-### 4.4 The sides  `[ ]`
-**Do** on the **Sides** tab choose, for a side with no photo, **Same as another side** or **I will type its size**.
-**You should see** the whole-house total grow, and each unmeasured side explained. Nothing is dropped silently.
+### 4.4 The other sides of the house  `[ ]`
+**Do** with a photo of only the front, look under the result.
+**You should see** one paragraph: "Only the front is measured, so the estimate covers just that", with two buttons: **Treat the other sides as
+the same as the front** and **Leave the other sides out**. Press the first. The whole-house total grows. **More options** has the detail per side
+(including typing a size by hand), which wall a frame is on, and Add another wall.
 
 ---
 
@@ -197,9 +200,9 @@ bungalow (areas within about 5 to 7 percent when the typed numbers were right), 
 1. At a house, tape-measure: the width and height of one flat wall, the width and height of one window, and the height of the
    door. Write them down.
 2. Photograph that wall from across the road, straight on, not at a steep angle, the whole wall in the frame.
-3. In the app: upload, outline the wall, one window and the door, add the wall, choose **I know the wall's width and height**
-   and type the tape-measured numbers.
-4. Compare on the **Results** tab: the window area against width x height from your tape.
+3. In the app: upload, outline the wall, one window and the door, check the frame's corners are on the wall's corners, and
+   type the tape-measured width and height.
+4. Compare in "What we measured": the window area against width x height from your tape.
 
 | | Tape measure | App | Difference |
 |---|---|---|---|
@@ -207,7 +210,7 @@ bungalow (areas within about 5 to 7 percent when the typed numbers were right), 
 | Window area | | | |
 | Door area | | | |
 
-**You should see** the window and door areas within the ± the app shows (about 6 percent with typed width and height). If you
+**You should see** the window and door areas within the "about 6% either way" the app shows (with typed width and height). If you
 type a wrong height, or use the standard-door ruler on a door that is not standard, expect a larger error: the ± covers the
 method, not a wrong number you typed. Send me the table, especially if the difference is larger than the ±.
 

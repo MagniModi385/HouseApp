@@ -253,3 +253,17 @@ template error, see "Open problems".
 - The Docker `web` container keeps its own `node_modules` volume. The two new packages (`@fontsource-variable/inter`,
   `lucide-react`) were installed there with `docker exec houseapp-web-1 npm install --include=dev` (lock file unchanged); a new
   `docker compose up` does the same on start.
+
+## Simplified outline and measure (2026-12-19)
+
+The owner found steps 3 and 4 too complex for a homeowner. The backend and the measurement maths are unchanged; only the screens changed.
+
+**Step 4, Measure: one screen, no tabs.**
+- The wall frame is made by itself from every wall outline that is on no frame yet (`lib/frames.ts`, run when the saved work loads in `useGeometryEditor`). An outline with four points is used as it is; any other outline uses its extreme corners (smallest x+y, largest x-y, largest x+y, smallest x-y), and the box around the outline when those do not make a proper four-sided shape. Frames are named "Wall 1", "Wall 2"; the side is the photo's side. They count as how the work started (reducer action `adoptFrames`), so opening the step leaves nothing "unsaved"; they are saved with the first edit. Frames the person made are left alone, and a frame deleted on purpose does not come back until the next load.
+- The one question is "How big is the wall?" (width and height, method A). Folded under "I do not know the size": "Use my door as the ruler" (only with a door on that wall; 3 ft x 7 ft; the honest note stays) and "Mark a length I know" (method C, or one length across and one up for a wall seen from a steep angle).
+- The result is always below: walls, windows, doors in square feet first, "about 6% either way", at most one notice with three bullets.
+- When only some sides have a photo, one paragraph and two buttons ("Treat the other sides as the same as the front", "Leave the other sides out"). Per-side detail, adding a wall and deleting a frame are under "More options".
+
+**Step 3, Outline the parts.** A three-line checklist (with counts), three big part buttons (Wall, Window, Door; the rest under "More parts") that start drawing at once, a toolbar of Outline with help, Undo, More tools and Save, and a selected outline that shows "What is it?" and Delete, the rest under "More options". The outlines list is folded away.
+
+New screenshots: `outline-*` and `measure-*` in `docs/screens/` (desktop and phone).

@@ -38,7 +38,7 @@ export const STEPS: StepInfo[] = [
   { id: 'details', number: 1, label: 'Project details', group: 'Set up', summary: 'Tell us about the building.', icon: SlidersHorizontal },
   { id: 'upload', number: 2, label: 'Upload photos', group: 'Set up', summary: 'Add photos of each side of the house.', icon: Camera },
   { id: 'regions', number: 3, label: 'Outline the parts', group: 'Measure', summary: 'Mark the walls, windows and doors on the photo.', icon: PencilRuler },
-  { id: 'measure', number: 4, label: 'Measure', group: 'Measure', summary: 'Give one length so we can work out the areas.', icon: Ruler },
+  { id: 'measure', number: 4, label: 'Measure', group: 'Measure', summary: 'Tell us how big the wall is and we work out the areas.', icon: Ruler },
   { id: 'materials', number: 5, label: 'Choose materials', group: 'Design', summary: 'Pick a paint, tile or finish for each part.', icon: Palette },
   { id: 'preview', number: 6, label: 'Preview', group: 'Design', summary: 'See your house with the new materials.', icon: Image },
   { id: 'estimate', number: 7, label: 'Estimate', group: 'Design', summary: 'See what it is likely to cost.', icon: Calculator },

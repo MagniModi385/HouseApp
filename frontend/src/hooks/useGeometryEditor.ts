@@ -10,10 +10,17 @@ import {
   type EditorRegion,
   type EditorState,
 } from '../lib/editorState'
+import { newFramesForWalls } from '../lib/frames'
 import { showErrorToast } from '../lib/toastError'
 
-/** Loads one photo's walls and outlines, keeps the edits (with undo) and saves them. */
-export function useGeometryEditor(imageId: string | null, onSaved?: () => void) {
+/**
+ * Loads one photo's walls and outlines, keeps the edits (with undo) and saves them.
+ *
+ * `frameSide`: when it is not `false`, every wall outline that is on no wall frame gets a frame as soon as the work
+ * has loaded (the side of the house is `frameSide`). It happens on every load, never later: a frame deleted on
+ * purpose does not come back by itself.
+ */
+export function useGeometryEditor(imageId: string | null, onSaved?: () => void, frameSide: string | null | false = false) {
   const [state, dispatch] = useReducer(editorReducer, undefined, initialState)
   const [loading, setLoading] = useState(imageId !== null)
   const [saving, setSaving] = useState(false)
@@ -32,6 +39,9 @@ export function useGeometryEditor(imageId: string | null, onSaved?: () => void) 
             planes: planes.planes,
             version: regions.project_version,
           })
+          // a wall frame for every wall outline that has none (the Measure step), as how the work starts
+          const made = frameSide === false ? [] : newFramesForWalls(regions.regions, planes.planes, frameSide)
+          if (made.length > 0) dispatch({ type: 'adoptFrames', planes: made })
         }
       } catch (error) {
         if (current) showErrorToast(errorCode(error))
@@ -42,7 +52,7 @@ export function useGeometryEditor(imageId: string | null, onSaved?: () => void) 
     return () => {
       current = false
     }
-  }, [imageId, reloads])
+  }, [imageId, reloads, frameSide])
 
   const reload = useCallback(() => setReloads((n) => n + 1), [])
 

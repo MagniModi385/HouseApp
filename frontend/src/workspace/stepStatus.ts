@@ -157,10 +157,10 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
       status.measure = {
         state: 'todo',
         needs: unsized
-          ? 'Give every wall its size: open the Scale tab and type its width and height.'
+          ? 'Type the width and height of each wall.'
           : codes.includes('PLANE_HAS_NO_SIDE')
             ? 'Say which side of the house each wall is on.'
-            : 'Add a wall (put its four corners on the Walls tab), then give its size on the Scale tab.',
+            : 'Type the wall\u2019s width and height.',
       }
     }
   }

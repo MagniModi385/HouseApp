@@ -1,6 +1,6 @@
 import type { EditorPlane } from './editorState'
 
-/** What is missing from a wall's scale, in plain words, or null when it is complete. */
+/** What is missing from a wall's size, in plain words, or null when it is complete. */
 export function calibrationProblem(plane: EditorPlane): string | null {
   const c = plane.calibration
   if (!c) return null

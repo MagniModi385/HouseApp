@@ -43,13 +43,14 @@ const info = await page.evaluate(() => {
 })
 console.log('photo', info.w, info.h)
 
+const part = (name) => page.getByRole('group', { name: 'What do you want to outline?' }).getByRole('button', { name })
 const helpButton = page.getByRole('button', { name: 'Outline with help' })
 await helpButton.waitFor()
 if (await helpButton.isDisabled()) throw new Error('Outline with help is disabled: is the segmentation service running?')
 
 // the barred window in the middle of the white house (house_09: about 560, 410 of 1280 x 960)
-await page.getByLabel('Part to outline').selectOption('window')
-await helpButton.click()
+await part('Window').click()
+await helpButton.click() // outlining with help now, still for the window
 const t0 = Date.now()
 await page.mouse.click(...(await where(0.43, 0.43)))
 await page.getByText(/Here is a suggested outline/).waitFor({ timeout: 40000 }).catch(async (e) => {
@@ -64,7 +65,7 @@ step('accepted: an outline was added')
 
 // a box around the door
 await helpButton.click()
-await page.getByLabel('Part to outline').selectOption('door')
+await part('Door').click() // choosing another part keeps the help on
 await page.getByLabel('Draw a box around it').check()
 const t1 = Date.now()
 await page.mouse.click(...(await where(0.18, 0.38)))
@@ -82,7 +83,7 @@ await page.getByRole('button', { name: 'Use this outline' }).click()
 await page.getByRole('button', { name: 'Save' }).click()
 await page.getByText('Saved', { exact: true }).waitFor()
 step('saved')
-const list = await page.getByRole('region', { name: /Outlines|outlines/ }).first().innerText().catch(() => '')
+const list = await page.getByRole('region', { name: 'What to do' }).innerText().catch(() => '')
 console.log(list.replace(/\n+/g, ' | ').slice(0, 300))
 await page.screenshot({ path: 'shots/assist-saved.png', fullPage: true })
 await browser.close()

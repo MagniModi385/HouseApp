@@ -78,6 +78,7 @@ function ManualSize({ side, units, onChange }: { side: SideInfo; units: DisplayU
 export function SidesPanel({ sides, units, busy, onChange }: Props) {
   return (
     <section aria-label="Sides of the house" className="space-y-3">
+      <h4 className="text-heading text-ink">Each side of the house</h4>
       <p className="text-body text-ink-soft">
         A photo shows one or two sides. Say what to do with each side, so nothing is left out by accident.
       </p>

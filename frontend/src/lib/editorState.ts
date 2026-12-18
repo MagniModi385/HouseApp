@@ -69,6 +69,7 @@ export type EditorAction =
   | { type: 'deleteRegion'; id: string }
   | { type: 'moveZ'; id: string; delta: number }
   | { type: 'addPlane'; plane: EditorPlane }
+  | { type: 'adoptFrames'; planes: EditorPlane[] }
   | { type: 'patchPlane'; id: string; patch: Partial<EditorPlane> }
   | { type: 'setCorners'; id: string; corners: Point[] }
   | { type: 'deletePlane'; id: string }
@@ -225,6 +226,21 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...commit(state, { ...s, planes: [...s.planes, action.plane] }),
         selectedPlaneId: action.plane.id,
       }
+    case 'adoptFrames': {
+      // Frames made for the user, not by the user: they count as how the work started, so opening the
+      // step does not leave "unsaved changes" behind. They are saved with the first real edit.
+      if (action.planes.length === 0) return state
+      const planes = [...s.planes, ...action.planes]
+      const adopt = (snapshot: Snapshot): Snapshot => ({ ...snapshot, planes: [...snapshot.planes, ...action.planes] })
+      return {
+        ...state,
+        present: { ...s, planes },
+        saved: adopt(state.saved),
+        past: state.past.map(adopt),
+        future: state.future.map(adopt),
+        selectedPlaneId: state.selectedPlaneId ?? action.planes[0].id,
+      }
+    }
     case 'patchPlane':
       return commit(state, mapPlane(s, action.id, (p) => ({ ...p, ...action.patch })))
     case 'setCorners':

@@ -54,11 +54,11 @@ const info = await page.evaluate(() => {
   const s = window.Konva.stages[window.Konva.stages.length - 1]
   return { scale: s.scaleX(), x: s.x(), y: s.y() }
 })
+const part = (name) => page.getByRole('group', { name: 'What do you want to outline?' }).getByRole('button', { name })
 const at = (px, py) => [box.x + info.x + px * info.scale, box.y + info.y + py * info.scale]
 check(await next('Measure').isDisabled(), 'before anything is drawn Next is shut')
 
-await page.getByLabel('Part to outline').selectOption('window')
-await page.getByRole('button', { name: 'Draw' }).click()
+await part('Window').click()
 for (const [px, py] of [[300, 350], [450, 350], [450, 500], [300, 500]]) await page.mouse.click(...at(px, py))
 await page.mouse.dblclick(...at(300, 500))
 await page.getByText('Unsaved changes').first().waitFor()
@@ -71,8 +71,7 @@ check(await next('Measure').isDisabled(), 'a saved window alone does not finish 
 check(/outline at least one wall/i.test(await hint().innerText()), `it asks for a wall: "${await hint().innerText()}"`)
 
 step('step 3: a wall finishes it')
-await page.getByLabel('Part to outline').selectOption('wall')
-await page.getByRole('button', { name: 'Draw' }).click()
+await part('Wall').click()
 for (const [px, py] of [[150, 200], [850, 200], [850, 900], [150, 900]]) await page.mouse.click(...at(px, py))
 await page.getByRole('button', { name: 'Finish outline' }).click()
 await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -85,9 +84,22 @@ step('step 4: a wall frame without a size is not finished')
 await next('Measure').click()
 await page.getByRole('heading', { name: 'Measure', level: 2 }).waitFor()
 check(await next('Choose materials').isDisabled(), 'Next is shut until a wall has its size')
-check(/(add a wall|give every wall its size)/i.test(await hint().innerText()), `it says what to do: "${await hint().innerText()}"`)
+check(/type the .*width and height/i.test(await hint().innerText()), `it says what to do: "${await hint().innerText()}"`)
+check((await page.getByRole('tab').count()) === 0, 'one screen, no tabs')
+await page.getByLabel('Width (ft)').waitFor()
+check(await page.getByLabel('Width (ft)').isVisible(), 'the one question is on screen: how big is the wall')
 check(await page.getByRole('button', { name: /5\. Choose materials/ }).isDisabled(), 'the rail agrees')
 await page.screenshot({ path: 'shots/gate-measure-todo.png' })
+
+step('step 4: typing the size and saving opens the way on')
+await page.getByLabel('Width (ft)').fill('26')
+check(await next('Choose materials').isDisabled(), 'a size that is typed but not saved keeps Next shut')
+await page.getByLabel('Height (ft)').fill('20')
+await page.getByRole('button', { name: 'Save', exact: true }).click()
+await page.getByText('Saved', { exact: true }).first().waitFor()
+await page.waitForTimeout(1500)
+check(await next('Choose materials').isEnabled(), 'a wall with its size opens Next')
+check(await page.getByRole('button', { name: /5\. Choose materials/ }).isEnabled(), 'the rail agrees')
 
 await browser.close()
 if (failures.length) {

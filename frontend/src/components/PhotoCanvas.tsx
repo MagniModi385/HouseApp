@@ -1,6 +1,6 @@
 import type Konva from 'konva'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Circle, Group, Image as KImage, Layer, Line, Stage, Text } from 'react-konva'
+import { Circle, Group, Image as KImage, Layer, Line, Stage } from 'react-konva'
 
 import type { EditorPlane, EditorRegion } from '../lib/editorState'
 import { midpoints } from '../lib/editorState'
@@ -428,14 +428,6 @@ export function PhotoCanvas(props: Props) {
                             setLive(null)
                             props.onPlaneCorners(plane.id, next)
                           }}
-                        />
-                        <Text
-                          x={c[0] + handle * 1.4}
-                          y={c[1] - handle * 1.4}
-                          text={String(i + 1)}
-                          fontSize={handle * 2}
-                          fill="#0f766e"
-                          listening={false}
                         />
                       </Group>
                     ))}
