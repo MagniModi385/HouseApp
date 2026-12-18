@@ -11,7 +11,7 @@ from app.models.render import Render
 from app.models.report import Report
 from app.worker import DEFAULT_HANDLERS, run_once
 
-from .scene import PROJECTS, WALL_NET  # noqa: F401
+from .scene import PROJECTS, WALL, WALL_NET, WINDOW, ZONE  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
@@ -243,3 +243,140 @@ def test_hostile_names_cannot_break_or_inject_into_the_pdf(client, session_facto
     assert "<b>Design</b>" in text
     link = client.get(f"/api/v1/reports/{report_id}/download", headers=scene.headers).json()
     assert link["filename"].startswith("houseapp-report-") and "<" not in link["filename"]
+
+
+# ------------------------------------------------------------------ notes on your choices (P11.1)
+def _all_text(reader) -> str:
+    """The whole PDF as one line, so a sentence that wraps still matches."""
+    return " ".join(" ".join(page.extract_text() for page in reader.pages).split())
+
+
+def _climate(client, s, climate):
+    response = client.patch(
+        f"{PROJECTS}/{s.project}",
+        json={"version": s.version(), "climate": climate},
+        headers=s.headers,
+    )
+    assert response.status_code == 200, response.text
+
+
+def _parapet(client, s):
+    """Add a parapet to the scene's outlines and return its id."""
+    box = [[100, 100], [1100, 100], [1100, 160], [100, 160]]
+    saved = client.put(
+        f"/api/v1/images/{s.image}/regions",
+        json={
+            "version": s.version(),
+            "regions": [
+                {"label": "wall", "points": WALL, "id": s.region["wall"]},
+                {"label": "window", "points": WINDOW, "id": s.region["window"]},
+                {"label": "custom_zone", "points": ZONE, "id": s.region["custom_zone"]},
+                {"label": "parapet", "points": box},
+            ],
+        },
+        headers=s.headers,
+    ).json()["regions"]
+    return next(r["id"] for r in saved if r["label"] == "parapet")
+
+
+def _report_text(client, session_factory, storage, s) -> tuple[str, PdfReader]:
+    report_id = _make(client, s).json()["id"]
+    _work(session_factory)
+    reader, _ = _pdf(client, storage, report_id, s.headers)
+    return _all_text(reader), reader
+
+
+def test_the_report_explains_each_choice_and_its_warnings(client, session_factory, storage, scene):
+    _climate(client, scene, "hot_dry")
+    _paint(scene, "#2F4A6B")  # a dark blue wall in a hot, dry place; glazed tiles on the zone
+    text, _ = _report_text(client, session_factory, storage, scene)
+
+    assert text.index("2. Parts of the house") < text.index("Notes on your choices")
+    assert text.index("Notes on your choices") < text.index("3. Measurements")
+    for expected in (
+        "Climate: Hot and dry.",
+        "general advice",
+        "Front: Wall 1",
+        "Exterior emulsion, premium weatherproof",
+        "Terracotta",  # the colour name saved by _paint
+        "Fine, with care",
+        "Keep in mind:",
+        "Dark colours soak up the sun's heat and fade faster.",
+        "Why it suits this part",
+        "Weatherproof paint made for outside walls.",
+        "Front: Part of a wall 1",
+        "Ceramic elevation tile",
+        "Glazed tiles do not fade in the sun.",
+        "What to watch",
+    ):
+        assert expected in text, expected
+    # the window has no material in the catalogue: said once, for the part
+    assert "no finish for windows yet" in text and "Front: Window 1." in text
+
+
+def test_a_warning_shown_with_a_part_is_not_repeated_under_what_to_buy(
+    client, session_factory, storage, scene
+):
+    parapet = _parapet(client, scene)
+    scene.put(
+        [
+            {"region_id": parapet, "material_id": scene.material["stone-slate-natural"]},
+            {
+                "region_id": scene.region["custom_zone"],
+                "material_id": scene.material["tile-elevation-ceramic"],
+            },
+        ]
+    )
+    text, _ = _report_text(client, session_factory, storage, scene)
+    assert text.count("is heavy for a balcony or parapet") == 1
+    assert "Check with a structural engineer." in text
+    assert "Think about this:" in text and "Think twice" in text
+    # the quantity warning itself is untouched
+    codes = {w["code"] for w in scene.quantities()["warnings"]}
+    assert "HEAVY_MATERIAL_CHECK_STRUCTURE" in codes
+
+
+def test_the_materials_table_shows_suitability_and_weight_beside_durability(
+    client, session_factory, storage, scene
+):
+    _paint(scene)
+    text, _ = _report_text(client, session_factory, storage, scene)
+    for expected in (
+        "Lasts about",
+        "Weight",
+        "Looking after it",
+        "Suits",
+        "20 years",  # the tile's durability
+        "kg/sq ft",  # imperial first: the weight of a square foot
+        "(18 kg/m²)",
+        "Easy to keep clean. Pick a rough-surface tile outdoors.",  # the catalogue's suitability
+        "Good for rain, sun and dust.",
+    ):
+        assert expected in text, expected
+
+
+def test_with_no_climate_and_no_material_the_report_still_suggests_materials(
+    client, session_factory, storage, scene
+):
+    text, _ = _report_text(client, session_factory, storage, scene)
+    assert "Notes on your choices" in text
+    assert "Climate: Not chosen." in text and "Choose a climate in the project settings" in text
+    assert "No material chosen yet." in text
+    assert "Good fits for this part" in text
+    assert "Weatherproof paint made for outside walls." in text  # a reason for the best fit
+    assert "Think about this:" not in text
+
+
+def test_guidance_text_from_the_rules_is_escaped_in_the_report(
+    client, session_factory, storage, scene, monkeypatch
+):
+    from app.services import guidance
+
+    rules = guidance.load_rules()
+    odd = {
+        **rules,
+        "no_material_notes": {**rules["no_material_notes"], "window": "<b>Odd</b> & {{ 7*7 }}."},
+    }
+    monkeypatch.setattr(guidance, "load_rules", lambda: odd)
+    text, _ = _report_text(client, session_factory, storage, scene)
+    assert "<b>Odd</b> & {{ 7*7 }}." in text

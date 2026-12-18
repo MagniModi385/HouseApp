@@ -38,6 +38,18 @@
   .formula { color: #334155; font-size: 8pt; }
   .rule { border-bottom: 0.5pt solid #94a3b8; height: 17pt; }
   ul { margin: 0 0 6pt; padding-left: 14pt; }
+  table.parts { table-layout: fixed; }
+  table.parts th, table.parts td { font-size: 7.5pt; overflow-wrap: anywhere; }
+  .note { page-break-inside: avoid; border: 0.5pt solid #cbd5e1; padding: 5pt 8pt; margin: 0 0 7pt; }
+  .note h3 { margin: 0 0 3pt; }
+  .note ul { margin: 0 0 3pt; font-size: 8.5pt; }
+  .note .label { font-size: 8pt; color: #475569; margin: 3pt 0 1pt; font-weight: bold; }
+  .verdict { display: inline-block; font-size: 7.5pt; font-weight: bold; padding: 1pt 5pt; margin-left: 4pt; color: #fff; }
+  .verdict.good { background: #15803d; }
+  .verdict.ok { background: #b45309; }
+  .verdict.caution { background: #b91c1c; }
+  .warn { font-size: 8.5pt; margin: 2pt 0; padding: 2pt 5pt; border-left: 2.5pt solid #b45309; background: #fffbeb; }
+  .warn.caution { border-left-color: #b91c1c; background: #fef2f2; }
 </style>
 </head>
 <body>
@@ -94,8 +106,9 @@
     <p class="legend">{% for item in photo.legend %}<span><i class="dot" style="background: {{ item.colour }}"></i>{{ item.n }} {{ item.label }}</span>{% endfor %}</p>
   </div>
   {% endfor %}
-  <table>
-    <thead><tr><th>No.</th><th>Part</th><th>Material</th><th>Lasts about</th><th>Looking after it</th><th class="num">Area</th></tr></thead>
+  <table class="parts">
+    <colgroup><col style="width: 5%"><col style="width: 14%"><col style="width: 17%"><col style="width: 7%"><col style="width: 11%"><col style="width: 16%"><col style="width: 17%"><col style="width: 13%"></colgroup>
+    <thead><tr><th>No.</th><th>Part</th><th>Material</th><th>Lasts about</th><th>Weight</th><th>Looking after it</th><th>Suits</th><th class="num">Area</th></tr></thead>
     <tbody>
     {% for row in parts %}
       <tr>
@@ -103,12 +116,42 @@
         <td>{{ row.name }}</td>
         <td>{% if row.material %}{% if row.colour %}<i class="swatch" style="background: {{ row.colour }}"></i>{% endif %}{{ row.material }}{% if row.colour_name %} <span class="muted">({{ row.colour_name }})</span>{% endif %}{% else %}<span class="muted">No material</span>{% endif %}</td>
         <td>{% if row.durability %}{{ row.durability }} years{% endif %}</td>
-        <td class="small">{{ row.maintenance or "" }}</td>
+        <td>{{ row.weight or "" }}</td>
+        <td>{{ row.maintenance or "" }}</td>
+        <td>{{ row.suitability or "" }}</td>
         <td class="num">{{ row.area }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
+</section>
+
+<section class="page">
+  <h2>Notes on your choices</h2>
+  <p><b>Climate: {{ notes.climate }}.</b> {{ notes.climate_about }}</p>
+  <p class="small muted">{{ notes.intro }}</p>
+  {% for item in notes["items"] %}
+  <div class="note">
+    <h3>{% if item.n %}{{ item.n }}. {% endif %}{{ item.name }}{% if item.verdict %}<span class="verdict {{ item.verdict }}">{{ item.verdict_label }}</span>{% endif %}</h3>
+    {% if item.material %}
+    <p class="small">{% if item.colour %}<i class="swatch" style="background: {{ item.colour }}"></i>{% endif %}<b>{{ item.material }}</b>{% if item.colour_name %} <span class="muted">({{ item.colour_name }})</span>{% endif %}</p>
+    {% else %}
+    <p class="small muted">No material chosen yet.</p>
+    {% endif %}
+    {% for w in item.warnings %}<p class="warn {{ w.severity }}"><b>{% if w.severity == "caution" %}Think about this:{% else %}Keep in mind:{% endif %}</b> {{ w.message }}</p>{% endfor %}
+    {% if item.pros %}<p class="label">Why it suits this part</p><ul>{% for p in item.pros %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+    {% if item.cons %}<p class="label">What to watch</p><ul>{% for c in item.cons %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+    {% if item.better %}
+    <p class="label">{% if item.material %}Other good fits for this part{% else %}Good fits for this part{% endif %}</p>
+    <ul>{% for b in item.better %}<li><b>{{ b.name }}</b>{% if b.why %}: {{ b.why }}{% endif %}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No parts of the house are outlined yet.</p>
+  {% endfor %}
+  {% if notes.nothing_to_offer %}
+  <p class="small muted">{{ notes.nothing_note }} This covers: {{ notes.nothing_to_offer | join(", ") }}.</p>
+  {% endif %}
 </section>
 
 <section class="page">

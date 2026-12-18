@@ -9,6 +9,8 @@ from app.schemas.text import clean_name
 SurfaceCondition = Literal["new_plaster", "painted_good", "painted_peeling", "bare_brick"]
 DisplayUnits = Literal["imperial", "metric"]
 ScaffoldingMode = Literal["none", "per_m2", "lump_sum"]
+# "none" means "not chosen": the material guidance then gives general advice only (P11)
+Climate = Literal["none", "coastal", "heavy_rain", "hot_dry", "cold"]
 
 
 class ProjectSettings(BaseModel):
@@ -19,6 +21,7 @@ class ProjectSettings(BaseModel):
     currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
     display_units: DisplayUnits = "imperial"
     surface_condition: SurfaceCondition = "painted_good"
+    climate: Climate = "none"
     contingency_pct: float = Field(default=5.0, ge=0, le=50)
     tax_pct_material: float = Field(default=18.0, ge=0, le=50)
     tax_pct_labour: float = Field(default=18.0, ge=0, le=50)
@@ -45,6 +48,7 @@ class ProjectUpdate(BaseModel):
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     display_units: DisplayUnits | None = None
     surface_condition: SurfaceCondition | None = None
+    climate: Climate | None = None
     contingency_pct: float | None = Field(default=None, ge=0, le=50)
     tax_pct_material: float | None = Field(default=None, ge=0, le=50)
     tax_pct_labour: float | None = Field(default=None, ge=0, le=50)

@@ -32,6 +32,10 @@ class Project(Base):
     surface_condition: Mapped[str] = mapped_column(
         String(24), nullable=False, default="painted_good", server_default="painted_good"
     )
+    # none (not chosen) | coastal | heavy_rain | hot_dry | cold: drives the material guidance (P11)
+    climate: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="none", server_default="none"
+    )
     contingency_pct: Mapped[float] = mapped_column(
         Float, nullable=False, default=5.0, server_default="5"
     )

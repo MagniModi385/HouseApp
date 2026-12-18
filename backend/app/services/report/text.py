@@ -78,6 +78,11 @@ LIMITATIONS = [
     "Preparation such as plastering, repairs, waterproofing or structural work is not estimated unless a "
     "line says so.",
 ]
+NOTES_INTRO = (
+    "These notes are general advice. They follow the climate chosen for the project and the part of "
+    "the house. They do not replace a structural, fire-safety or waterproofing opinion from someone "
+    "who has seen the building."
+)
 DISCLAIMER = (
     "This is an advisory estimate, not a quotation. It does not replace a site visit, a structural "
     "opinion or a written quote from a contractor."
@@ -94,6 +99,16 @@ def length(metres: float, units: str) -> str:
     ft = f"{metres * M_TO_FT:,.1f} ft"
     m = f"{metres:,.2f} m"
     return f"{ft} ({m})" if units == "imperial" else f"{m} ({ft})"
+
+
+def weight(kg_m2: float | None, units: str) -> str:
+    """The catalogue's weight for a square metre of the material, in both units."""
+    if not kg_m2:
+        return ""
+    metric = f"{kg_m2:g} kg/m²"
+    per_sqft = kg_m2 / M2_TO_SQFT
+    imperial = f"{per_sqft:.1f} kg/sq ft" if per_sqft >= 0.1 else f"{per_sqft:.2f} kg/sq ft"
+    return f"{imperial} ({metric})" if units == "imperial" else f"{metric} ({imperial})"
 
 
 def band(low: float | None, high: float | None, mid: float | None) -> str:

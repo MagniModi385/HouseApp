@@ -20,6 +20,7 @@ SETTING_FIELDS = (
     "currency",
     "display_units",
     "surface_condition",
+    "climate",
     "contingency_pct",
     "tax_pct_material",
     "tax_pct_labour",

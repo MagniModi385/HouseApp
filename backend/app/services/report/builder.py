@@ -24,6 +24,7 @@ from app.models.project import Project
 from app.models.region import Region
 from app.models.render import Render
 from app.models.variant import Assignment, Variant
+from app.services import guidance
 from app.services.cost import rupees
 from app.services.project_measurements import build_measurements
 from app.services.report import text as t
@@ -58,6 +59,56 @@ def _decode(data: bytes) -> np.ndarray:
 def _hex(colour: tuple[int, int, int]) -> str:
     b, g, r = colour
     return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _choice_notes(part_rows: list[dict], guided: dict) -> dict:
+    """ "Notes on your choices": per part, why the chosen material suits it (or not), and what
+    to watch. Parts with no material yet get the best catalogue fits instead."""
+    by_region = {str(p["region_id"]): p for p in guided["parts"] if p["region_id"]}
+    by_side = {str(p["side_id"]): p for p in guided["parts"] if p["side_id"]}
+    items: list[dict] = []
+    nothing_to_offer: list[str] = []
+    nothing_note = ""
+    for row in part_rows:
+        part = by_region.get(row["region_id"] or "") or by_side.get(row["side_id"] or "")
+        if part is None:
+            continue
+        chosen = part["assigned"]
+        if chosen is None and not part["recommendations"]:
+            nothing_to_offer.append(row["name"])
+            nothing_note = part["note"] or nothing_note
+            continue
+        better = []
+        if chosen is None or chosen["verdict"] != "good":
+            better = [
+                {"name": r["name"], "why": r["pros"][0] if r["pros"] else ""}
+                for r in part["recommendations"]
+                if chosen is None or r["slug"] != chosen["slug"]
+            ]
+        items.append(
+            {
+                "n": row["n"],
+                "name": row["name"],
+                "material": row["material"],
+                "colour": row["colour"],
+                "colour_name": row["colour_name"],
+                "verdict": chosen["verdict"] if chosen else None,
+                "verdict_label": chosen["verdict_label"] if chosen else None,
+                "pros": chosen["pros"] if chosen else [],
+                "cons": chosen["cons"] if chosen else [],
+                "warnings": chosen["warnings"] if chosen else [],
+                "better": better,
+            }
+        )
+    return {
+        "climate": guided["climate_name"],
+        "climate_chosen": guided["climate_chosen"],
+        "climate_about": guided["climate_about"],
+        "intro": t.NOTES_INTRO,
+        "items": items,
+        "nothing_to_offer": nothing_to_offer,
+        "nothing_note": nothing_note,
+    }
 
 
 def build_context(
@@ -165,6 +216,8 @@ def build_context(
                 part_rows.append(
                     {
                         "n": counter,
+                        "region_id": r["id"],
+                        "side_id": None,
                         "name": f"{side_name}: {label_name} {kinds[r['label']]}",
                         "material": material.name if material else None,
                         "colour": (a.options or {}).get("colour_hex")
@@ -174,6 +227,8 @@ def build_context(
                         "colour_name": (a.options or {}).get("colour_name") if a else None,
                         "durability": material.durability_years if material else None,
                         "maintenance": material.maintenance if material else None,
+                        "suitability": material.suitability if material else None,
+                        "weight": t.weight(material.weight_kg_m2, units) if material else "",
                         "area": t.area(r["area_m2"], units)
                         if r["measured"] and r["area_m2"]
                         else "",
@@ -200,15 +255,24 @@ def build_context(
                 part_rows.append(
                     {
                         "n": None,
+                        "region_id": None,
+                        "side_id": side["id"],
                         "name": f"{side_name}: whole wall (size typed in)",
                         "material": material.name,
                         "colour": (a.options or {}).get("colour_hex") or material.swatch_hex,
                         "colour_name": (a.options or {}).get("colour_name"),
                         "durability": material.durability_years,
                         "maintenance": material.maintenance,
+                        "suitability": material.suitability,
+                        "weight": t.weight(material.weight_kg_m2, units),
                         "area": t.area(side["totals"]["wall"]["area_m2"], units),
                     }
                 )
+
+    guided = guidance.build_design_guidance(db, project, variant)
+    notes = _choice_notes(part_rows, guided)
+    # a warning the notes already carry, part by part, is not repeated under "What to buy"
+    covered = {(w["code"], w["material"]) for w in guided["warnings"]}
 
     side_of_image = {
         plane["image_id"]: t.SIDE_NAMES.get(side["name"], side["name"])
@@ -314,6 +378,7 @@ def build_context(
         },
         "photos": photos,
         "parts": part_rows,
+        "notes": notes,
         "measurements": measure_rows,
         "quantity_lines": q_lines,
         "purchase": purchase,
@@ -336,7 +401,7 @@ def build_context(
         "warnings": [
             t.message(t.WARNINGS, w)
             for w in snap["quantities"]["warnings"]
-            if w["code"] in t.WARNINGS
+            if w["code"] in t.WARNINGS and (w["code"], w.get("material")) not in covered
         ],
         "limitations": t.LIMITATIONS,
         "disclaimer": t.DISCLAIMER,

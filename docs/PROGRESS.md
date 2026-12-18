@@ -20,7 +20,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | P9 Report | Done | claude-code | 2026-12-18 | 2026-12-18 | P9.1–P9.4 | PDF of 8 pages, about 0.4 MB for one photo; checked in a PDF reader library and by eye |
 | M1 Prototype complete | In progress | claude-code | 2026-12-18 | | demo script, phone check, §9 checklist | Not finished: automatic structure detection (P4) and the choice of vision and segmentation models are open, and the owner has not signed off the renders. See the §9 checklist below |
 | P10 AI image editing | Dropped | | 2026-12-18 | 2026-12-18 | | Owner decision: the redesign is the code render in P7 |
-| P11 Material guidance | Not started | | | | | |
+| P11 Material guidance | Backend done; screens with the frontend redesign (F3) | claude-code (agent) | 2026-12-18 | | P11.1 (report and API), P11.2 | Project climate, rule data, ranking and warnings, two endpoints, PDF section. 480 backend tests pass (verified separately). P11.3 and P11.4 Deferred. Screens still to build |
 | P12 Hardening | Not started | | | | | |
 | P13 EC2 deployment, backups, monitoring | Not started | | | | | |
 | P14 Documentation | Not started | | | | | |
