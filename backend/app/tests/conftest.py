@@ -1,4 +1,5 @@
 import os
+import uuid
 from pathlib import Path
 
 import pytest
@@ -106,9 +107,22 @@ def engine():
 
 
 @pytest.fixture(autouse=True)
-def _clean_tables(engine):
-    with engine.begin() as conn:
-        conn.execute(text("TRUNCATE TABLE ai_calls, jobs CASCADE"))
+def _clean_state(request):
+    """Fresh tables, sign-in limiter and settings cache for every test."""
+    from app.routers.auth import login_limiter
+    from app.services import settings_service
+
+    login_limiter.reset()
+    settings_service.clear_cache()
+    if request.node.get_closest_marker("nodb") is None:
+        engine = request.getfixturevalue("engine")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "TRUNCATE TABLE ai_calls, jobs, refresh_tokens, projects, "
+                    "app_settings, users CASCADE"
+                )
+            )
     yield
 
 
@@ -142,3 +156,25 @@ def client(db_session, storage):
     application.dependency_overrides[get_storage] = lambda: storage
     with TestClient(application) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def register(client):
+    """Create an account through the API. Returns its auth headers and details."""
+
+    def _register(email=None, password="correct horse battery", name="Test User"):
+        email = email or f"user{uuid.uuid4().hex[:10]}@example.com"
+        response = client.post(
+            "/api/v1/auth/register",
+            json={"email": email, "password": password, "name": name},
+        )
+        assert response.status_code == 201, response.text
+        body = response.json()
+        return {
+            "headers": {"Authorization": f"Bearer {body['access_token']}"},
+            "user": body["user"],
+            "email": email,
+            "password": password,
+        }
+
+    return _register

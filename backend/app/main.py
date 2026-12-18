@@ -5,12 +5,15 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import func, update
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_settings
+from app.db.session import SessionLocal
 from app.errors import AppError
 from app.logging import RequestIDMiddleware, configure_logging
-from app.routers import health, jobs
+from app.models.user import User
+from app.routers import admin, auth, health, jobs, projects, users
 from app.storage import get_storage
 
 logger = logging.getLogger("houseapp.api")
@@ -65,12 +68,30 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
 
+def sync_admins() -> None:
+    """Make the accounts listed in ADMIN_EMAILS administrators (D3, D6)."""
+    emails = get_settings().admin_email_set
+    if not emails:
+        return
+    try:
+        with SessionLocal() as session:
+            session.execute(
+                update(User).where(func.lower(User.email).in_(sorted(emails))).values(is_admin=True)
+            )
+            session.commit()
+    except Exception:
+        logger.warning("could not apply ADMIN_EMAILS on startup", exc_info=True)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
 
+    settings.check_production()
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        sync_admins()
         if settings.s3_endpoint_url:
             try:
                 get_storage().ensure_bucket()
@@ -82,7 +103,8 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestIDMiddleware)
     register_exception_handlers(app)
     app.include_router(health.router)
-    app.include_router(jobs.router, prefix="/api/v1")
+    for router in (auth.router, users.router, projects.router, jobs.router, admin.router):
+        app.include_router(router, prefix="/api/v1")
     return app
 
 

@@ -23,6 +23,7 @@ from app.config import get_settings
 from app.db.session import SessionLocal, engine
 from app.logging import configure_logging
 from app.models.job import Job
+from app.services.cleanup import cleanup_project_handler
 
 logger = logging.getLogger("houseapp.worker")
 
@@ -122,6 +123,12 @@ def job_cancelled(session: Session, job: Job) -> bool:
     """For handlers: True once the job was cancelled, so long work can stop early."""
     session.refresh(job)
     return job.status == "cancelled"
+
+
+DEFAULT_HANDLERS: dict[str, JobHandler] = {
+    "noop": noop_handler,
+    "cleanup_project": cleanup_project_handler,
+}
 
 
 def _finish(session: Session, job: Job, worker_id: str, values: dict) -> bool:
@@ -235,7 +242,7 @@ def run_worker(poll_interval: float = POLL_INTERVAL_SECONDS) -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
     worker_id = f"{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:8]}"
-    handlers: dict[str, JobHandler] = {"noop": noop_handler}
+    handlers: dict[str, JobHandler] = dict(DEFAULT_HANDLERS)
     stop = threading.Event()
 
     def handle_signal(_signum, _frame) -> None:
@@ -281,7 +288,7 @@ def main() -> None:
     if args.once:
         configure_logging(get_settings().log_level)
         session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-        job = run_once(session_factory, "once", {"noop": noop_handler})
+        job = run_once(session_factory, "once", dict(DEFAULT_HANDLERS))
         print({"job_id": str(job.id), "status": job.status} if job else "no jobs")
         return
 

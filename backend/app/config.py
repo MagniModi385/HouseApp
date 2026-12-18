@@ -21,7 +21,37 @@ class Settings(BaseSettings):
     s3_access_key: str | None = None
     s3_secret_key: str | None = None
     log_level: str = "INFO"
+
+    # Authentication (plan P2.1, P2.2)
+    jwt_secret: str = "dev-only-secret-change-me-dev-only-secret-change-me"
+    jwt_access_minutes: int = 15
+    refresh_days: int = 30
+    # None means: secure cookies in production, plain cookies elsewhere (local http).
+    cookie_secure: bool | None = None
+    # Comma-separated e-mail addresses that are administrators (D3, D6).
+    admin_emails: str = ""
+    login_attempts_per_minute: int = 10
+
+    # First defaults for the admin-editable limits (plan P2.6, D3); a saved value wins.
     ai_daily_budget: float = 5.0
+    ai_user_daily_quota: int = 50
+    ai_max_concurrent_per_user: int = 2
+    ai_enabled: bool = True
+
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.app_env == "production"
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+
+    def check_production(self) -> None:
+        """Refuse to start in production with the development secret."""
+        if self.app_env == "production" and self.jwt_secret.startswith("dev-only-secret"):
+            raise RuntimeError("JWT_SECRET must be set to a private value in production")
 
 
 @lru_cache

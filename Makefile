@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 COMPOSE := docker compose
 
-.PHONY: up down build restart logs ps test lint migrate seed smoke-ai
+.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin
 
 up: ## Start the local stack (api, worker, db, s3, web)
 	$(COMPOSE) up --build -d
@@ -38,3 +38,7 @@ seed: ## Seed data (arrives in Phase 6, P6.1)
 
 smoke-ai: ## Real AI provider smoke test (arrives with providers; see spikes/)
 	@echo "AI provider smoke is not wired yet; Phase 0 spikes live in spikes/."
+
+create-admin: ## Make an existing account an administrator: make create-admin EMAIL=you@example.com
+	@test -n "$(EMAIL)" || (echo "Usage: make create-admin EMAIL=you@example.com" && exit 1)
+	$(COMPOSE) run --rm api python -m app.cli create-admin $(EMAIL)

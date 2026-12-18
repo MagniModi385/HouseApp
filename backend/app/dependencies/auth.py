@@ -1,0 +1,55 @@
+"""Who is calling, and may they touch this project (plan P2.3)."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db.session import get_db
+from app.errors import AppError
+from app.models.project import Project
+from app.models.user import User
+from app.services.auth_service import decode_access_token
+
+_bearer = HTTPBearer(auto_error=False)
+
+DbSession = Annotated[Session, Depends(get_db)]
+
+
+def current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    db: DbSession,
+) -> User:
+    if credentials is None:
+        raise AppError(401, "NOT_AUTHENTICATED", "Sign in to continue")
+    user_id = decode_access_token(credentials.credentials, get_settings())
+    user = db.get(User, user_id)
+    if user is None or user.deleted_at is not None:
+        raise AppError(401, "TOKEN_INVALID", "Sign in again")
+    return user
+
+
+CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def require_admin(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise AppError(403, "ADMIN_REQUIRED", "Only an administrator can do this")
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def owned_project(project_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Project:
+    """The project, or 404 when it doesn't exist or belongs to someone else."""
+    project = db.get(Project, project_id)
+    if project is None or project.owner_id != user.id or project.deleted_at is not None:
+        raise AppError(404, "PROJECT_NOT_FOUND", "Project not found")
+    return project
+
+
+OwnedProject = Annotated[Project, Depends(owned_project)]
