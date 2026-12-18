@@ -9,7 +9,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 |---|---|---|---|---|---|---|
 | P0 Spikes and decisions | In progress | commandcode-agent, claude-code | 2026-12-18 | | P0.1, P0.4 (synthetic only), P0.8 (ADR-004/005 accepted; others proposed) | Real-photo measurement (P0.4) still needs 3–5 tape-measured houses. P0.2/P0.3 partly covered by public facade datasets (see fixtures/README.md); P0.6 render spike needs no key; local models need no key |
 | P1 Bootstrap, local stack, CI | Done | commandcode-agent | 2026-12-18 | 2026-12-18 | P1.1–P1.9, plus hardening (see hand-off 2026-12-18, claude-code) | `make up` → `/ready` 200, web loads, `noop` job succeeds. Hardening branch not yet run in CI |
-| P2 Auth, projects, ownership | Not started | | | | | |
+| P2 Auth, projects, ownership | In progress | claude-code | 2026-12-18 | | P2.1–P2.6 written | Frontend: 24 tests pass locally (PowerShell), lint, typecheck and build clean. Backend: lint and the 10 database-free unit tests pass; the tests that need Postgres have NOT been run (no Docker here) |
 | P3 Upload and guardrails | Not started | | | | | |
 | P4 Detection and outlines | Not started | | | | | |
 | P5 Region editor and measurement | Not started | | | | | |
@@ -72,9 +72,26 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 3 | Font rule (one even sans-serif): Tailwind's default is the system font stack, which differs per device. Decide: bundle Inter (`@fontsource-variable/inter`) or accept the system font. The PDF image also needs the same font installed (P9) | P1 | Low | P2 / P9 |
 | 4 | `rustfs/rustfs:latest` is unpinned in compose and CI | P1 | Low | P2 |
 | 5 | Pre-commit covers only the backend | P1 | Low | P2 |
-| 6 | Hardening changes (reaper, guarded job outcome, test database, /ready migrations, public S3 address, Dockerfile non-root, migrate service) were written without Docker running; CI has not run them yet | P1 | Medium | next CI run |
+| 6 | Phase 1 hardening and Phase 2 backend tests were written without Docker or Postgres running here; the Postgres-backed tests have not been run | P1, P2 | Medium | next `make test` or CI run |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, claude-code, Phase 2 (auth, projects, ownership, app shell)
+- Done (written; DB-backed backend tests not yet run):
+  - **P2.1/P2.2** register, login, refresh, logout, `GET /users/me`; Argon2; 15-minute JWT; rotating refresh cookie with reuse detection and a 10 s grace for two windows; sign-in limiter.
+  - **P2.3** `current_user`, `owned_project`, `require_admin`; jobs routes now owner-only; `test_ownership.py` walks the router table.
+  - **P2.4** projects create/list/get/patch (version check)/duplicate/soft delete with a `cleanup_project` job (no files to delete before Phase 3).
+  - **P2.5** frontend: sign-in, register, dashboard (create, rename, duplicate, delete with confirmation), project page with the wizard steps, silent refresh on one 401.
+  - **P2.6** `app_settings`, `GET/PUT /admin/settings`, 30 s cache, `ADMIN_EMAILS`, `make create-admin`, admin-only Settings page.
+  - Migration `0002`, `uv.lock` refreshed, new error copy, plan Appendix A updated.
+- Half-done: backend tests that need Postgres. Run `make test` (it creates `houseapp_test`) or let CI run them: `test_auth_api.py`, `test_projects_api.py`, `test_ownership.py`, `test_admin_settings.py`, `test_jobs.py`, `test_health.py`.
+- How to verify: `make up`, open http://localhost:5173, create an account, create/rename/duplicate/delete a project, `make create-admin EMAIL=...` then reload to see Settings.
+- Next step: run the backend tests and fix whatever they find; then Phase 3 (upload and photo checks), starting with the local checks and a fake vision model.
+- Watch out for:
+  - On Windows, run vitest from PowerShell: Git Bash path mangling breaks it ("failed to find the current suite").
+  - Vitest 5 does not allow hooks in `src/test/setup.ts`; use `resetAfterEachTest()` from `src/test/hooks.ts` at the top of a test file.
+  - The sign-in limiter is per API process (memory); move it to the database or Redis if the API runs as several processes.
+  - Behind Caddy, uvicorn must trust the proxy headers for the limiter to see real client addresses (Phase 13).
 
 ### 2026-12-18, claude-code, Plan 2.1 + Phase 1 hardening + P0.6 render spike
 - Done:

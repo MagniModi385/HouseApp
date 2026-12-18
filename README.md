@@ -33,6 +33,13 @@ make up
 | API docs | http://localhost:8000/docs |
 | Readiness | http://localhost:8000/ready |
 
+First account: open the web app, choose "Create an account", then make it an
+administrator (to see Settings) with:
+
+```bash
+make create-admin EMAIL=you@example.com
+```
+
 Other commands:
 
 ```bash

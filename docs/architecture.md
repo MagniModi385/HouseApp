@@ -71,6 +71,28 @@ backend/app/
 - `POST /api/v1/jobs/{id}/cancel` cancels queued or running jobs.
 - Phase 1 ships one handler: `noop`.
 
+## Accounts, projects and admin settings (Phase 2)
+
+- **Sign-in:** `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`,
+  `GET /users/me`. Passwords use Argon2. The access token is a 15-minute JWT kept in
+  browser memory. The refresh token is random, stored only as a SHA-256 hash, sent as an
+  httpOnly, `SameSite=Strict` cookie on `/api/v1/auth`, and rotated on every use. A token
+  used a second time (after a 10-second grace for two windows refreshing together) closes
+  the whole family. Sign-in attempts are limited per address and e-mail, in memory of the
+  API process (fine for one API container).
+- **Ownership:** `current_user` and `owned_project` are the only way routes reach user
+  data; both return 404 for someone else's project or job. `test_ownership.py` walks the
+  router table and fails if a route with an id parameter has no ownership resource.
+- **Projects:** create, list, read, update (needs the `version` the client last saw, else
+  409 `VERSION_CONFLICT`), duplicate, soft delete (queues a `cleanup_project` job).
+- **Admin settings:** table `app_settings`; `GET/PUT /admin/settings` for administrators.
+  Environment variables are the defaults, a saved value wins, reads are cached for 30 s.
+  An administrator is an ordinary account with `is_admin`, set by `ADMIN_EMAILS` at start-up
+  or `make create-admin EMAIL=...`; there is no separate login (D6).
+- **Frontend:** register, sign-in, projects dashboard, project page with the wizard steps
+  (only "Project details" is open), and an admin-only Settings page. The API client
+  refreshes the session once on a 401 and repeats the request.
+
 ## Frontend layout
 
 ```

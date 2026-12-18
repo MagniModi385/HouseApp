@@ -738,6 +738,13 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 | `VERSION_CONFLICT` | reject | This project changed in another window. Reload to continue |
 | `AI_QUOTA_EXCEEDED` | reject | Today's limit for automatic checks is reached. You can still draw, measure and preview |
 | `ADMIN_REQUIRED` | reject | Only an administrator can change this |
+| `NOT_AUTHENTICATED` / `TOKEN_EXPIRED` / `TOKEN_INVALID` | reject | Sign in to continue. The app refreshes the session silently once before showing this |
+| `REFRESH_INVALID` / `REFRESH_EXPIRED` / `REFRESH_REUSED` | reject | Your session has ended. Sign in again (a refresh token used twice closes the whole sign-in) |
+| `REFRESH_RACE` | info | Another window just renewed the session; the app retries by itself |
+| `INVALID_CREDENTIALS` | reject | The e-mail or password is not correct (same message for an unknown e-mail) |
+| `EMAIL_ALREADY_REGISTERED` | reject | An account with this e-mail already exists. Sign in instead |
+| `RATE_LIMITED` | reject | Too many sign-in attempts. Wait a minute |
+| `PROJECT_NOT_FOUND` | reject | That project could not be found (also returned for someone else's project) |
 
 ## Appendix B: API index
 
