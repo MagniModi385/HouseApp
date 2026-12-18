@@ -13,7 +13,19 @@ from app.db.session import SessionLocal
 from app.errors import AppError
 from app.logging import RequestIDMiddleware, configure_logging
 from app.models.user import User
-from app.routers import admin, auth, geometry, health, images, jobs, projects, users
+from app.routers import (
+    admin,
+    auth,
+    geometry,
+    health,
+    images,
+    jobs,
+    materials,
+    projects,
+    users,
+    variants,
+)
+from app.services.catalogue import seed_materials
 from app.storage import get_storage
 
 logger = logging.getLogger("houseapp.api")
@@ -83,6 +95,17 @@ def sync_admins() -> None:
         logger.warning("could not apply ADMIN_EMAILS on startup", exc_info=True)
 
 
+def sync_catalogue() -> None:
+    """Add any catalogue entries the database lacks. Edits to existing ones are kept."""
+    try:
+        with SessionLocal() as session:
+            added = seed_materials(session)
+        if added:
+            logger.info("added %d materials to the catalogue", added)
+    except Exception:
+        logger.warning("could not load the material catalogue on startup", exc_info=True)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -92,6 +115,7 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         sync_admins()
+        sync_catalogue()
         if settings.s3_endpoint_url:
             try:
                 get_storage().ensure_bucket()
@@ -111,6 +135,8 @@ def create_app() -> FastAPI:
         geometry.router,
         jobs.router,
         admin.router,
+        materials.router,
+        variants.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

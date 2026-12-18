@@ -13,6 +13,7 @@ from app.errors import AppError
 from app.models.image import Image
 from app.models.project import Project
 from app.models.user import User
+from app.models.variant import Variant
 from app.services.auth_service import decode_access_token
 
 _bearer = HTTPBearer(auto_error=False)
@@ -67,3 +68,16 @@ def owned_image(image_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Image:
 
 
 OwnedImage = Annotated[Image, Depends(owned_image)]
+
+
+def owned_variant(variant_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Variant:
+    """The design variant, or 404 when its project is someone else's."""
+    variant = db.get(Variant, variant_id)
+    if variant is not None:
+        project = db.get(Project, variant.project_id)
+        if project is not None and project.owner_id == user.id and project.deleted_at is None:
+            return variant
+    raise AppError(404, "VARIANT_NOT_FOUND", "Design not found")
+
+
+OwnedVariant = Annotated[Variant, Depends(owned_variant)]

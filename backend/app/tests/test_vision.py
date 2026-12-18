@@ -135,6 +135,19 @@ def test_big_photos_are_shrunk_before_they_are_sent():
     assert max(sent.size) <= 1280
 
 
+def test_the_size_sent_can_be_set_for_a_slow_local_model():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json=_reply(json.dumps(GOOD)))
+
+    _provider(handler, send_long_side=640).check_image(make_jpeg(2048, 1536))
+    url = seen["body"]["messages"][1]["content"][1]["image_url"]["url"]
+    sent = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
+    assert max(sent.size) == 640
+
+
 @pytest.mark.parametrize("status", [429, 500, 503])
 def test_busy_or_broken_service_is_unavailable_and_worth_retrying(status):
     provider = _provider(lambda request: httpx.Response(status, json={"error": "x"}))

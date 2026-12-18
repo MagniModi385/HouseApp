@@ -35,6 +35,7 @@ def get_vision_provider(settings: Settings | None = None) -> VisionProvider:
             price_out_per_m=s.ai_vision_price_out_per_m,
             image_first=s.ai_vision_image_first,
             extra_body=extra,
+            send_long_side=s.ai_vision_send_long_side,
         )
     raise ProviderUnavailable(
         f"unknown AI_VISION_PROVIDER {s.ai_vision_provider!r} (use fake or openai_compat)",

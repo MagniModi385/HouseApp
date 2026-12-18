@@ -142,6 +142,20 @@ export const errorCopy: Record<string, ErrorCopy> = {
   },
   IMAGE_NOT_FOUND: { message: 'That photo could not be found.' },
   SIDE_NOT_FOUND: { message: 'That side of the house does not exist.' },
+  VARIANT_LIMIT: {
+    message: 'A project can hold 10 designs.',
+    fix: 'Delete one you no longer need.',
+  },
+  VARIANT_NOT_FOUND: { message: 'That design does not exist.' },
+  MATERIAL_NOT_FOUND: { message: 'That material is not available.' },
+  ASSIGNMENT_TARGET_INVALID: { message: 'That part could not be found.' },
+  ASSIGNMENT_DUPLICATE: { message: 'A part can have only one material.' },
+  SIDE_NOT_MANUAL: {
+    message: 'This side takes its materials from the photo.',
+    fix: 'Pick a material on the photo, or type this side\u2019s size first.',
+  },
+  OPTION_INVALID: { message: 'That colour, coat count or tile size is not available for this material.' },
+  REGION_NOT_FOUND: { message: 'That part of the photo does not exist any more.' },
   IMAGE_NOT_RECHECKABLE: { message: 'That photo does not need a new check.' },
   // API and transport errors
   JOB_NOT_FOUND: { message: 'That task could not be found.' },

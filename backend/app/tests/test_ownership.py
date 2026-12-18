@@ -14,6 +14,11 @@ from .helpers import make_jpeg
 PATH_PARAM = re.compile(r"{(\w+)}")
 
 
+# Catalogue routes are the same for everyone, so they have no owner to hide. They are for
+# administrators: another signed-in user gets 403, a signed-out caller 401.
+ADMIN_ONLY = {"/api/v1/materials/{material_id}"}
+
+
 def _resources_of(client, db_session, account) -> dict[str, str]:
     """One resource of each kind, owned by `account`, keyed by its path parameter name."""
     project = client.post(
@@ -29,7 +34,14 @@ def _resources_of(client, db_session, account) -> dict[str, str]:
     )
     assert upload.status_code == 202, upload.text
     sides = client.get(f"/api/v1/projects/{project['id']}/sides", headers=account["headers"])
+    variant = client.post(
+        f"/api/v1/projects/{project['id']}/variants",
+        json={"name": "Design 1"},
+        headers=account["headers"],
+    ).json()
     return {
+        "variant_id": variant["id"],
+        "material_id": str(uuid.uuid4()),
         "project_id": project["id"],
         "job_id": str(job.id),
         "image_id": upload.json()["image"]["id"],
@@ -54,14 +66,16 @@ def test_other_users_get_404_on_every_route_with_an_id(client, db_session, regis
         url = path.format(**ids)
         for method in sorted(m.upper() for m in operations):
             as_intruder = client.request(method, url, headers=intruder["headers"], json={})
-            assert as_intruder.status_code == 404, (method, path, as_intruder.text)
+            expected = 403 if path in ADMIN_ONLY and method != "GET" else 404
+            assert as_intruder.status_code == expected, (method, path, as_intruder.text)
             signed_out = client.request(method, url, json={})
             assert signed_out.status_code == 401, (method, path, signed_out.text)
             checked += 1
 
     # projects (get, patch, delete, duplicate), their photos, sides and measurements, photos
-    # (get, patch, delete, recheck), their walls and outlines (get, put each) and jobs
-    assert checked >= 19
+    # (get, patch, delete, recheck), their walls and outlines (get, put each), designs
+    # (rename, delete, assignments get and put, quantities) and jobs
+    assert checked >= 25
 
     # Nothing happened to the owner's data
     assert (

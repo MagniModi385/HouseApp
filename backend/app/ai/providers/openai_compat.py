@@ -29,11 +29,11 @@ logger = logging.getLogger("houseapp.vision")
 SEND_LONG_SIDE = 1280  # smaller pictures cost fewer tokens and are enough for this check
 
 
-def _shrink(jpeg: bytes) -> bytes:
+def _shrink(jpeg: bytes, long_side: int = SEND_LONG_SIDE) -> bytes:
     img = Image.open(io.BytesIO(jpeg))
-    if max(img.size) <= SEND_LONG_SIDE:
+    if max(img.size) <= long_side:
         return jpeg
-    img.thumbnail((SEND_LONG_SIDE, SEND_LONG_SIDE), Image.Resampling.LANCZOS)
+    img.thumbnail((long_side, long_side), Image.Resampling.LANCZOS)
     out = io.BytesIO()
     img.convert("RGB").save(out, format="JPEG", quality=85)
     return out.getvalue()
@@ -53,6 +53,7 @@ class OpenAICompatVision:
         price_out_per_m: float = 0.0,
         image_first: bool = False,
         extra_body: dict | None = None,
+        send_long_side: int = SEND_LONG_SIDE,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.model = model
@@ -61,12 +62,13 @@ class OpenAICompatVision:
         self._json_mode = json_mode
         self._image_first = image_first
         self._extra_body = extra_body or {}
+        self._long_side = send_long_side
         self._price_in = price_in_per_m
         self._price_out = price_out_per_m
         self._client = httpx.Client(timeout=timeout, transport=transport)
 
     def _payload(self, jpeg: bytes) -> dict:
-        image = base64.b64encode(_shrink(jpeg)).decode()
+        image = base64.b64encode(_shrink(jpeg, self._long_side)).decode()
         text_part = {"type": "text", "text": USER_PROMPT}
         image_part = {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image}"}}
         # Text first suits most providers (DeepSeek asks for it); some small models want

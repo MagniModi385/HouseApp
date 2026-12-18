@@ -119,11 +119,17 @@ def _clean_state(request):
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE TABLE ai_calls, jobs, regions, planes, images, sides, "
-                    "refresh_tokens, projects, app_settings, users CASCADE"
+                    "TRUNCATE TABLE ai_calls, jobs, assignments, variants, materials, regions, "
+                    "planes, images, sides, refresh_tokens, projects, app_settings, users CASCADE"
                 )
             )
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_startup_seed(monkeypatch):
+    """The app loads the catalogue into the real database on start-up; tests must not."""
+    monkeypatch.setattr("app.main.sync_catalogue", lambda: None)
 
 
 @pytest.fixture
@@ -178,3 +184,13 @@ def register(client):
         }
 
     return _register
+
+
+@pytest.fixture
+def catalogue(db_session):
+    """The seed catalogue, loaded into the test database. Returns {slug: id}."""
+    from app.models.material import Material
+    from app.services.catalogue import seed_materials
+
+    seed_materials(db_session)
+    return {m.slug: str(m.id) for m in db_session.query(Material).all()}

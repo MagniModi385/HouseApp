@@ -1,0 +1,998 @@
+{
+ "meta": {
+  "currency": "INR",
+  "region_code": "IN",
+  "heavy_threshold_kg_m2": 25.0,
+  "note": "Every rate here is a sample value for development (owner decision D2). Replace with real rates before showing costs to a customer."
+ },
+ "materials": [
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [
+    {
+     "name": "Off white",
+     "hex": "#F2EEE3"
+    },
+    {
+     "name": "Warm cream",
+     "hex": "#EBD9B4"
+    },
+    {
+     "name": "Sand beige",
+     "hex": "#D8C3A0"
+    },
+    {
+     "name": "Terracotta",
+     "hex": "#B65C3A"
+    },
+    {
+     "name": "Sage green",
+     "hex": "#9CAF88"
+    },
+    {
+     "name": "Sky grey",
+     "hex": "#B9C4CC"
+    },
+    {
+     "name": "Charcoal",
+     "hex": "#4A4D52"
+    },
+    {
+     "name": "Deep blue",
+     "hex": "#2F4A6B"
+    }
+   ],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 1,
+     "price_minor": 52000
+    },
+    {
+     "size": 4,
+     "price_minor": 190000
+    },
+    {
+     "size": 10,
+     "price_minor": 460000
+    },
+    {
+     "size": 20,
+     "price_minor": 880000
+    }
+   ],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "parapet",
+    "compound_wall",
+    "pillar",
+    "balcony",
+    "roof_edge"
+   ],
+   "default_coats": 2,
+   "wastage_pct": 10,
+   "labour_unit": "m2",
+   "labour_rate_minor": 15000,
+   "rate_per_unit_minor": 48000,
+   "slug": "paint-exterior-premium",
+   "name": "Exterior emulsion, premium weatherproof",
+   "category": "paint",
+   "calc_method": "coverage",
+   "unit": "L",
+   "coverage_m2_per_unit_per_coat": 12.0,
+   "durability_years": 8,
+   "swatch_hex": "#EBD9B4",
+   "maintenance": "Wash with water once a year. Repaint in 7 to 8 years.",
+   "suitability": "Good for rain, sun and dust. Stays fresh on most walls.",
+   "weight_kg_m2": 0.3,
+   "texture_key": "paint-smooth"
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [
+    {
+     "name": "Off white",
+     "hex": "#F2EEE3"
+    },
+    {
+     "name": "Warm cream",
+     "hex": "#EBD9B4"
+    },
+    {
+     "name": "Sand beige",
+     "hex": "#D8C3A0"
+    },
+    {
+     "name": "Terracotta",
+     "hex": "#B65C3A"
+    },
+    {
+     "name": "Sage green",
+     "hex": "#9CAF88"
+    },
+    {
+     "name": "Sky grey",
+     "hex": "#B9C4CC"
+    },
+    {
+     "name": "Charcoal",
+     "hex": "#4A4D52"
+    },
+    {
+     "name": "Deep blue",
+     "hex": "#2F4A6B"
+    }
+   ],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 1,
+     "price_minor": 34000
+    },
+    {
+     "size": 4,
+     "price_minor": 125000
+    },
+    {
+     "size": 10,
+     "price_minor": 295000
+    },
+    {
+     "size": 20,
+     "price_minor": 560000
+    }
+   ],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "parapet",
+    "compound_wall",
+    "pillar",
+    "balcony",
+    "roof_edge"
+   ],
+   "default_coats": 2,
+   "wastage_pct": 10,
+   "labour_unit": "m2",
+   "labour_rate_minor": 15000,
+   "rate_per_unit_minor": 30000,
+   "slug": "paint-exterior-economy",
+   "name": "Exterior emulsion, economy",
+   "category": "paint",
+   "calc_method": "coverage",
+   "unit": "L",
+   "coverage_m2_per_unit_per_coat": 9.5,
+   "durability_years": 4,
+   "swatch_hex": "#D8C3A0",
+   "maintenance": "Wash gently. Expect to repaint in 3 to 4 years.",
+   "suitability": "A low-cost coat for dry areas. Fades faster in strong sun and heavy rain.",
+   "weight_kg_m2": 0.3,
+   "texture_key": "paint-smooth"
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [
+    {
+     "name": "Terracotta",
+     "hex": "#B65C3A"
+    },
+    {
+     "name": "Sage green",
+     "hex": "#9CAF88"
+    },
+    {
+     "name": "Sky grey",
+     "hex": "#B9C4CC"
+    },
+    {
+     "name": "Charcoal",
+     "hex": "#4A4D52"
+    },
+    {
+     "name": "Deep blue",
+     "hex": "#2F4A6B"
+    }
+   ],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 0.5,
+     "price_minor": 30000
+    },
+    {
+     "size": 1,
+     "price_minor": 54000
+    },
+    {
+     "size": 4,
+     "price_minor": 200000
+    }
+   ],
+   "applicable_labels": [
+    "gate",
+    "door",
+    "railing"
+   ],
+   "default_coats": 2,
+   "wastage_pct": 12,
+   "labour_unit": "m2",
+   "labour_rate_minor": 18000,
+   "rate_per_unit_minor": 52000,
+   "slug": "paint-enamel-metal",
+   "name": "Enamel paint for gates and metal",
+   "category": "paint",
+   "calc_method": "coverage",
+   "unit": "L",
+   "coverage_m2_per_unit_per_coat": 11.0,
+   "durability_years": 5,
+   "swatch_hex": "#4A4D52",
+   "maintenance": "Touch up chips early so rust does not start.",
+   "suitability": "For metal gates, doors and railings.",
+   "weight_kg_m2": 0.2
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [
+    "primer-exterior"
+   ],
+   "colours": [
+    {
+     "name": "Off white",
+     "hex": "#F2EEE3"
+    },
+    {
+     "name": "Warm cream",
+     "hex": "#EBD9B4"
+    },
+    {
+     "name": "Sand beige",
+     "hex": "#D8C3A0"
+    },
+    {
+     "name": "Terracotta",
+     "hex": "#B65C3A"
+    },
+    {
+     "name": "Sage green",
+     "hex": "#9CAF88"
+    },
+    {
+     "name": "Sky grey",
+     "hex": "#B9C4CC"
+    }
+   ],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 5,
+     "price_minor": 29000
+    },
+    {
+     "size": 20,
+     "price_minor": 105000
+    },
+    {
+     "size": 30,
+     "price_minor": 150000
+    }
+   ],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "parapet",
+    "compound_wall",
+    "pillar"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 12,
+   "labour_unit": "m2",
+   "labour_rate_minor": 26000,
+   "rate_per_unit_minor": 5500,
+   "slug": "texture-sand-finish",
+   "name": "Sand texture finish",
+   "category": "texture",
+   "calc_method": "coverage",
+   "unit": "kg",
+   "coverage_m2_per_unit_per_coat": 1.6,
+   "durability_years": 8,
+   "swatch_hex": "#D8C3A0",
+   "maintenance": "Wash with a soft brush. Hides small cracks and marks.",
+   "suitability": "Hides uneven walls. A good match for the whole house or a feature wall.",
+   "weight_kg_m2": 2.5,
+   "texture_key": "texture-sand",
+   "texture_size_m": 0.4
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [
+    "primer-exterior"
+   ],
+   "colours": [
+    {
+     "name": "Off white",
+     "hex": "#F2EEE3"
+    },
+    {
+     "name": "Warm cream",
+     "hex": "#EBD9B4"
+    },
+    {
+     "name": "Sand beige",
+     "hex": "#D8C3A0"
+    },
+    {
+     "name": "Terracotta",
+     "hex": "#B65C3A"
+    },
+    {
+     "name": "Sage green",
+     "hex": "#9CAF88"
+    },
+    {
+     "name": "Sky grey",
+     "hex": "#B9C4CC"
+    }
+   ],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 20,
+     "price_minor": 90000
+    },
+    {
+     "size": 40,
+     "price_minor": 170000
+    }
+   ],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "parapet",
+    "compound_wall",
+    "pillar"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 15,
+   "labour_unit": "m2",
+   "labour_rate_minor": 32000,
+   "rate_per_unit_minor": 4800,
+   "slug": "texture-rough-cast",
+   "name": "Rough-cast (tyrolean) texture",
+   "category": "texture",
+   "calc_method": "coverage",
+   "unit": "kg",
+   "coverage_m2_per_unit_per_coat": 1.0,
+   "durability_years": 10,
+   "swatch_hex": "#B9C4CC",
+   "maintenance": "Rinse with a hose. Dust collects in the rough surface.",
+   "suitability": "Strong look and long life. Hard to clean once it is dirty.",
+   "weight_kg_m2": 5.0,
+   "texture_key": "texture-rough",
+   "texture_size_m": 0.3
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [
+    "adhesive-stone"
+   ],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "pillar",
+    "compound_wall",
+    "parapet"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 12,
+   "labour_unit": "m2",
+   "labour_rate_minor": 90000,
+   "rate_per_unit_minor": 240000,
+   "slug": "stone-slate-natural",
+   "name": "Natural slate cladding",
+   "category": "stone_cladding",
+   "calc_method": "area",
+   "unit": "m2",
+   "durability_years": 30,
+   "swatch_hex": "#5B6168",
+   "maintenance": "Seal every 3 to 5 years. Wash with water.",
+   "suitability": "Strong and natural. Heavy: check the wall can carry it.",
+   "weight_kg_m2": 40.0,
+   "texture_key": "stone-slate",
+   "texture_size_m": 0.6
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [
+    "adhesive-stone"
+   ],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "pillar",
+    "compound_wall",
+    "parapet"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 10,
+   "labour_unit": "m2",
+   "labour_rate_minor": 70000,
+   "rate_per_unit_minor": 170000,
+   "slug": "stone-veneer-thin",
+   "name": "Thin stone veneer panels",
+   "category": "stone_cladding",
+   "calc_method": "area",
+   "unit": "m2",
+   "durability_years": 20,
+   "swatch_hex": "#A48C72",
+   "maintenance": "Wash with water. Reseal every 5 years.",
+   "suitability": "Stone look at a lighter weight.",
+   "weight_kg_m2": 15.0,
+   "texture_key": "stone-veneer",
+   "texture_size_m": 0.6
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [
+    "adhesive-tile",
+    "grout-tile"
+   ],
+   "colours": [],
+   "tile_sizes": [
+    {
+     "key": "300x300",
+     "label": "300 x 300 mm",
+     "piece_w_m": 0.3,
+     "piece_h_m": 0.3,
+     "pieces_per_box": 11
+    },
+    {
+     "key": "300x600",
+     "label": "300 x 600 mm",
+     "piece_w_m": 0.3,
+     "piece_h_m": 0.6,
+     "pieces_per_box": 6
+    },
+    {
+     "key": "600x600",
+     "label": "600 x 600 mm",
+     "piece_w_m": 0.6,
+     "piece_h_m": 0.6,
+     "pieces_per_box": 4
+    }
+   ],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "pillar",
+    "balcony",
+    "parapet",
+    "compound_wall"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 10,
+   "labour_unit": "m2",
+   "labour_rate_minor": 55000,
+   "rate_per_unit_minor": 125000,
+   "slug": "tile-elevation-ceramic",
+   "name": "Ceramic elevation tile",
+   "category": "tiles",
+   "calc_method": "pieces",
+   "unit": "box",
+   "piece_w_m": 0.3,
+   "piece_h_m": 0.6,
+   "pieces_per_box": 6,
+   "durability_years": 20,
+   "swatch_hex": "#C9A27E",
+   "weight_kg_m2": 18.0,
+   "texture_key": "tile-ceramic",
+   "texture_size_m": 0.6,
+   "maintenance": "Wipe with a damp cloth. Check the joints each year.",
+   "suitability": "Easy to keep clean. Pick a rough-surface tile outdoors."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [
+    "adhesive-tile",
+    "grout-tile"
+   ],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "pillar",
+    "parapet",
+    "compound_wall"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 12,
+   "labour_unit": "m2",
+   "labour_rate_minor": 65000,
+   "rate_per_unit_minor": 78000,
+   "slug": "tile-brick-look",
+   "name": "Brick-look clay tile",
+   "category": "tiles",
+   "calc_method": "pieces",
+   "unit": "box",
+   "piece_w_m": 0.23,
+   "piece_h_m": 0.075,
+   "pieces_per_box": 40,
+   "durability_years": 25,
+   "swatch_hex": "#A9533A",
+   "weight_kg_m2": 22.0,
+   "texture_key": "tile-brick",
+   "texture_size_m": 0.3,
+   "maintenance": "Rinse with water. Reseal every 5 years.",
+   "suitability": "A warm brick look. Many joints, so more grout and labour."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "pillar",
+    "parapet",
+    "balcony",
+    "roof_edge"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 15,
+   "labour_unit": "m2",
+   "labour_rate_minor": 80000,
+   "rate_per_unit_minor": 520000,
+   "slug": "panel-acp-sheet",
+   "name": "Aluminium composite panel (ACP)",
+   "category": "panels",
+   "calc_method": "area",
+   "unit": "sheet",
+   "sheet_area_m2": 2.98,
+   "durability_years": 15,
+   "swatch_hex": "#8A9AA6",
+   "weight_kg_m2": 5.0,
+   "texture_key": "panel-acp",
+   "texture_size_m": 1.0,
+   "maintenance": "Wash with water and soft cloth. The joints need a sealant check every 3 years.",
+   "suitability": "Light and modern. Needs a frame; fire rating matters for taller buildings."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "wall",
+    "custom_zone",
+    "pillar",
+    "parapet",
+    "roof_edge"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 12,
+   "labour_unit": "m2",
+   "labour_rate_minor": 60000,
+   "rate_per_unit_minor": 135000,
+   "slug": "panel-wpc-cladding",
+   "name": "WPC wall cladding board",
+   "category": "panels",
+   "calc_method": "area",
+   "unit": "sheet",
+   "sheet_area_m2": 0.58,
+   "durability_years": 12,
+   "swatch_hex": "#7B5B3E",
+   "weight_kg_m2": 6.0,
+   "texture_key": "panel-wood",
+   "texture_size_m": 0.2,
+   "maintenance": "Wipe clean. Check the fixings every year.",
+   "suitability": "A wood look without termites. Avoid hot-facing walls without shade."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "railing"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 3,
+   "labour_unit": "m",
+   "labour_rate_minor": 60000,
+   "rate_per_unit_minor": 620000,
+   "slug": "glass-railing-framed",
+   "name": "Toughened glass railing, framed",
+   "category": "glass_railing",
+   "calc_method": "length",
+   "unit": "m",
+   "durability_years": 20,
+   "swatch_hex": "#BFD9E0",
+   "weight_kg_m2": 30.0,
+   "maintenance": "Clean the glass with water. Check the fixings every year.",
+   "suitability": "Open view. Use 12 mm toughened laminated glass."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "railing"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 3,
+   "labour_unit": "m",
+   "labour_rate_minor": 80000,
+   "rate_per_unit_minor": 880000,
+   "slug": "glass-railing-spigot",
+   "name": "Frameless glass railing with spigots",
+   "category": "glass_railing",
+   "calc_method": "length",
+   "unit": "m",
+   "durability_years": 20,
+   "swatch_hex": "#CFE6EC",
+   "weight_kg_m2": 30.0,
+   "maintenance": "Clean the glass with water. Check the spigot bolts every year.",
+   "suitability": "A clean look. Needs a strong edge to fix into."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "railing"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 5,
+   "labour_unit": "m",
+   "labour_rate_minor": 35000,
+   "rate_per_unit_minor": 230000,
+   "slug": "metal-railing-ms",
+   "name": "Mild steel railing, powder-coated",
+   "category": "metal_railing",
+   "calc_method": "length",
+   "unit": "m",
+   "durability_years": 10,
+   "swatch_hex": "#2E3033",
+   "weight_kg_m2": 12.0,
+   "maintenance": "Touch up chips. Repaint every 5 to 6 years.",
+   "suitability": "Low cost. Rusts near the sea unless well coated."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [],
+   "applicable_labels": [
+    "railing"
+   ],
+   "default_coats": 1,
+   "wastage_pct": 4,
+   "labour_unit": "m",
+   "labour_rate_minor": 50000,
+   "rate_per_unit_minor": 560000,
+   "slug": "metal-railing-ss304",
+   "name": "Stainless steel 304 railing",
+   "category": "metal_railing",
+   "calc_method": "length",
+   "unit": "m",
+   "durability_years": 25,
+   "swatch_hex": "#C7CBCF",
+   "weight_kg_m2": 14.0,
+   "maintenance": "Wipe clean. Almost no upkeep.",
+   "suitability": "Best for coastal and wet places."
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 1,
+     "price_minor": 29000
+    },
+    {
+     "size": 4,
+     "price_minor": 100000
+    },
+    {
+     "size": 10,
+     "price_minor": 240000
+    },
+    {
+     "size": 20,
+     "price_minor": 460000
+    }
+   ],
+   "applicable_labels": [],
+   "default_coats": 1,
+   "wastage_pct": 8,
+   "labour_unit": "m2",
+   "labour_rate_minor": 0,
+   "rate_per_unit_minor": 26000,
+   "slug": "primer-exterior",
+   "name": "Exterior primer",
+   "category": "accessory",
+   "calc_method": "coverage",
+   "unit": "L",
+   "coverage_m2_per_unit_per_coat": 10.0
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 5,
+     "price_minor": 18000
+    },
+    {
+     "size": 20,
+     "price_minor": 62000
+    },
+    {
+     "size": 40,
+     "price_minor": 115000
+    }
+   ],
+   "applicable_labels": [],
+   "default_coats": 2,
+   "wastage_pct": 8,
+   "labour_unit": "m2",
+   "labour_rate_minor": 0,
+   "rate_per_unit_minor": 3000,
+   "slug": "wall-putty-exterior",
+   "name": "Exterior wall putty",
+   "category": "accessory",
+   "calc_method": "coverage",
+   "unit": "kg",
+   "coverage_m2_per_unit_per_coat": 1.2
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 20,
+     "price_minor": 52000
+    },
+    {
+     "size": 40,
+     "price_minor": 96000
+    }
+   ],
+   "applicable_labels": [],
+   "default_coats": 1,
+   "wastage_pct": 8,
+   "labour_unit": "m2",
+   "labour_rate_minor": 0,
+   "rate_per_unit_minor": 2200,
+   "slug": "adhesive-tile",
+   "name": "Polymer tile adhesive",
+   "category": "accessory",
+   "calc_method": "coverage",
+   "unit": "kg",
+   "coverage_m2_per_unit_per_coat": 0.25
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 20,
+     "price_minor": 64000
+    },
+    {
+     "size": 40,
+     "price_minor": 120000
+    }
+   ],
+   "applicable_labels": [],
+   "default_coats": 1,
+   "wastage_pct": 8,
+   "labour_unit": "m2",
+   "labour_rate_minor": 0,
+   "rate_per_unit_minor": 2800,
+   "slug": "adhesive-stone",
+   "name": "Stone cladding adhesive",
+   "category": "accessory",
+   "calc_method": "coverage",
+   "unit": "kg",
+   "coverage_m2_per_unit_per_coat": 0.2
+  },
+  {
+   "region_code": "IN",
+   "rates_source": "sample (not real prices)",
+   "rates_updated_at": "2026-12-18T00:00:00+00:00",
+   "active": true,
+   "accessories": [],
+   "colours": [],
+   "tile_sizes": [],
+   "pack_sizes": [
+    {
+     "size": 1,
+     "price_minor": 11000
+    },
+    {
+     "size": 5,
+     "price_minor": 48000
+    }
+   ],
+   "applicable_labels": [],
+   "default_coats": 1,
+   "wastage_pct": 10,
+   "labour_unit": "m2",
+   "labour_rate_minor": 0,
+   "rate_per_unit_minor": 9500,
+   "slug": "grout-tile",
+   "name": "Tile grout",
+   "category": "accessory",
+   "calc_method": "coverage",
+   "unit": "kg",
+   "coverage_m2_per_unit_per_coat": 6.0
+  }
+ ],
+ "prep_rules": {
+  "painted_good": {
+   "items": [
+    {
+     "applies_to": [
+      "paint",
+      "texture"
+     ],
+     "labour": {
+      "description": "Wash and dry the wall",
+      "rate_minor_per_m2": 1200
+     }
+    }
+   ]
+  },
+  "new_plaster": {
+   "items": [
+    {
+     "applies_to": [
+      "paint",
+      "texture"
+     ],
+     "material": "wall-putty-exterior",
+     "coats": 2
+    },
+    {
+     "applies_to": [
+      "paint",
+      "texture"
+     ],
+     "material": "primer-exterior",
+     "coats": 1
+    },
+    {
+     "applies_to": [
+      "paint",
+      "texture"
+     ],
+     "labour": {
+      "description": "Sand the putty smooth",
+      "rate_minor_per_m2": 1400
+     }
+    }
+   ]
+  },
+  "painted_peeling": {
+   "items": [
+    {
+     "applies_to": [
+      "paint",
+      "texture"
+     ],
+     "labour": {
+      "description": "Scrape off loose paint",
+      "rate_minor_per_m2": 2800
+     }
+    },
+    {
+     "applies_to": [
+      "paint",
+      "texture"
+     ],
+     "material": "wall-putty-exterior",
+     "coats": 2
+    },
+    {
+     "applies_to": [
+      "paint",
+      "texture"
+     ],
+     "material": "primer-exterior",
+     "coats": 1
+    }
+   ]
+  },
+  "bare_brick": {
+   "warning": "BARE_BRICK_NEEDS_PLASTER",
+   "items": []
+  }
+ }
+}

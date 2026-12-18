@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 COMPOSE := docker compose
 
-.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin export-data import-data
+.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin export-data import-data local-vision
 
 up: ## Start the local stack (api, worker, db, s3, web)
 	$(COMPOSE) up --build -d
@@ -33,8 +33,15 @@ lint: ## Run ruff and frontend lint/typecheck
 migrate: ## Apply database migrations
 	$(COMPOSE) run --rm api alembic upgrade head
 
-seed: ## Seed data (arrives in Phase 6, P6.1)
-	@echo "No seed data yet: the material catalogue arrives in Phase 6 (P6.1)."
+seed: ## Load the material catalogue (the api also does this on start; missing entries only)
+	$(COMPOSE) run --rm api python -c "from app.db.session import SessionLocal; from app.services.catalogue import seed_materials; s = SessionLocal(); print(seed_materials(s), 'materials added')"
+
+local-vision: ## Start a local vision model (Qwen3-VL 4B instruct, CPU) for testing; prints the settings to use
+	$(COMPOSE) --profile local-vision up -d ollama
+	$(COMPOSE) --profile local-vision exec ollama ollama pull qwen3-vl:4b-instruct
+	@echo "Now start the stack with these set (a root .env file works):"
+	@echo "  AI_VISION_PROVIDER=openai_compat AI_VISION_BASE_URL=http://ollama:11434/v1"
+	@echo "  AI_VISION_MODEL=qwen3-vl:4b-instruct AI_VISION_TIMEOUT_SECONDS=900 AI_VISION_SEND_LONG_SIDE=640"
 
 smoke-ai: ## Real AI provider smoke test (arrives with providers; see spikes/)
 	@echo "AI provider smoke is not wired yet; Phase 0 spikes live in spikes/."

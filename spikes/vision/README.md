@@ -1,6 +1,6 @@
 # Vision-check spike (P0.7)
 
-**Status: Not started (the app side is built: Phase 3).** Needs a handful of exterior photos and negatives
+**Status: In progress.** The app side is built (Phase 3). A first local run with Qwen3-VL 4B instruct is in `docs/PROGRESS.md` (Measured results). Run your own: `make local-vision`, then `spikes/vision/trial.py` (see its header). Needs a handful of exterior photos and negatives
 (datasets in `fixtures/README.md`), plus either a local model (no key) or a
 provider key.
 

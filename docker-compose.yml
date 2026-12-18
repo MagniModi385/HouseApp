@@ -57,6 +57,8 @@ services:
       AI_VISION_API_KEY: ${AI_VISION_API_KEY:-}
       AI_VISION_IMAGE_FIRST: ${AI_VISION_IMAGE_FIRST:-false}
       AI_VISION_EXTRA_BODY: ${AI_VISION_EXTRA_BODY:-}
+      AI_VISION_TIMEOUT_SECONDS: ${AI_VISION_TIMEOUT_SECONDS:-60}
+      AI_VISION_SEND_LONG_SIDE: ${AI_VISION_SEND_LONG_SIDE:-1280}
     volumes:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
@@ -99,6 +101,18 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  ollama:
+    # Optional local vision model for testing (CPU only here, so slow). Starts only with
+    # `make local-vision`; see spikes/vision/README.md. Models live in a named volume.
+    profiles: ["local-vision"]
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
   web:
     image: node:24-alpine
     working_dir: /app
@@ -120,5 +134,7 @@ volumes:
     name: houseapp_postgres_data
   s3_data:
     name: houseapp_s3_data
+  ollama_models:
+    name: houseapp_ollama_models
   web_node_modules:
     name: houseapp_web_node_modules

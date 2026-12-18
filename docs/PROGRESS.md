@@ -13,7 +13,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | P3 Upload and guardrails | Done (fake model) | claude-code | 2026-12-18 | 2026-12-18 | P3.1–P3.6 | 167 backend tests (with Postgres) and 40 frontend tests pass; smoke-tested on the Docker stack. The real vision model is still to be chosen (P0.7, ADR-003) |
 | P4 Detection and outlines | Not started | | | | | |
 | P5 Region editor and measurement | Done except P5.2 and the real-photo check | claude-code | 2026-12-18 | 2026-12-18 | P5.1, P5.3–P5.8 | 231 backend tests (Postgres), 97 frontend tests; checked by hand in a real browser on desktop and on a 390 px touch screen. P5.2 Deferred (needs ADR-001). Accuracy on real houses (P0.4) still open |
-| P6 Catalogue, variants, quantities | Not started | | | | | |
+| P6 Catalogue, variants, quantities | Done | claude-code | 2026-12-18 | 2026-12-18 | P6.1–P6.6 | 297 backend tests (Postgres) and 111 frontend tests pass; checked in a real browser (`e2e/choose-materials.mjs`). Rates are sample values (D2); money is shown in P8 |
 | P7 Code render (the redesigned view) | Not started | | | | | |
 | P8 Cost estimate | Not started | | | | | |
 | P9 Report | Not started | | | | | |
@@ -54,6 +54,8 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | Measurement error, method B (P0.4/P5) | **synthetic:** 5/5 within ±15%, max 2.14% (A ~0%, B-default −14.09% on non-standard door, C max 24.23% within ±30% band). Real-photo run pending P0.2 | 2026-12-18 | `spikes/measure/synthetic_eval.py` |
 | Render review by the owner (P0.6 spike, P7 sign-off) | First run on 3 CMP images: 0.03–0.2 s per render, 100% of pixels outside the region unchanged, broad-light correlation 0.96–0.99. **Owner reviewed the images: looks good** (P0.6 done); the Phase 7 sign-off on real photos is still to do | 2026-12-18 | `spikes/render/` |
 
+| Local vision model trial (P0.7, interim) | Qwen3-VL 4B **instruct** on CPU (Docker, 8 cores): first 6 labelled Wikimedia photos 6/6 correct (2 houses accepted, 2 interiors and 2 high-rises refused); 87–151 s per photo; ~1,300 prompt tokens whatever the picture size; ~85 output tokens. The default `qwen3-vl:4b` is a **thinking** model: it used all 700 tokens thinking and gave no answer, so use the `-instruct` build. Full 40-photo run: see the hand-off | 2026-12-18 | `spikes/vision/trial.py` |
+
 ## Deviations from the plan
 
 | Date | Phase / task | Deviation | Reason | ADR |
@@ -75,9 +77,26 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 7 | When the browser resizes a photo the 35 mm focal length in its metadata is lost (the server keeps it only for photos sent as they were). Matters only if the single-reference calibration (method C) ever uses it | P3 | Low | P5 |
 | 9 | Click-to-outline (P5.2) is Deferred: it needs a segmentation model (ADR-001) | P5 | Medium | P4/P5 |
 | 10 | Drawing outlines needs a mouse or touch; no keyboard-only way yet | P5 | Low | P12 |
-| 8 | Stage 2 quality is untested: no real model has looked at real photos yet (P0.7). Small models may be weak at high-rise vs low-rise and at the safety flag | P3 | Medium | P0.7 |
+| 8 | Stage 2 quality is only partly tested: a local 4B model has seen a few public photos (P0.7 interim). Small models may be weak at high-rise vs low-rise and at the safety flag (no unsafe test photos were used) | P3 | Medium | P0.7 |
+| 11 | A local CPU vision model takes about 100 to 150 s per photo, so a background check is slow but works (the photo is accepted first, the check follows). Hosted models answer in seconds | P0.7 | Low | P0.7 |
+| 12 | The seed catalogue's `prep_rules` are in a file, not the database; an admin cannot edit them yet | P6 | Low | P8 |
+| 13 | Colour, tile pattern and texture are stored on the assignment but only affect the render once Phase 7 exists; the `pattern` option has no screen yet | P6 | Low | P7 |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, claude-code, Phase 6 (catalogue, designs, quantities) and a local vision model
+- Done:
+  - **Backend:** tables `materials`, `variants`, `assignments` (migration 0005); 20 sample catalogue entries (7 categories, at least two each, plus primer, putty, adhesive and grout as helpers) loaded at start-up without overwriting edits; `GET /materials` (filter by part and category), admin `POST`/`PATCH`; designs (create blank or copy, rename, delete, at most 10); `PUT /variants/{id}/assignments` with the project version (`MATERIAL_NOT_APPLICABLE`, `SIDE_NOT_MANUAL`, option checks); `GET /variants/{id}/quantities` with the working for every line, a shopping list that rounds packs once per material and colour, preparation by wall condition, and the structural and waterproofing warnings. A zone with a material is cut out of its wall exactly. `docs/estimation-method.md` explains it with a worked example.
+  - **Frontend:** step 5 "Choose materials": design tabs (new, copy, rename, delete), the parts of the house with their areas, a picker (only suitable materials, named colours, coats, tile size, "use for all walls"), and the "What to buy" list with the working.
+  - **Checks:** 297 backend tests (every calculation method, layering, preparation, copies, ownership), 111 frontend tests, a real-browser run (`cd e2e && npm run materials`): wall, material, list, copied design.
+  - **Local model:** `make local-vision` starts an Ollama container (profile `local-vision`, models in the named volume `houseapp_ollama_models`) and pulls Qwen3-VL 4B instruct. `spikes/vision/trial.py` runs a labelled photo folder through the app's own adapter and rules. New setting `AI_VISION_SEND_LONG_SIDE`. Photos for the trial: `D:\Quickflow\temp\vision-trial` (Wikimedia Commons, 40 images with licences in `manifest.json`; not in the repo).
+- Half-done: the vision trial's full 40-photo result (see Measured results and below); real-photo measurement (P0.4); choosing the model (P0.7).
+- How to verify: `make up`; sign in; do steps 2 to 4; step 5, choose a material for the wall; the list shows how much to buy. Or `cd e2e && E2E_PHOTO=... npm run materials`. For the local model: `make local-vision`, set the variables it prints, `make up`, upload a photo and wait about two minutes for the check.
+- Next step: Phase 7 (code render of the redesigned view). Fix the three faults from the spike (trees in front, patchy light, rectification fill). The assignments (material, colour, tile size) are what it renders.
+- Watch out for:
+  - Every rate is a sample value. Do not show prices to anyone as real until Phase 8 loads real ones.
+  - Ollama's default `qwen3-vl:4b` thinks and returns nothing within the token limit; use `qwen3-vl:4b-instruct`. Ollama rescales pictures itself, so a smaller `AI_VISION_SEND_LONG_SIDE` did not cut the prompt tokens.
+  - The browser step for design copy uses `window.confirm` for delete; fine for now.
 
 ### 2026-12-18, claude-code, Phase 5 (outlines, walls, scale, measurements)
 - Done:

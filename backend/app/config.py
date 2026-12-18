@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     ai_vision_model: str = ""
     ai_vision_api_key: str = ""
     ai_vision_timeout_seconds: float = 60.0
+    # Longest side of the picture sent to the model. Smaller is faster and cheaper: a local
+    # CPU model spends most of its time on the picture.
+    ai_vision_send_long_side: int = 1280
     ai_vision_json_mode: bool = True
     # Some small models want the picture before the text (VisionPsy2's card says so).
     ai_vision_image_first: bool = False

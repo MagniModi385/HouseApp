@@ -11,6 +11,7 @@ import {
 } from '../api/projects'
 import { FormField, inputClass, primaryButtonClass } from '../components/FormField'
 import { GeometryEditor } from '../components/GeometryEditor'
+import { MaterialsStep } from '../components/MaterialsStep'
 import { UploadStep } from '../components/UploadStep'
 import { errorCode } from '../lib/apiError'
 import { showErrorToast } from '../lib/toastError'
@@ -21,7 +22,7 @@ const STEPS = [
   { id: 'upload', label: 'Upload photos', ready: true },
   { id: 'regions', label: 'Outline the parts', ready: true },
   { id: 'measure', label: 'Measure', ready: true },
-  { id: 'materials', label: 'Choose materials', ready: false },
+  { id: 'materials', label: 'Choose materials', ready: true },
   { id: 'preview', label: 'Preview', ready: false },
   { id: 'estimate', label: 'Estimate', ready: false },
   { id: 'report', label: 'Report', ready: false },
@@ -202,6 +203,8 @@ export function ProjectPage() {
         <UploadStep projectId={project.data.id} />
       ) : step === 'regions' || step === 'measure' ? (
         <GeometryEditor key={step} project={project.data} mode={step} />
+      ) : step === 'materials' ? (
+        <MaterialsStep project={project.data} />
       ) : (
         <DetailsForm key={`${project.data.id}-${project.data.version}`} project={project.data} />
       )}

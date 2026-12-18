@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "desktop": "node outline-and-measure.mjs",
-    "phone": "node outline-on-phone.mjs"
+    "phone": "node outline-on-phone.mjs",
+    "materials": "node choose-materials.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.50.0"
