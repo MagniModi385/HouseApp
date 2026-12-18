@@ -8,7 +8,8 @@
     "materials": "node choose-materials.mjs",
     "phone-steps": "node steps-on-phone.mjs",
     "real-vision": "node real-vision.mjs",
-    "assist": "node outline-with-help.mjs"
+    "assist": "node outline-with-help.mjs",
+    "gates": "node steps-in-order.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.50.0"

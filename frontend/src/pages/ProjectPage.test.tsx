@@ -79,6 +79,15 @@ const estimate = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
+const madePreview = {
+  image_id: 'i1',
+  filename: 'front.jpg',
+  side: 'front',
+  original_url: 'http://s3/original.jpg',
+  has_materials: true,
+  render: { status: 'succeeded', stale: false },
+}
+
 /** A project that has gone through the whole flow, with room to change one thing. */
 function finished(extra: Record<string, Handler> = {}) {
   return {
@@ -87,7 +96,7 @@ function finished(extra: Record<string, Handler> = {}) {
     'GET /projects/p1/measurements': () => ({ body: measurements(100) }),
     'GET /projects/p1/variants': () => ({ body: [design()] }),
     'GET /variants/v1/estimate': () => ({ body: estimate() }),
-    'GET /variants/v1/renders?light=left': () => ({ body: [] }),
+    'GET /variants/v1/renders?light=left': () => ({ body: [madePreview] }),
     'GET /projects/p1/reports': () => ({ body: [] }),
     ...extra,
   }
@@ -182,7 +191,7 @@ describe('Project page', () => {
     expect(steps.getByRole('button', { name: /1\. Project details/ })).toHaveAttribute('aria-current', 'step')
   })
 
-  it('locks the steps that are not ready, with the reason, but still opens them', async () => {
+  it('does not open a step before the one in front of it is complete, and says which', async () => {
     signIn(user)
     mockApi({
       'GET /projects/p1': () => ({ body: project() }),
@@ -194,17 +203,32 @@ describe('Project page', () => {
     renderApp('/projects/p1')
 
     const steps = await rail()
-    const outline = await steps.findByRole('button', { name: '3. Outline the parts, locked: Add a photo first' })
-    expect(steps.getByRole('button', { name: '5. Choose materials, locked: Measure a wall first' })).toBeInTheDocument()
-    expect(steps.getByRole('button', { name: '8. Report, locked: Choose a material first' })).toBeInTheDocument()
+    const outline = await steps.findByRole('button', { name: '3. Outline the parts, locked: Finish step 2 first' })
+    expect(outline).toBeDisabled()
+    expect(steps.getByRole('button', { name: '5. Choose materials, locked: Finish step 2 first' })).toBeDisabled()
+    expect(steps.getByRole('button', { name: '8. Report, locked: Finish step 2 first' })).toBeDisabled()
+    // the step that has to be done next is open
+    expect(steps.getByRole('button', { name: /2\. Upload photos/ })).toBeEnabled()
 
     fireEvent.click(outline)
-    expect(screen.getByRole('heading', { name: 'Outline the parts', level: 2 })).toBeInTheDocument()
-    expect(screen.getByText('This step is not ready yet')).toBeInTheDocument()
-    // the notice points at the step that fixes it
-    fireEvent.click(screen.getByRole('button', { name: /Go to step 2: Upload photos/ }))
+    expect(screen.getByRole('heading', { name: 'Project details', level: 2 })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Upload photos' }))
     expect(screen.getByRole('heading', { name: 'Upload photos', level: 2 })).toBeInTheDocument()
-    expect(screen.queryByText('This step is not ready yet')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Next: Outline the parts' })).toBeDisabled()
+    expect(screen.getByText(/to go on: add at least one photo/i)).toBeInTheDocument()
+  })
+
+  it('sends an address for a locked step back to the step that holds it back', async () => {
+    signIn(user)
+    mockApi({
+      'GET /projects/p1': () => ({ body: project() }),
+      'GET /projects/p1/images': () => ({ body: [] }),
+      'GET /projects/p1/measurements': () => ({ body: measurements(0, { regions: 0 }) }),
+      'GET /projects/p1/variants': () => ({ body: [] }),
+      'GET /projects/p1/reports': () => ({ body: [] }),
+    })
+    renderApp('/projects/p1?step=estimate')
+    expect(await screen.findByRole('heading', { name: 'Upload photos', level: 2 })).toBeInTheDocument()
   })
 
   it('has Back and Next in the same place on every step', async () => {

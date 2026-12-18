@@ -173,10 +173,10 @@ describe('Preview', () => {
     await waitFor(() => expect(api.calls.some((c) => c.path.startsWith('/variants/v2/renders'))).toBe(true))
   })
 
-  it('asks for a design first when there is none', async () => {
+  it('does not open before a design has materials, and says which step to finish', async () => {
     setup({ 'GET /projects/p1/variants': () => ({ body: [] }) })
     renderApp('/projects/p1')
-    fireEvent.click(await screen.findByRole('button', { name: /6\. Preview/ }))
-    expect(await screen.findByText(/Make a design and choose materials in step 5 first/)).toBeInTheDocument()
+    const step = await screen.findByRole('button', { name: /6\. Preview, locked: Finish step 5 first/ })
+    expect(step).toBeDisabled()
   })
 })

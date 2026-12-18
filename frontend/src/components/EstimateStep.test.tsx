@@ -355,18 +355,10 @@ describe('Estimate', () => {
     expect(screen.getByRole('note')).toHaveTextContent('Advisory estimate') // the warning never goes away
   })
 
-  it('offers the way to the materials step when there is no design', async () => {
+  it('does not open before a design has materials, and says which step to finish', async () => {
     setup({}, [])
     renderApp('/projects/p1')
-    fireEvent.click(await screen.findByRole('button', { name: /7\. Estimate/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Go to Choose materials' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Choose materials' })).toBeInTheDocument()
-  })
-
-  it('asks for a design first when there is none', async () => {
-    setup({}, [])
-    renderApp('/projects/p1')
-    fireEvent.click(await screen.findByRole('button', { name: /7\. Estimate/ }))
-    expect(await screen.findByText(/Make a design and choose materials in step 5 first/)).toBeInTheDocument()
+    const step = await screen.findByRole('button', { name: /7\. Estimate, locked: Finish step 5 first/ })
+    expect(step).toBeDisabled()
   })
 })

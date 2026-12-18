@@ -13,7 +13,7 @@ const SHOW_REASON: StepState[] = ['attention', 'locked']
 
 /**
  * The vertical list of the eight steps (desktop). Each is a button named "5. Choose materials";
- * a locked step still opens: it shows what is missing.
+ * a locked step cannot be opened until the step before it is complete (it says which).
  */
 export function StepRail({ statuses, current, onSelect }: StepRailProps) {
   return (
@@ -33,13 +33,16 @@ export function StepRail({ statuses, current, onSelect }: StepRailProps) {
                   <button
                     type="button"
                     onClick={() => onSelect(step.id)}
+                    disabled={status.state === 'locked' && !isCurrent}
                     aria-current={isCurrent ? 'step' : undefined}
                     title={reason}
                     className={cn(
                       'flex min-h-11 w-full items-start gap-3 rounded-control px-3 py-2.5 text-left text-body transition-colors',
                       isCurrent
                         ? 'bg-brand-tint font-semibold text-brand-strong'
-                        : 'font-medium text-ink hover:bg-surface',
+                        : status.state === 'locked'
+                          ? 'cursor-not-allowed font-medium text-ink-faint'
+                          : 'font-medium text-ink hover:bg-surface',
                     )}
                   >
                     <span className="mt-0.5">

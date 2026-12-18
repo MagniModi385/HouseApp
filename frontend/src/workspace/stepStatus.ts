@@ -10,8 +10,10 @@ import { STEPS, type StepId } from './steps'
  * done       the step has what it needs
  * todo       open and waiting (nothing wrong)
  * attention  something needs a second look (the reason says what)
- * locked     the step before it is not finished (the reason says what is missing). A locked step still
- *            opens: it is guidance, not a wall.
+ * locked     an earlier step is not finished (the reason says which). A locked step does not open: you
+ *            cannot go on until the step before it is complete.
+ *
+ * A step that is `todo` (or `attention` with `blocking`) is NOT complete: it stops everything after it.
  */
 export type StepState = 'done' | 'todo' | 'attention' | 'locked'
 
@@ -21,6 +23,10 @@ export interface StepStatus {
   reason?: string
   /** The step that fixes it. */
   fix?: StepId
+  /** What is still missing in plain words, for a step that is not complete ("Outline at least one wall"). */
+  needs?: string
+  /** An `attention` step that is still not complete, so it also stops the steps after it. */
+  blocking?: boolean
 }
 
 /** What we know about the project. A field that is `undefined` has not loaded (or failed): nothing is locked because of it. */
@@ -63,11 +69,21 @@ export function regionCount(measurements: Measurements): number {
   return inWalls + loose
 }
 
+/** How many wall outlines the project has (on a wall frame or not): a house cannot be measured without one. */
+export function wallOutlineCount(measurements: Measurements): number {
+  const inWalls = measurements.sides.reduce(
+    (sum, side) =>
+      sum + side.planes.reduce((n, plane) => n + plane.regions.filter((r) => r.label === 'wall').length, 0),
+    0,
+  )
+  const loose = measurements.warnings.filter((w) => w.code === 'REGION_NOT_ON_A_WALL' && w.label === 'wall').length
+  return inWalls + loose
+}
+
 /** The measured wall area in square metres (openings taken off), 0 when nothing is measured. */
 export const wallAreaM2 = (measurements: Measurements): number => measurements.totals.wall?.area_m2 ?? 0
 
 const MEASURE_ATTENTION: Record<string, string> = {
-  PLANE_NOT_CALIBRATED: 'A wall still needs its size',
   WALL_SIZE_IMPLAUSIBLE: 'A wall size looks unusual: please check it',
   WALL_TOO_TALL_FOR_STOREYS: 'A wall looks too tall for the storeys: please check it',
   REGION_NOT_ON_A_WALL: 'Some outlines are not on a wall yet',
@@ -81,7 +97,8 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
   const { images, measurements, design, estimate, previews, reports } = input
 
   const usable = images ? usablePhotos(images).length : undefined
-  const regions = measurements ? regionCount(measurements) : undefined
+
+  const walls = measurements ? wallOutlineCount(measurements) : undefined
   const area = measurements ? wallAreaM2(measurements) : undefined
   // Whether the design in use has any material chosen. Unknown until the designs have loaded.
   const assigned = input.variants === undefined ? undefined : (design?.assignment_count ?? 0) > 0
@@ -101,30 +118,50 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
   if (images) {
     if (usable) status.upload = { state: 'done' }
     else if (images.some((i) => i.status === 'checking' || i.status === 'check_pending')) {
-      status.upload = { state: 'todo' }
+      status.upload = { state: 'todo', needs: 'Wait for the photo check to finish.' }
     } else if (images.length > 0) {
-      status.upload = { state: 'attention', reason: 'No photo can be used yet. Open it to see why.' }
+      status.upload = {
+        state: 'attention',
+        reason: 'No photo can be used yet. Open it to see why.',
+        blocking: true,
+        needs: 'Add a photo that can be used.',
+      }
+    } else {
+      status.upload = { state: 'todo', needs: 'Add at least one photo of the house.' }
     }
   }
 
   // 3. Outline
-  if (regions !== undefined && regions > 0) status.regions = { state: 'done' }
-  else if (usable === 0 && regions !== undefined) {
+  if (walls !== undefined && walls > 0) status.regions = { state: 'done' }
+  else if (usable === 0 && walls !== undefined) {
     status.regions = { state: 'locked', reason: 'Add a photo first', fix: 'upload' }
+  } else if (walls !== undefined) {
+    status.regions = { state: 'todo', needs: 'Outline at least one wall on a photo, then press Save.' }
   }
 
   // 4. Measure
-  if (measurements && area !== undefined && regions !== undefined) {
-    if (area > 0) {
-      const code = measurements.warnings.map((w) => w.code).find((c) => c in MEASURE_ATTENTION)
-      status.measure = code
-        ? { state: 'attention', reason: MEASURE_ATTENTION[code], fix: 'measure' }
-        : { state: 'done' }
-    } else if (regions === 0) {
+  if (measurements && area !== undefined && walls !== undefined) {
+    const codes = measurements.warnings.map((w) => w.code)
+    const unsized = codes.includes('PLANE_NOT_CALIBRATED')
+    if (walls === 0) {
       status.measure =
         usable === 0
           ? { state: 'locked', reason: 'Add a photo first', fix: 'upload' }
           : { state: 'locked', reason: 'Outline the walls first', fix: 'regions' }
+    } else if (area > 0 && !unsized) {
+      const code = codes.find((c) => c in MEASURE_ATTENTION)
+      status.measure = code
+        ? { state: 'attention', reason: MEASURE_ATTENTION[code], fix: 'measure' }
+        : { state: 'done' }
+    } else {
+      status.measure = {
+        state: 'todo',
+        needs: unsized
+          ? 'Give every wall its size: open the Scale tab and type its width and height.'
+          : codes.includes('PLANE_HAS_NO_SIDE')
+            ? 'Say which side of the house each wall is on.'
+            : 'Add a wall (put its four corners on the Walls tab), then give its size on the Scale tab.',
+      }
     }
   }
 
@@ -132,6 +169,8 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
   if (assigned) status.materials = { state: 'done' }
   else if (assigned === false && area === 0) {
     status.materials = { state: 'locked', reason: 'Measure a wall first', fix: 'measure' }
+  } else if (assigned === false) {
+    status.materials = { state: 'todo', needs: 'Choose a material for at least one part.' }
   }
 
   // 6. Preview
@@ -143,6 +182,8 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
       status.preview = { state: 'attention', reason: OUT_OF_DATE, fix: 'preview' }
     } else if (made.length > 0) {
       status.preview = { state: 'done' }
+    } else {
+      status.preview = { state: 'todo', needs: 'Press Make preview.' }
     }
   }
 
@@ -153,6 +194,8 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
     status.estimate = estimate.stale
       ? { state: 'attention', reason: OUT_OF_DATE, fix: 'estimate' }
       : { state: 'done' }
+  } else if (estimate === null) {
+    status.estimate = { state: 'todo', needs: 'Press Work out the estimate.' }
   }
 
   // 8. Report
@@ -167,7 +210,47 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
     if (made) status.report = { state: 'done' }
   }
 
-  return status
+  return gate(status, input)
+}
+
+/**
+ * Nothing opens until the step before it is complete: the first step that is not complete keeps its
+ * own state, and every step after it becomes locked ("Finish step 3 first"). A step whose data has not
+ * loaded yet counts as complete, so the page never locks itself while it is still loading.
+ */
+function gate(status: Record<StepId, StepStatus>, input: StepInputs): Record<StepId, StepStatus> {
+  const { images, measurements, variants, design, estimate, previews } = input
+  const assigned = variants === undefined ? undefined : (design?.assignment_count ?? 0) > 0
+  const known: Record<StepId, boolean> = {
+    details: true,
+    upload: images !== undefined,
+    regions: measurements !== undefined && images !== undefined,
+    measure: measurements !== undefined && images !== undefined,
+    materials: variants !== undefined,
+    preview: variants !== undefined && (assigned === false || previews !== undefined),
+    estimate: estimate !== undefined,
+    report: false,
+  }
+  const incomplete = (id: StepId) => {
+    const st = status[id]
+    return known[id] && (st.state === 'todo' || st.state === 'locked' || (st.state === 'attention' && st.blocking === true))
+  }
+  const index = STEPS.findIndex((step) => incomplete(step.id))
+  if (index < 0) return status
+  const blocker = STEPS[index]
+  const result = { ...status }
+  for (const step of STEPS.slice(index + 1)) {
+    result[step.id] = { state: 'locked', reason: `Finish step ${blocker.number} first`, fix: blocker.id }
+  }
+  return result
+}
+
+/** Why a step cannot be opened yet, in plain words; null when it can be. */
+export function whyLocked(statuses: Record<StepId, StepStatus>, id: StepId): string | null {
+  const st = statuses[id]
+  if (st.state !== 'locked') return null
+  const blocker = st.fix ? statuses[st.fix] : undefined
+  return blocker?.needs ?? st.reason ?? 'Finish the step before it first.'
 }
 
 /** How many of the eight steps are done. */

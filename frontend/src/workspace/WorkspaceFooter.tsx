@@ -2,7 +2,8 @@ import { ArrowLeft, ArrowRight, Check, Lock, TriangleExclamationPoint } from 'lu
 import { Link } from 'react-router-dom'
 
 import { buttonClass, cn, Button } from '../ui'
-import { stateWords, type StepStatus } from './stepStatus'
+import { stateWords, whyLocked, type StepStatus } from './stepStatus'
+import { useSaveState } from './useSaveState'
 import { STEPS, stepById, type StepId } from './steps'
 
 const DOT = {
@@ -29,9 +30,34 @@ export function WorkspaceFooter({ current, statuses, onSelect, compact }: Worksp
   const previous = index > 0 ? STEPS[index - 1] : null
   const next = index < STEPS.length - 1 ? STEPS[index + 1] : null
   const info = stepById(current)
+  const { state: saveState } = useSaveState()
+
+  // Nothing opens until this step is complete: say what is missing instead of a button that does nothing.
+  const unsaved = saveState === 'unsaved' && (current === 'regions' || current === 'measure')
+  const lockedReason = next ? whyLocked(statuses, next.id) : null
+  const stopped = Boolean(next) && (unsaved || lockedReason != null)
+  const hint = unsaved
+    ? 'You have changes that are not saved yet. Press Save first.'
+    : lockedReason
+      ? `To go on: ${lockedReason.charAt(0).toLowerCase()}${lockedReason.slice(1)}`
+      : current === 'regions' && statuses.regions.state === 'done'
+        ? 'A wall is outlined. Add the windows and doors as well if you like, then press Next.'
+        : current === 'measure' && statuses.measure.state === 'done'
+          ? 'Your walls are measured. Press Next.'
+          : null
 
   const buttons = (
-    <div className="flex items-center justify-between gap-3">
+    <div className="space-y-2">
+      {hint && (
+        <p
+          id="step-hint"
+          aria-live="polite"
+          className={cn('text-small', stopped ? 'text-warn' : 'text-ink-soft')}
+        >
+          {hint}
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-3">
       <Button
         icon={<ArrowLeft className="size-4" />}
         onClick={() => previous && onSelect(previous.id)}
@@ -44,6 +70,8 @@ export function WorkspaceFooter({ current, statuses, onSelect, compact }: Worksp
           variant="primary"
           iconAfter={<ArrowRight className="size-4" />}
           onClick={() => onSelect(next.id)}
+          disabled={stopped}
+          aria-describedby={hint ? 'step-hint' : undefined}
           className={compact ? 'min-w-0 flex-1' : undefined}
         >
           Next: {next.label}
@@ -54,6 +82,7 @@ export function WorkspaceFooter({ current, statuses, onSelect, compact }: Worksp
           Done: back to your projects
         </Link>
       )}
+      </div>
     </div>
   )
 
@@ -80,6 +109,7 @@ export function WorkspaceFooter({ current, statuses, onSelect, compact }: Worksp
                 <button
                   type="button"
                   onClick={() => onSelect(step.id)}
+                  disabled={status.state === 'locked' && !isCurrent}
                   aria-current={isCurrent ? 'step' : undefined}
                   aria-label={`${step.number}. ${step.label}${stateWords(status.state, status.reason)}`}
                   className="flex size-11 items-center justify-center"

@@ -77,6 +77,36 @@ Register first (test 1.1), then `make create-admin EMAIL=you@example.com`. A **S
 
 ---
 
+## 1b. How the steps work, and when you can go on
+
+**A step does not open until the one before it is complete.** Next is greyed out, the later steps in
+the list on the left are greyed out with "Finish step N first", and a line above the buttons says what is
+missing ("To go on: ..."). Typing the address of a later step sends you back to the step that holds it back.
+
+| Step | It is complete when | If not, it says |
+|---|---|---|
+| 1 Project details | always (the defaults are fine) | |
+| 2 Upload photos | at least one photo passed the checks | "Add at least one photo of the house" |
+| 3 Outline the parts | **at least one wall is outlined and saved** (windows and doors are optional but get taken off the wall) | "Outline at least one wall on a photo, then press Save" / "You have changes that are not saved yet" |
+| 4 Measure | every wall frame has its size, and at least one wall is measured | "Add a wall..." / "Give every wall its size..." |
+| 5 Choose materials | at least one part has a material in the design in use | "Choose a material for at least one part" |
+| 6 Preview | a preview has been made for the design in use | "Press Make preview" |
+| 7 Estimate | the estimate has been worked out | "Press Work out the estimate" |
+| 8 Report | last step | |
+
+A warning that something looks odd (a very tall wall, an out-of-date preview) does not stop you. Only a
+missing piece does.
+
+**Outlining and measuring in one paragraph.** Step 3 is only drawing: you trace the **whole wall** (draw
+around the whole wall, windows included) and, separately, each window and door on top of it. Step 4 turns
+the drawing into real sizes: you place a **wall frame** (four corners on the wall's corners, which lets the
+app straighten the perspective) and give it a size (type the wall's width and height, mark a known length,
+or use a door as the ruler). Each outline is attached to the wall frame it overlaps most. Windows, doors and
+gates that sit on a wall are **subtracted from that wall's area** and counted on their own, so the order you
+draw them in does not matter, and you never cut a hole in the wall outline yourself.
+
+---
+
 ## 2. Photos in (PS 5.1)
 
 ### 2.1 Create an account and a project  `[ ]`
@@ -109,8 +139,9 @@ about what to upload instead. A refused photo never blocks you from continuing w
 ## 3. The building's parts (PS 5.2)
 
 ### 3.1 Outline a wall and a window by hand  `[ ]`
-**Do** step 3. Choose **Wall**, press **Draw**, click the four corners of the wall, press Enter (or
-double-click). Choose **Window**, outline one window. Press **Save**.
+**Do** step 3. Choose **Wall**, press **Draw**, click the four corners of the **whole** wall, press Enter (or
+double-click). Choose **Window**, outline one window (it can sit inside the wall outline). Press **Save**.
+Before the wall is saved, **Next** stays shut and says why; try it once.
 **You should see** coloured outlines, each listed under "Outlines on this photo". The header says
 "All changes saved" after you save.
 

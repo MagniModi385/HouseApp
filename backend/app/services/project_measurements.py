@@ -279,7 +279,9 @@ def build_measurements(db: Session, project: Project) -> dict:
         if plane.side_id is None:
             warnings.append({"code": "PLANE_HAS_NO_SIDE", "plane_id": str(plane.id)})
     for region in by_plane.get(None, []):
-        warnings.append({"code": "REGION_NOT_ON_A_WALL", "region_id": str(region.id)})
+        warnings.append(
+            {"code": "REGION_NOT_ON_A_WALL", "region_id": str(region.id), "label": region.label}
+        )
 
     return {
         "project_version": project.version,

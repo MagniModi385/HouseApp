@@ -245,11 +245,14 @@ describe('Choose materials', () => {
     expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Design 1 copy', copy_from_id: 'v1' })
   })
 
-  it('says what to do when nothing is outlined yet', async () => {
-    setup({ 'GET /projects/p1/measurements': () => ({ body: { ...measurements, sides: [], totals: {} } }) })
+  it('does not open before a wall is outlined and measured, and says which step to finish', async () => {
+    setup({
+      'GET /projects/p1/images': () => ({ body: [image()] }),
+      'GET /projects/p1/measurements': () => ({ body: { ...measurements, sides: [], totals: {} } }),
+    })
     renderApp('/projects/p1')
-    fireEvent.click(await screen.findByRole('button', { name: /5\. Choose materials/ }))
-    expect(await screen.findByText(/Nothing to put materials on yet/)).toBeInTheDocument()
+    const step = await screen.findByRole('button', { name: /5\. Choose materials, locked: Finish step 3 first/ })
+    expect(step).toBeDisabled()
   })
 })
 

@@ -83,16 +83,34 @@ function Workspace({ project }: { project: Project }) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const shownStep = useRef(step)
 
+  const statuses = overview.statuses
+
+  // Nothing opens before the step in front of it is complete: asking for a locked step goes to the
+  // step that is holding it back instead.
   const goToStep = useCallback(
-    (id: StepId) =>
-      setParams((current) => {
-        const next = new URLSearchParams(current)
-        if (id === DEFAULT_STEP) next.delete('step')
-        else next.set('step', id)
-        return next
-      }),
-    [setParams],
+    (wanted: StepId, replace = false) => {
+      let id = wanted
+      for (let hops = 0; hops < STEPS.length && statuses[id].state === 'locked' && statuses[id].fix; hops++) {
+        id = statuses[id].fix as StepId
+      }
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          if (id === DEFAULT_STEP) next.delete('step')
+          else next.set('step', id)
+          return next
+        },
+        { replace },
+      )
+    },
+    [setParams, statuses],
   )
+
+  // The same when the address asks for a locked step (a link, the Back button, a typed address).
+  const isLocked = statuses[step].state === 'locked'
+  useEffect(() => {
+    if (isLocked) goToStep(step, true)
+  }, [isLocked, step, goToStep])
 
   const setDesignId = useCallback(
     (id: string) =>

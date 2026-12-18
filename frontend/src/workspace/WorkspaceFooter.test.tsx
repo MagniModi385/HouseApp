@@ -18,10 +18,19 @@ const statuses = computeStepStatuses({
   estimate: null,
 })
 
-const renderFooter = (current: Parameters<typeof WorkspaceFooter>[0]['current'], compact: boolean, onSelect = vi.fn()) => {
+const allDone = Object.fromEntries(
+  Object.keys(statuses).map((id) => [id, { state: 'done' }]),
+) as unknown as typeof statuses
+
+const renderFooter = (
+  current: Parameters<typeof WorkspaceFooter>[0]['current'],
+  compact: boolean,
+  onSelect = vi.fn(),
+  using = statuses,
+) => {
   render(
     <MemoryRouter>
-      <WorkspaceFooter current={current} statuses={statuses} onSelect={onSelect} compact={compact} />
+      <WorkspaceFooter current={current} statuses={using} onSelect={onSelect} compact={compact} />
     </MemoryRouter>,
   )
   return onSelect
@@ -29,11 +38,25 @@ const renderFooter = (current: Parameters<typeof WorkspaceFooter>[0]['current'],
 
 describe('WorkspaceFooter', () => {
   it('goes to the next and the previous step', () => {
-    const onSelect = renderFooter('materials', false)
+    const onSelect = renderFooter('materials', false, vi.fn(), allDone)
     fireEvent.click(screen.getByRole('button', { name: 'Next: Preview' }))
     expect(onSelect).toHaveBeenLastCalledWith('preview')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(onSelect).toHaveBeenLastCalledWith('measure')
+  })
+
+  it('will not go on until the step is complete, and says what is missing', () => {
+    const onSelect = renderFooter('upload', false)
+    const next = screen.getByRole('button', { name: 'Next: Outline the parts' })
+    expect(next).toBeDisabled()
+    fireEvent.click(next)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(screen.getByText('To go on: add at least one photo of the house.')).toBeInTheDocument()
+  })
+
+  it('is open once the step is complete', () => {
+    renderFooter('upload', false, vi.fn(), { ...statuses, upload: { state: 'done' }, regions: { state: 'todo' } })
+    expect(screen.getByRole('button', { name: 'Next: Outline the parts' })).toBeEnabled()
   })
 
   it('has no Back on the first step, and finishes on the last', () => {
@@ -65,9 +88,12 @@ describe('WorkspaceFooter', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
   })
 
-  it('the dots say when a step is locked and why', () => {
-    renderFooter('details', true)
-    expect(screen.getByRole('button', { name: '3. Outline the parts, locked: Add a photo first' })).toBeInTheDocument()
+  it('the dots say when a step is locked and why, and a locked dot does not open', () => {
+    const onSelect = renderFooter('upload', true)
+    const dot = screen.getByRole('button', { name: '3. Outline the parts, locked: Finish step 2 first' })
+    expect(dot).toBeDisabled()
+    fireEvent.click(dot)
+    expect(onSelect).not.toHaveBeenCalled()
   })
 
   it('every dot is 44 px square for fingers', () => {
@@ -88,12 +114,15 @@ describe('StepRail', () => {
     expect(screen.getByRole('button', { name: /1\. Project details/ })).not.toHaveAttribute('aria-current')
   })
 
-  it('shows the reason under a locked step, and keeps the step enabled', () => {
-    render(<StepRail statuses={statuses} current="details" onSelect={() => {}} />)
+  it('shows the reason under a locked step, and the locked step does not open', () => {
+    const onSelect = vi.fn()
+    render(<StepRail statuses={statuses} current="upload" onSelect={onSelect} />)
     const locked = screen.getByRole('button', { name: /5\. Choose materials/ })
-    expect(locked).toBeEnabled()
-    expect(locked).toHaveAttribute('title', 'Measure a wall first')
-    expect(locked).toHaveTextContent('Measure a wall first')
+    expect(locked).toBeDisabled()
+    expect(locked).toHaveAttribute('title', 'Finish step 2 first')
+    expect(locked).toHaveTextContent('Finish step 2 first')
+    fireEvent.click(locked)
+    expect(onSelect).not.toHaveBeenCalled()
   })
 })
 

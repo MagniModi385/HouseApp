@@ -14,6 +14,8 @@ import {
   stateWords,
   stepsDone,
   wallAreaM2,
+  wallOutlineCount,
+  whyLocked,
   type StepInputs,
 } from './stepStatus'
 
@@ -37,7 +39,7 @@ const measured = (over: Partial<Measurements> & { regions?: number } = {}): Meas
             method: 'A',
             uncertainty_x: 0,
             oblique: false,
-            regions: Array.from({ length: regions }, (_, n) => ({ id: `r${n}` })) as never,
+            regions: Array.from({ length: regions }, (_, n) => ({ id: `r${n}`, label: 'wall' })) as never,
           },
         ],
         totals: {},
@@ -86,7 +88,7 @@ describe('step statuses', () => {
     }
   })
 
-  it('a new project: photos wait, the next steps are locked with a reason that points at the fix', () => {
+  it('a new project: it needs a photo, and every step after it is locked until there is one', () => {
     const s = computeStepStatuses({
       images: [],
       measurements: empty(),
@@ -95,13 +97,10 @@ describe('step statuses', () => {
       estimate: null,
       reports: [],
     })
-    expect(s.upload).toEqual({ state: 'todo' })
-    expect(s.regions).toEqual({ state: 'locked', reason: 'Add a photo first', fix: 'upload' })
-    expect(s.measure).toEqual({ state: 'locked', reason: 'Add a photo first', fix: 'upload' })
-    expect(s.materials).toEqual({ state: 'locked', reason: 'Measure a wall first', fix: 'measure' })
-    expect(s.preview).toMatchObject({ state: 'locked', fix: 'materials' })
-    expect(s.estimate).toMatchObject({ state: 'locked', fix: 'materials' })
-    expect(s.report).toMatchObject({ state: 'locked', fix: 'materials' })
+    expect(s.upload).toEqual({ state: 'todo', needs: 'Add at least one photo of the house.' })
+    for (const id of ['regions', 'measure', 'materials', 'preview', 'estimate', 'report'] as const) {
+      expect(s[id]).toEqual({ state: 'locked', reason: 'Finish step 2 first', fix: 'upload' })
+    }
   })
 
   it('a photo that can be used finishes step 2; one being checked does not worry anyone', () => {
@@ -113,21 +112,32 @@ describe('step statuses', () => {
     const s = computeStepStatuses({ images: [photo('rejected')] })
     expect(s.upload.state).toBe('attention')
     expect(s.upload.reason).toMatch(/no photo can be used/i)
+    expect(s.upload.blocking).toBe(true)
+    expect(s.regions).toMatchObject({ state: 'locked', fix: 'upload' })
   })
 
-  it('outlines unlock measuring', () => {
-    const s = computeStepStatuses({
+  it('a wall outline finishes step 3 and opens measuring; a window alone does not', () => {
+    const wall = computeStepStatuses({
       images: [photo()],
-      measurements: { ...empty(), warnings: [{ code: 'REGION_NOT_ON_A_WALL' }] },
+      measurements: { ...empty(), warnings: [{ code: 'REGION_NOT_ON_A_WALL', label: 'wall' }] },
     })
-    expect(s.regions.state).toBe('done')
-    expect(s.measure).toEqual({ state: 'todo' })
+    expect(wall.regions.state).toBe('done')
+    expect(wall.measure.state).toBe('todo')
+    expect(wall.measure.needs).toMatch(/add a wall/i)
+
+    const windowOnly = computeStepStatuses({
+      images: [photo()],
+      measurements: { ...empty(), warnings: [{ code: 'REGION_NOT_ON_A_WALL', label: 'window' }] },
+    })
+    expect(windowOnly.regions.state).toBe('todo')
+    expect(windowOnly.regions.needs).toMatch(/outline at least one wall/i)
+    expect(windowOnly.measure).toEqual({ state: 'locked', reason: 'Finish step 3 first', fix: 'regions' })
   })
 
-  it('outlining without a photo says add a photo, outlining the walls comes before measuring', () => {
+  it('without an outline, measuring waits for step 3', () => {
     const noOutline = computeStepStatuses({ images: [photo()], measurements: empty() })
     expect(noOutline.regions.state).toBe('todo')
-    expect(noOutline.measure).toEqual({ state: 'locked', reason: 'Outline the walls first', fix: 'regions' })
+    expect(noOutline.measure).toEqual({ state: 'locked', reason: 'Finish step 3 first', fix: 'regions' })
   })
 
   it('a measured wall is done; a wall that looks wrong needs attention with the reason', () => {
@@ -135,8 +145,14 @@ describe('step statuses', () => {
     const s = computeStepStatuses(everything({ measurements: measured({ warnings: [{ code: 'WALL_SIZE_IMPLAUSIBLE' }] }) }))
     expect(s.measure.state).toBe('attention')
     expect(s.measure.reason).toMatch(/unusual/)
-    const s2 = computeStepStatuses(everything({ measurements: measured({ warnings: [{ code: 'PLANE_NOT_CALIBRATED' }] }) }))
-    expect(s2.measure.reason).toBe('A wall still needs its size')
+  })
+
+  it('a wall frame that has no size yet is not finished, and holds everything after it back', () => {
+    const s = computeStepStatuses(everything({ measurements: measured({ warnings: [{ code: 'PLANE_NOT_CALIBRATED' }] }) }))
+    expect(s.measure.state).toBe('todo')
+    expect(s.measure.needs).toMatch(/give every wall its size/i)
+    expect(s.materials).toEqual({ state: 'locked', reason: 'Finish step 4 first', fix: 'measure' })
+    expect(s.report.state).toBe('locked')
   })
 
   it('a warning about a side without a photo is not a reason to worry', () => {
@@ -153,12 +169,40 @@ describe('step statuses', () => {
     expect(stepsDone(s)).toBe(8)
   })
 
-  it('a design with nothing chosen locks preview and estimate even when it is measured', () => {
+  it('a design with nothing chosen holds preview, estimate and report back', () => {
     const s = computeStepStatuses(everything({ design: design(0), variants: [design(0)], estimate: null, previews: undefined }))
-    expect(s.materials.state).toBe('todo')
-    expect(s.preview).toEqual({ state: 'locked', reason: 'Choose a material first', fix: 'materials' })
-    expect(s.estimate.state).toBe('locked')
-    expect(s.report.state).toBe('locked')
+    expect(s.materials).toEqual({ state: 'todo', needs: 'Choose a material for at least one part.' })
+    for (const id of ['preview', 'estimate', 'report'] as const) {
+      expect(s[id]).toEqual({ state: 'locked', reason: 'Finish step 5 first', fix: 'materials' })
+    }
+  })
+
+  it('the preview has to be made before the estimate opens', () => {
+    const s = computeStepStatuses(everything({ previews: [], estimate: null, reports: [] }))
+    expect(s.preview).toEqual({ state: 'todo', needs: 'Press Make preview.' })
+    expect(s.estimate).toEqual({ state: 'locked', reason: 'Finish step 6 first', fix: 'preview' })
+  })
+
+  it('a step that is finished on its own data is still locked when an earlier step is not finished', () => {
+    // the outlines were all deleted after the estimate had been made
+    const s = computeStepStatuses(everything({ measurements: empty() }))
+    expect(s.regions.state).toBe('todo')
+    for (const id of ['measure', 'materials', 'preview', 'estimate', 'report'] as const) {
+      expect(s[id]).toMatchObject({ state: 'locked', fix: 'regions' })
+    }
+  })
+
+  it('says what is missing for a locked step', () => {
+    const s = computeStepStatuses({ images: [], measurements: empty(), variants: [], design: null, estimate: null })
+    expect(whyLocked(s, 'estimate')).toBe('Add at least one photo of the house.')
+    expect(whyLocked(s, 'upload')).toBeNull()
+  })
+
+  it('data that has not loaded never locks anything', () => {
+    const s = computeStepStatuses({ images: [photo()] })
+    for (const id of ['regions', 'measure', 'materials', 'preview', 'estimate', 'report'] as const) {
+      expect(s[id].state).toBe('todo')
+    }
   })
 
   it('an out-of-date estimate or preview needs attention', () => {
@@ -169,7 +213,8 @@ describe('step statuses', () => {
 
   it('a report needs the estimate first, and counts when it was made for this design', () => {
     const noEstimate = computeStepStatuses(everything({ estimate: null, reports: [] }))
-    expect(noEstimate.report).toEqual({ state: 'locked', reason: 'Make the estimate first', fix: 'estimate' })
+    expect(noEstimate.estimate).toEqual({ state: 'todo', needs: 'Press Work out the estimate.' })
+    expect(noEstimate.report).toEqual({ state: 'locked', reason: 'Finish step 7 first', fix: 'estimate' })
     const waiting = computeStepStatuses(everything({ reports: [] }))
     expect(waiting.report.state).toBe('todo')
     const other = computeStepStatuses(everything({ reports: [report({ variant_id: 'other' })] }))
@@ -186,6 +231,16 @@ describe('step statuses', () => {
   it('counts outlines inside walls and those not on a wall yet', () => {
     expect(regionCount(measured({ regions: 3 }))).toBe(3)
     expect(regionCount({ ...empty(), warnings: [{ code: 'REGION_NOT_ON_A_WALL' }, { code: 'REGION_NOT_ON_A_WALL' }] })).toBe(2)
+    expect(wallOutlineCount(measured({ regions: 2 }))).toBe(2)
+    expect(
+      wallOutlineCount({
+        ...empty(),
+        warnings: [
+          { code: 'REGION_NOT_ON_A_WALL', label: 'wall' },
+          { code: 'REGION_NOT_ON_A_WALL', label: 'window' },
+        ],
+      }),
+    ).toBe(1)
     expect(wallAreaM2(measured())).toBe(80)
     expect(wallAreaM2(empty())).toBe(0)
   })

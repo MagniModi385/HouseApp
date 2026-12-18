@@ -42,7 +42,48 @@ const sides = [
   { id: 's4', name: 'rear', mode: 'photo', image_count: 0, copy_of_side_id: null, manual_width_m: null, manual_height_m: null, manual_openings_m2: null },
 ]
 
-const emptyTotals = { project_version: 3, sides: [], totals: {}, warnings: [] }
+const outlinedWall = {
+  id: 'pl1',
+  name: 'Front wall',
+  status: 'calibrated',
+  method: 'A',
+  uncertainty_x: 0.03,
+  oblique: false,
+  regions: [
+    { id: 'r1', label: 'wall', measured: true, note: null, gross_m2: 30, openings_m2: 0, net_m2: 30, length_m: null, area_m2: 30, area_low_m2: 29, area_high_m2: 31 },
+  ],
+}
+
+// A house that is outlined and measured: the later steps only open once the ones before them are complete.
+const wallTotals = { count: 1, area_m2: 30, area_low_m2: 29, area_high_m2: 31, length_m: 0 }
+const measuredHouse = {
+  project_version: 3,
+  sides: [
+    {
+      id: 's1',
+      name: 'front',
+      mode: 'photo',
+      copy_of: null,
+      planes: [
+        {
+          id: 'pl1',
+          name: 'Front wall',
+          status: 'calibrated',
+          method: 'A',
+          uncertainty_x: 0.03,
+          oblique: false,
+          regions: [
+            { id: 'r1', label: 'wall', measured: true, note: null, gross_m2: 30, openings_m2: 0, net_m2: 30, length_m: null, area_m2: 30, area_low_m2: 29, area_high_m2: 31 },
+          ],
+        },
+      ],
+      totals: { wall: wallTotals },
+      warnings: [],
+    },
+  ],
+  totals: { wall: wallTotals },
+  warnings: [],
+}
 
 function setup(extra: Record<string, Handler> = {}, opts: { regions?: unknown[]; planes?: unknown[]; version?: number } = {}) {
   signIn(user)
@@ -52,7 +93,7 @@ function setup(extra: Record<string, Handler> = {}, opts: { regions?: unknown[];
     'GET /images/i1/regions': () => ({ body: { project_version: opts.version ?? 1, regions: opts.regions ?? [] } }),
     'GET /images/i1/planes': () => ({ body: { project_version: opts.version ?? 1, planes: opts.planes ?? [] } }),
     'GET /projects/p1/sides': () => ({ body: sides }),
-    'GET /projects/p1/measurements': () => ({ body: emptyTotals }),
+    'GET /projects/p1/measurements': () => ({ body: measuredHouse }),
     ...extra,
   })
   return api
@@ -216,17 +257,20 @@ describe('Outline step', () => {
     expect(calls.filter((c) => c.path === '/images/i1/regions' && c.method === 'GET')).toHaveLength(2)
   })
 
-  it('asks for a photo first when there is none', async () => {
+  it('does not open before there is a photo, and says why', async () => {
     signIn(user)
     mockApi({
       'GET /projects/p1': () => ({ body: project() }),
       'GET /projects/p1/images': () => ({ body: [] }),
+      'GET /projects/p1/measurements': () => ({ body: { project_version: 1, sides: [], totals: {}, warnings: [] } }),
     })
-    renderApp('/projects/p1')
-    await openStep(/3\. Outline the parts/)
-    expect(await screen.findByText(/there is no photo to work on yet/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Go to Upload photos' }))
+    renderApp('/projects/p1?step=regions')
+    // the address asked for step 3: it sends you to the step that is holding it back
     expect(await screen.findByRole('heading', { name: /what makes a good photo/i })).toBeInTheDocument()
+    const outline = screen.getByRole('button', { name: /3\. Outline the parts/ })
+    expect(outline).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Next: Outline the parts/ })).toBeDisabled()
+    expect(screen.getByText(/to go on: add at least one photo/i)).toBeInTheDocument()
   })
 
   it('has a toolbar with every tool, and says whether the work is saved', async () => {
@@ -539,7 +583,7 @@ describe('Measure step', () => {
             railing: { count: 1, area_m2: 6, area_low_m2: 5.6, area_high_m2: 6.4, length_m: 10 },
           },
           sides: [
-            { id: 's1', name: 'front', mode: 'photo', copy_of: null, planes: [], warnings: [], totals: {} },
+            { id: 's1', name: 'front', mode: 'photo', copy_of: null, planes: [outlinedWall], warnings: [], totals: {} },
             { id: 's4', name: 'rear', mode: 'excluded', copy_of: null, planes: [], totals: {}, warnings: [{ code: 'SIDE_EXCLUDED' }] },
           ],
           warnings: [],
@@ -569,7 +613,7 @@ describe('Measure step', () => {
             railing: { count: 1, area_m2: 6, area_low_m2: 5.6, area_high_m2: 6.4, length_m: 10 },
             pillar: { count: 2, area_m2: 3, area_low_m2: 2.8, area_high_m2: 3.2, length_m: 0 },
           },
-          sides: [],
+          sides: [{ id: 's1', name: 'front', mode: 'photo', copy_of: null, planes: [outlinedWall], warnings: [], totals: {} }],
           warnings: [],
         },
       }),
@@ -598,7 +642,7 @@ describe('Measure step', () => {
           totals: { wall: { count: 1, area_m2: 100, area_low_m2: 94, area_high_m2: 106, length_m: 0 } },
           sides: [
             {
-              id: 's1', name: 'front', mode: 'photo', copy_of: null, planes: [], totals: {},
+              id: 's1', name: 'front', mode: 'photo', copy_of: null, planes: [outlinedWall], totals: {},
               warnings: [{ code: 'PLANE_NOT_CALIBRATED' }, { code: 'WALL_TOO_TALL_FOR_STOREYS' }],
             },
             { id: 's2', name: 'left', mode: 'photo', copy_of: null, planes: [], totals: {}, warnings: [{ code: 'SIDE_HAS_NO_MEASUREMENT', side: 'left' }] },
@@ -633,7 +677,6 @@ describe('Measure step', () => {
     await openStep(/4\. Measure/)
     fireEvent.click(await screen.findByRole('tab', { name: 'Results' }))
     const panel = await screen.findByRole('region', { name: 'Measurements' })
-    expect(within(panel).getByText(/nothing is measured yet/i)).toBeInTheDocument()
     expect(within(panel).queryByText(/things? to check/i)).toBeNull()
   })
 

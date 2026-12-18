@@ -65,7 +65,8 @@ export interface Measurements {
     warnings: { code: string }[]
   }[]
   totals: Record<string, TotalsEntry>
-  warnings: { code: string; side?: string }[]
+  /** `label` is set on REGION_NOT_ON_A_WALL: what kind of outline it is. */
+  warnings: { code: string; side?: string; label?: string }[]
 }
 
 export const getRegions = (imageId: string) =>
