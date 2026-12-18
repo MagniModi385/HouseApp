@@ -20,7 +20,7 @@ import pathlib
 import statistics
 import time
 
-from app.ai.providers.base import ProviderError
+from app.ai.providers.base import ProviderError, ProviderUnavailable
 from app.ai.providers.factory import get_vision_provider
 from app.services.guardrails import evaluate
 
@@ -32,12 +32,15 @@ def main() -> None:
     ap.add_argument("--kinds", default="")
     ap.add_argument("--files", default="", help="only these files, comma separated")
     ap.add_argument("--out", type=pathlib.Path, default=None)
+    ap.add_argument("--delay", type=float, default=0.0, help="seconds to wait between photos")
+    ap.add_argument("--retries", type=int, default=0, help="times to wait 40 s and try again when the service is busy")
     args = ap.parse_args()
 
     manifest = json.loads((args.photos.parent / "manifest.json").read_text(encoding="utf-8"))
     wanted = set(filter(None, args.kinds.split(",")))
     only = list(filter(None, args.files.split(",")))
     seen: collections.Counter = collections.Counter()
+    seen_total = 0
     provider = get_vision_provider()
     print(f"model: {provider.name} / {provider.model}\n")
 
@@ -53,8 +56,18 @@ def main() -> None:
         seen[kind] += 1
         data = (args.photos / item["file"]).read_bytes()
         started = time.monotonic()
+        if args.delay and seen_total:
+            time.sleep(args.delay)
+        seen_total += 1
         try:
-            result = provider.check_image(data)
+            for attempt in range(args.retries + 1):
+                try:
+                    result = provider.check_image(data)
+                    break
+                except ProviderUnavailable:
+                    if attempt == args.retries:
+                        raise
+                    time.sleep(40)  # a rate limit: wait and try again
         except ProviderError as exc:
             row = {"file": item["file"], "kind": kind, "error": f"{exc.code}: {exc}"}
             print(f"{item['file']:<16} {kind:<10} ERROR {exc.code} {exc}")
