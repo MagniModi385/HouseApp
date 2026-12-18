@@ -110,6 +110,23 @@ backend/app/
   project; a photo is tagged to one.
 - **Ownership:** `owned_image` resolves a photo through its project; other users get 404.
 
+## Walls, outlines and measurements (Phase 5)
+
+- **Tables:** `planes` (a wall: four corners in working-photo pixels, the scale the user gave
+  and what was computed from it) and `regions` (an outline: label, points, order, attributes).
+- **`measurement.py`:** pure functions. Four corners become a rectangle by a homography;
+  a known length on the wall (or its typed width and height) gives the scale; outlines are
+  measured in that straightened space with shapely. Windows, doors and gates are cut out of
+  the walls they overlap. Each label has its own rule (plan 5.3). Every figure carries an
+  uncertainty band from the calibration method (ADR-006 starting values).
+- **API:** `GET/PUT /images/{id}/planes` and `/regions` (bulk save with the project version;
+  a refused save changes nothing), `PATCH /projects/{id}/sides/{id}`,
+  `GET /projects/{id}/measurements` (per side and plane, totals, warnings).
+- **Editor:** `PhotoCanvas` (Konva) draws and edits; `editorState` is a reducer with undo
+  and redo; `useGeometryEditor` loads and saves; panels for outlines, scale, sides and totals.
+- **Browser tests** in `e2e/` drive the real app in Chrome or Edge, including a phone-sized
+  screen with touch.
+
 ## Frontend layout
 
 ```

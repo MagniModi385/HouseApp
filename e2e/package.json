@@ -1,0 +1,12 @@
+{
+  "name": "houseapp-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "desktop": "node outline-and-measure.mjs",
+    "phone": "node outline-on-phone.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

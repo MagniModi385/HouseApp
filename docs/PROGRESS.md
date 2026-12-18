@@ -12,7 +12,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | P2 Auth, projects, ownership | Done | claude-code | 2026-12-18 | 2026-12-18 | P2.1–P2.6 | Frontend and backend tests pass (see the 2026-12-18 hand-off) |
 | P3 Upload and guardrails | Done (fake model) | claude-code | 2026-12-18 | 2026-12-18 | P3.1–P3.6 | 167 backend tests (with Postgres) and 40 frontend tests pass; smoke-tested on the Docker stack. The real vision model is still to be chosen (P0.7, ADR-003) |
 | P4 Detection and outlines | Not started | | | | | |
-| P5 Region editor and measurement | Not started | | | | | |
+| P5 Region editor and measurement | Done except P5.2 and the real-photo check | claude-code | 2026-12-18 | 2026-12-18 | P5.1, P5.3–P5.8 | 231 backend tests (Postgres), 97 frontend tests; checked by hand in a real browser on desktop and on a 390 px touch screen. P5.2 Deferred (needs ADR-001). Accuracy on real houses (P0.4) still open |
 | P6 Catalogue, variants, quantities | Not started | | | | | |
 | P7 Code render (the redesigned view) | Not started | | | | | |
 | P8 Cost estimate | Not started | | | | | |
@@ -73,9 +73,25 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 4 | `rustfs/rustfs:latest` is unpinned in compose and CI | P1 | Low | P2 |
 | 5 | Pre-commit covers only the backend | P1 | Low | P2 |
 | 7 | When the browser resizes a photo the 35 mm focal length in its metadata is lost (the server keeps it only for photos sent as they were). Matters only if the single-reference calibration (method C) ever uses it | P3 | Low | P5 |
+| 9 | Click-to-outline (P5.2) is Deferred: it needs a segmentation model (ADR-001) | P5 | Medium | P4/P5 |
+| 10 | Drawing outlines needs a mouse or touch; no keyboard-only way yet | P5 | Low | P12 |
 | 8 | Stage 2 quality is untested: no real model has looked at real photos yet (P0.7). Small models may be weak at high-rise vs low-rise and at the safety flag | P3 | Medium | P0.7 |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, claude-code, Phase 5 (outlines, walls, scale, measurements)
+- Done:
+  - **Backend:** `measurement.py` (four corners to a rectangle, calibration A, B-measured, B-default and C, per-label rules, uncertainty bands), tables `planes` and `regions` (migration 0004), bulk save of walls and outlines with the project version, outline repair, wall assignment by overlap, sides (photo, copy, manual, excluded), `GET /projects/{id}/measurements` with warnings so nothing is dropped silently.
+  - **Frontend:** the outline editor on a real canvas (draw, move, add and remove vertices, long-press, zoom, pinch, undo and redo, show or hide by label), steps 3 "Outline the parts" and 4 "Measure": wall corners, scale panel (door as ruler, marked lengths), sides panel, totals in square feet first with ±.
+  - **Checks:** 231 backend tests (with Postgres in Docker), 97 frontend tests (the real canvas library runs in the tests), plus `e2e/` scripts that drive the real app in a browser. The browser tests found and I fixed three bugs: quick clicks around a shape ended it early; a wall made in the browser was refused by its own id; clicking before saved work had loaded lost the edit.
+  - **Data:** Docker volumes are named `houseapp_postgres_data` and `houseapp_s3_data`; `make export-data` and `make import-data` move them. The dev server now polls for file changes in Docker (Windows).
+- Half-done: **P5.2** click-to-outline (Deferred until ADR-001); the accuracy check on real houses (P0.4).
+- How to verify: `make up`; sign in; a project; step 2 add a photo; step 3 outline a wall and a window and Save; step 4 add a wall, drag its corners, give its width and height, Save; the totals appear. Or `cd e2e && E2E_PHOTO=... npm run desktop`.
+- Next step: Phase 6 (materials catalogue, design variants, quantities) — it needs the measured areas this phase produces. In parallel: choose the vision model (P0.7) and measure 3 to 5 real houses.
+- Watch out for:
+  - A mismatch between what a photo shows and what the user typed is the main error source; the ± only covers the scale, not a badly placed corner.
+  - Drawing needs a pointer (mouse or touch); there is no keyboard-only way to draw yet (accessibility, P12).
+  - Sides without a photo are measured as nothing and listed as a warning; the owner decides per side.
 
 ### 2026-12-18, claude-code, tests run on Docker; data export
 - Done: Docker is running, so the whole backend suite ran in the container: **167 passed** (it found three test problems, all fixed: the sign-in change broke an old test, the ownership walk must read routes from the OpenAPI schema because FastAPI 0.168 stores included routers lazily, and a test read the compose environment). Smoke test on the live stack: register, project, upload, background check (fake model), presigned links open from the host, a tiny photo is refused.

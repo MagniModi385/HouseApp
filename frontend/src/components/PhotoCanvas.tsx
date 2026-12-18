@@ -165,6 +165,16 @@ export function PhotoCanvas(props: Props) {
     }
   }
 
+  // Konva calls any two clicks within 400 ms a double-click, wherever they are. Only a
+  // double-click on the spot of the last point finishes the outline, so quick clicking
+  // around a shape doesn't end it early.
+  const onStageDouble = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (tool !== 'draw') return
+    const point = imagePoint(e)
+    const last = draft[draft.length - 1]
+    if (point && last && distance(point, last) * view.scale < 12) props.onDraftFinish()
+  }
+
   const clearPress = () => {
     if (press.current !== null) window.clearTimeout(press.current)
     press.current = null
@@ -202,8 +212,8 @@ export function PhotoCanvas(props: Props) {
         }}
         onClick={onStageClick}
         onTap={onStageClick}
-        onDblClick={() => tool === 'draw' && props.onDraftFinish()}
-        onDblTap={() => tool === 'draw' && props.onDraftFinish()}
+        onDblClick={onStageDouble}
+        onDblTap={onStageDouble}
         style={{ cursor: tool === 'draw' || tool === 'reference' ? 'crosshair' : tool === 'pan' ? 'grab' : 'default' }}
       >
         <Layer>

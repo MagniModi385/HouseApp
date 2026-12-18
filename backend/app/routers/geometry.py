@@ -109,8 +109,8 @@ def put_planes(body: PlanesPut, image: OwnedImage, db: DbSession) -> PlanesRespo
         except m.GeometryError as exc:
             raise _fail(db, exc) from exc
         plane = existing.get(item.id) if item.id else None
-        if item.id and plane is None:
-            db.rollback()
+        if item.id and plane is None and db.get(Plane, item.id) is not None:
+            db.rollback()  # an id that belongs to a wall in some other photo
             raise AppError(404, "PLANE_NOT_FOUND", "That wall does not exist")
         if plane is None:
             plane = Plane(

@@ -192,6 +192,9 @@ function EditorBody({
     await editor.save(state)
   }
 
+  // editing before the saved work has arrived would throw the edits away when it does
+  if (editor.loading) return <p className="text-slate-600">Loading your outlines…</p>
+
   const nextLabel = labelInfo(drawLabel)
 
   return (

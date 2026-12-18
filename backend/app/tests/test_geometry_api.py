@@ -164,6 +164,31 @@ def test_a_wall_can_be_calibrated_from_two_known_lengths(client, register):
     assert plane["uncertainty_x"] == 0.05
 
 
+def test_a_new_wall_can_bring_its_own_id(client, register):
+    """The web app makes the id when a wall is added, so later saves find the same wall."""
+    me = register()
+    project, image = _setup(client, me)
+    wall_id = "7b0f2c9e-5a43-4d57-9c1e-3d2f1a6b8e40"
+    saved = _put_planes(client, me, project, image, [_wall_plane(id=wall_id)]).json()["planes"]
+    assert [p["id"] for p in saved] == [wall_id]
+    again = _put_planes(
+        client, me, project, image, [_wall_plane(id=wall_id, name="Renamed")]
+    ).json()
+    assert [(p["id"], p["name"]) for p in again["planes"]] == [(wall_id, "Renamed")]
+
+
+def test_a_wall_id_from_another_photo_is_refused(client, register):
+    me = register()
+    project, image = _setup(client, me)
+    other_project, other_image = _setup(client, me)
+    foreign = _put_planes(client, me, other_project, other_image, [_wall_plane()]).json()["planes"][
+        0
+    ]["id"]
+    response = _put_planes(client, me, project, image, [_wall_plane(id=foreign)])
+    assert response.status_code == 404
+    assert response.json()["error_code"] == "PLANE_NOT_FOUND"
+
+
 def test_walls_that_are_left_out_of_a_save_are_deleted(client, register):
     me = register()
     project, image = _setup(client, me)

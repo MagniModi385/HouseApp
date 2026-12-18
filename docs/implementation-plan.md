@@ -450,6 +450,8 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 
 **Docs:** `docs/estimation-method.md` (measurement part, with a worked example).
 
+**As built (2026-12-18):** P5.2 (click-to-outline) is **Deferred** until ADR-001 picks a segmentation model. The editor, walls, scale panel, sides panel and measurements are in. Outlines and walls carry ids made by the web app, saves take the project version, and a refused save changes nothing. The photo-measurement accuracy check on real houses (P0.4) is still open: only synthetic walls have been checked, to within 0.5%.
+
 ### Phase 6: Catalogue, variants, assignments, quantities
 
 **Depends on:** Phase 5.

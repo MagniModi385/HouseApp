@@ -191,6 +191,21 @@ describe('PhotoCanvas (real canvas library)', () => {
     expect(orange).toHaveLength(1)
   })
 
+  it('finishes an outline only on a double-click at the last point, not on quick clicks elsewhere', () => {
+    const { stage, h } = setup({ tool: 'draw', draft: [[100, 100], [300, 100], [300, 250]] })
+    const at = (x: number, y: number) => {
+      const p = stage.getAbsoluteTransform().copy().point({ x, y })
+      stage.setPointersPositions({ clientX: p.x, clientY: p.y } as unknown as MouseEvent)
+    }
+    at(700, 500) // two quick clicks somewhere else
+    stage.fire('dblclick', { evt: {}, target: stage })
+    expect(h.onDraftFinish).not.toHaveBeenCalled()
+
+    at(300, 250) // a real double-click on the last point
+    stage.fire('dblclick', { evt: {}, target: stage })
+    expect(h.onDraftFinish).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the outline being drawn', () => {
     const { stage } = setup({ tool: 'draw', draft: [[10, 10], [200, 10], [200, 100]] })
     expect(lines(stage)).toHaveLength(3)

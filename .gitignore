@@ -23,3 +23,6 @@ build/
 
 # Exported local data
 backups/
+
+# Browser test output
+e2e/shots/
