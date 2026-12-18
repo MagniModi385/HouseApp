@@ -95,7 +95,12 @@ export function initialState(): EditorState {
 
 export const newId = () => crypto.randomUUID()
 
-export function newRegion(label: string, points: Point[], zOrder: number): EditorRegion {
+export function newRegion(
+  label: string,
+  points: Point[],
+  zOrder: number,
+  source: 'user' | 'ai' = 'user',
+): EditorRegion {
   const info = labelInfo(label)
   return {
     id: newId(),
@@ -105,7 +110,7 @@ export function newRegion(label: string, points: Point[], zOrder: number): Edito
     z_order: zOrder,
     plane_id: null,
     attributes: defaultAttributes(label),
-    source: 'user',
+    source,
   }
 }
 

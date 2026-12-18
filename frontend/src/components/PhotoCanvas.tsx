@@ -6,7 +6,7 @@ import type { EditorPlane, EditorRegion } from '../lib/editorState'
 import { midpoints } from '../lib/editorState'
 import { distance, flatten, labelInfo, type Point } from '../lib/geometry'
 
-export type Tool = 'select' | 'pan' | 'draw' | 'reference'
+export type Tool = 'select' | 'pan' | 'draw' | 'reference' | 'assist'
 
 interface Props {
   imageUrl: string
@@ -32,6 +32,14 @@ interface Props {
   onRemoveVertex: (id: string, index: number) => void
   onPlaneCorners: (id: string, corners: Point[]) => void
   onReferencePoint: (point: Point) => void
+  /** "Outline with help" (all optional: the measure step does not use it) */
+  assist?: {
+    clicks: { x: number; y: number; label: 0 | 1 }[]
+    corner: Point | null
+    box: [number, number, number, number] | null
+    preview: Point[] | null
+    onPoint: (point: Point) => void
+  }
 }
 
 const LONG_PRESS_MS = 600
@@ -160,6 +168,7 @@ export function PhotoCanvas(props: Props) {
     if (!point) return
     if (tool === 'draw') props.onDraftAdd(point)
     else if (tool === 'reference') props.onReferencePoint(point)
+    else if (tool === 'assist') props.assist?.onPoint(point)
     else if (tool === 'select' && (e.target === e.target.getStage() || e.target.name() === 'photo')) {
       props.onSelectRegion(null)
     }
@@ -214,7 +223,7 @@ export function PhotoCanvas(props: Props) {
         onTap={onStageClick}
         onDblClick={onStageDouble}
         onDblTap={onStageDouble}
-        style={{ cursor: tool === 'draw' || tool === 'reference' ? 'crosshair' : tool === 'pan' ? 'grab' : 'default' }}
+        style={{ cursor: tool === 'draw' || tool === 'reference' || tool === 'assist' ? 'crosshair' : tool === 'pan' ? 'grab' : 'default' }}
       >
         <Layer>
           {image && <KImage image={image} width={imageWidth} height={imageHeight} name="photo" />}
@@ -319,6 +328,51 @@ export function PhotoCanvas(props: Props) {
               />
               {draft.map((p, i) => (
                 <Circle key={i} x={p[0]} y={p[1]} radius={handle * 0.7} fill={labelInfo(props.drawLabel).color} />
+              ))}
+            </Group>
+          )}
+
+          {/* "outline with help": the suggestion, the box and the clicks */}
+          {props.assist && (
+            <Group listening={false}>
+              {props.assist.preview && (
+                <Line
+                  points={flatten(props.assist.preview)}
+                  closed
+                  fill={`${labelInfo(props.drawLabel).color}44`}
+                  stroke={labelInfo(props.drawLabel).color}
+                  strokeWidth={2.5}
+                  strokeScaleEnabled={false}
+                  dash={[8, 5]}
+                />
+              )}
+              {props.assist.box && (
+                <Line
+                  points={[
+                    props.assist.box[0], props.assist.box[1], props.assist.box[2], props.assist.box[1],
+                    props.assist.box[2], props.assist.box[3], props.assist.box[0], props.assist.box[3],
+                  ]}
+                  closed
+                  stroke="#0f172a"
+                  strokeWidth={2}
+                  strokeScaleEnabled={false}
+                  dash={[4, 4]}
+                />
+              )}
+              {props.assist.corner && (
+                <Circle x={props.assist.corner[0]} y={props.assist.corner[1]} radius={handle * 0.8} fill="#0f172a" />
+              )}
+              {props.assist.clicks.map((c, i) => (
+                <Circle
+                  key={`click-${i}`}
+                  x={c.x}
+                  y={c.y}
+                  radius={handle * 0.8}
+                  fill={c.label === 1 ? '#15803d' : '#b91c1c'}
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                  strokeScaleEnabled={false}
+                />
               ))}
             </Group>
           )}

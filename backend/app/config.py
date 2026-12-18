@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     # Extra request headers as a JSON object, e.g. a provider's session id header
     ai_vision_extra_headers: str = ""
     # For the spend limit: US dollars per million tokens (0 for free and local models)
+    # The segmentation service (SAM) on its own machine (ADR-001). Empty URL means: not set up,
+    # the app says automatic outlining is unavailable and the user draws by hand.
+    segmenter_url: str = ""
+    segmenter_token: str = ""
+    segmenter_timeout_seconds: float = 90.0
+
     ai_vision_price_in_per_m: float = 0.0
     ai_vision_price_out_per_m: float = 0.0
 

@@ -25,6 +25,7 @@ from app.routers import (
     projects,
     renders,
     reports,
+    segmentation,
     users,
     variants,
 )
@@ -143,6 +144,7 @@ def create_app() -> FastAPI:
         renders.router,
         estimates.router,
         reports.router,
+        segmentation.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

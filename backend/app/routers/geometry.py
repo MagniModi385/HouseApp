@@ -203,7 +203,7 @@ def put_regions(body: RegionsPut, image: OwnedImage, db: DbSession) -> RegionsRe
         plane_id = item.plane_id or geo.assign_plane(geometry_type, points, planes)
 
         if region is None:
-            region = Region(id=item.id or uuid.uuid4(), image_id=image.id, source="user")
+            region = Region(id=item.id or uuid.uuid4(), image_id=image.id, source=item.source)
             db.add(region)
         elif region.source == "ai" and (region.points != points or region.label != item.label):
             region.source = "ai_edited"

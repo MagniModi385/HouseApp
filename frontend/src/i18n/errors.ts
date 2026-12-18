@@ -142,6 +142,12 @@ export const errorCopy: Record<string, ErrorCopy> = {
   },
   IMAGE_NOT_FOUND: { message: 'That photo could not be found.' },
   SIDE_NOT_FOUND: { message: 'That side of the house does not exist.' },
+  SEGMENT_OUT_OF_IMAGE: { message: 'That spot is outside the photo.' },
+  SEGMENT_NEEDS_A_CLICK: { message: 'Click on the part first.' },
+  SEGMENT_BOX_TOO_SMALL: { message: 'The box is too small.', fix: 'Draw a bigger box around the part.' },
+  SEGMENT_REFUSED: { message: 'That click could not be used.', fix: 'Try another spot.' },
+  SEGMENT_NO_OUTLINE: { message: 'No outline could be made there.', fix: 'Try another spot, or draw it by hand.' },
+  IMAGE_REJECTED: { message: 'This photo cannot be used.' },
   VARIANT_LIMIT: {
     message: 'A project can hold 10 designs.',
     fix: 'Delete one you no longer need.',

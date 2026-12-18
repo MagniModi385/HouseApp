@@ -76,6 +76,8 @@ class RegionIn(BaseModel):
     points: list[Point] = Field(min_length=2, max_length=500)
     z_order: int = Field(default=0, ge=-1000, le=1000)
     attributes: dict = Field(default_factory=dict)
+    # "ai" when the user accepted a suggested outline: only used for a new outline
+    source: Literal["user", "ai"] = "user"
 
 
 class RegionsPut(BaseModel):

@@ -83,6 +83,8 @@ export const putRegions = (imageId: string, version: number, regions: EditorRegi
         points: r.points,
         z_order: r.z_order,
         attributes: r.attributes,
+        // only used when the outline is new: a suggestion the user accepted
+        source: r.source === 'ai' ? 'ai' : 'user',
       })),
     }),
   })

@@ -58,6 +58,10 @@ services:
       AI_VISION_IMAGE_FIRST: ${AI_VISION_IMAGE_FIRST:-false}
       AI_VISION_EXTRA_BODY: ${AI_VISION_EXTRA_BODY:-}
       AI_VISION_TIMEOUT_SECONDS: ${AI_VISION_TIMEOUT_SECONDS:-60}
+      # Outline with help: the segmentation service (empty = not set up). `make segmenter` starts
+      # one here; on the real servers it is a separate machine (ADR-001).
+      SEGMENTER_URL: ${SEGMENTER_URL:-}
+      SEGMENTER_TOKEN: ${SEGMENTER_TOKEN:-}
       AI_VISION_SEND_LONG_SIDE: ${AI_VISION_SEND_LONG_SIDE:-1280}
     volumes:
       - ./backend/app:/app/app
@@ -113,6 +117,20 @@ services:
     volumes:
       - ollama_models:/root/.ollama
 
+  segmenter:
+    # SAM 2.1 Tiny on the CPU, limited to what the small segmentation machine has (2 CPUs, 4 GB).
+    # Starts only with `make segmenter`; set SEGMENTER_URL=http://segmenter:8800 for the api.
+    profiles: ["segmenter"]
+    build: ./segmenter
+    environment:
+      SEGMENTER_TOKEN: ${SEGMENTER_TOKEN:-dev-segmenter-token}
+    cpus: 2
+    mem_limit: 4g
+    ports:
+      - "127.0.0.1:8800:8800"
+    volumes:
+      - segmenter_cache:/cache/hf
+
   web:
     image: node:24-alpine
     working_dir: /app
@@ -136,5 +154,7 @@ volumes:
     name: houseapp_s3_data
   ollama_models:
     name: houseapp_ollama_models
+  segmenter_cache:
+    name: houseapp_segmenter_cache
   web_node_modules:
     name: houseapp_web_node_modules

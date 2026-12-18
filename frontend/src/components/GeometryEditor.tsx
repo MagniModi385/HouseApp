@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { getMeasurements, listSides, patchSide, type SideInfo } from '../api/geometry'
 import { listImages, SIDE_NAMES, type ImageItem } from '../api/images'
 import type { Project } from '../api/projects'
+import { useAssist } from '../hooks/useAssist'
 import { useGeometryEditor } from '../hooks/useGeometryEditor'
 import { errorCode } from '../lib/apiError'
 import {
@@ -92,6 +93,7 @@ function EditorBody({
   const [pendingAxis, setPendingAxis] = useState<Reference['axis'] | null>(null)
   const [referenceStart, setReferenceStart] = useState<Point | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const assist = useAssist(image.id)
 
   const dirty = isDirty(state)
   const plane = planes.find((p) => p.id === state.selectedPlaneId) ?? null
@@ -119,6 +121,7 @@ function EditorBody({
   }
 
   const cancelDrawing = () => {
+    assist.reset()
     setDraft([])
     setPendingAxis(null)
     setReferenceStart(null)
@@ -136,6 +139,16 @@ function EditorBody({
         dispatch({ type: 'deleteRegion', id: state.selectedRegionId })
       }
     }
+  }
+
+  // ---- outline with help
+  const acceptSuggestion = () => {
+    const polygon = assist.suggestion?.polygon
+    if (!polygon) return
+    const top = regions.reduce((max, r) => Math.max(max, r.z_order), -1) + 1
+    dispatch({ type: 'addRegion', region: newRegion(drawLabel, polygon, top, 'ai') })
+    assist.reset()
+    setTool('select')
   }
 
   // ---- walls and scale
@@ -275,13 +288,96 @@ function EditorBody({
                 Click around the {nextLabel.name.toLowerCase()}. Double-click or press Enter to finish.
               </p>
             </>
-          ) : (
-            <button type="button" className={primaryButtonClass} onClick={() => setTool('draw')}>
-              Draw
-            </button>
+          ) : tool === 'assist' ? null : (
+            <>
+              <button type="button" className={primaryButtonClass} onClick={() => setTool('draw')}>
+                Draw
+              </button>
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={!assist.status?.available || nextLabel.kind !== 'polygon'}
+                onClick={() => {
+                  assist.reset()
+                  setTool('assist')
+                }}
+              >
+                Outline with help
+              </button>
+            </>
           )}
           <p className="text-xs text-slate-600">{nextLabel.help}</p>
+          {tool !== 'draw' && tool !== 'assist' && !assist.status?.available && (
+            <p className="w-full text-xs text-slate-600">
+              Outline with help is not available right now. Draw the parts by hand.
+            </p>
+          )}
+          {tool !== 'draw' && tool !== 'assist' && assist.status?.available && nextLabel.kind !== 'polygon' && (
+            <p className="w-full text-xs text-slate-600">Railings and roof edges are drawn by hand.</p>
+          )}
         </div>
+      )}
+
+      {mode === 'regions' && tool === 'assist' && (
+        <section aria-label="Outline with help" className="space-y-3 rounded border border-blue-700 bg-white p-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <fieldset className="flex flex-wrap items-center gap-3">
+              <legend className="sr-only">How to point at the part</legend>
+              <label className="flex items-center gap-1 text-sm text-slate-800">
+                <input
+                  type="radio"
+                  name="assist-mode"
+                  checked={assist.mode === 'click'}
+                  onChange={() => assist.setMode('click')}
+                />
+                Click on the part
+              </label>
+              <label className="flex items-center gap-1 text-sm text-slate-800">
+                <input
+                  type="radio"
+                  name="assist-mode"
+                  checked={assist.mode === 'box'}
+                  onChange={() => assist.setMode('box')}
+                />
+                Draw a box around it
+              </label>
+            </fieldset>
+            <label className="flex items-center gap-1 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                checked={assist.leaveOut}
+                disabled={assist.clicks.length === 0 && !assist.box}
+                onChange={(e) => assist.setLeaveOut(e.target.checked)}
+              />
+              The next click marks what to leave out
+            </label>
+          </div>
+          <p role="status" className="text-sm text-slate-700">
+            {assist.busy
+              ? 'Working out the outline…'
+              : assist.suggestion
+                ? 'Here is a suggested outline. Use it, or click again to improve it.'
+                : assist.mode === 'box'
+                  ? assist.corner
+                    ? 'Now click the opposite corner of the box.'
+                    : `Click one corner of a box around the ${nextLabel.name.toLowerCase()}.`
+                  : `Click on the ${nextLabel.name.toLowerCase()}.`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={primaryButtonClass} disabled={!assist.suggestion || assist.busy} onClick={acceptSuggestion}>
+              Use this outline
+            </button>
+            <button type="button" className={secondaryButtonClass} onClick={assist.reset}>
+              Start again
+            </button>
+            <button type="button" className={secondaryButtonClass} onClick={cancelDrawing}>
+              Cancel
+            </button>
+          </div>
+          <p className="text-xs text-slate-600">
+            The outline is a suggestion. You can move its corners afterwards, like any other outline.
+          </p>
+        </section>
       )}
 
       {mode === 'measure' && (
@@ -337,6 +433,17 @@ function EditorBody({
             onReferencePoint={(point) => {
               if (pendingAxis) onReferencePoint(point)
             }}
+            assist={
+              mode === 'regions' && tool === 'assist'
+                ? {
+                    clicks: assist.clicks,
+                    corner: assist.corner,
+                    box: assist.box,
+                    preview: assist.suggestion?.polygon ?? null,
+                    onPoint: assist.onPoint,
+                  }
+                : undefined
+            }
           />
           <p className="text-xs text-slate-600">
             Scroll or pinch to zoom. Drag the white handles to change a shape; double-click (or press and hold) a

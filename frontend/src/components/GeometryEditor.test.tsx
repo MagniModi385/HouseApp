@@ -358,3 +358,120 @@ describe('Measure step', () => {
     expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ version: 1, mode: 'copy', copy_of_side_id: 's1' })
   })
 })
+
+describe('Outline with help', () => {
+  const status = (available: boolean) => ({
+    'GET /segmentation/status': () => ({ body: { configured: available, available } }),
+  })
+  const suggestion = {
+    polygon: [[300, 300], [500, 300], [500, 450], [300, 450]],
+    extra_polygons: [],
+    score: 0.93,
+    area_frac: 0.05,
+  }
+  const open = async () => {
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+    return screen.findByRole('button', { name: 'Outline with help' })
+  }
+
+  it('is switched off, with a reason, when the segmentation service is not there', async () => {
+    setup()
+    const button = await open()
+    expect(button).toBeDisabled()
+    expect(screen.getByText(/not available right now. Draw the parts by hand/)).toBeInTheDocument()
+  })
+
+  it('suggests an outline for a click and keeps it only when accepted', async () => {
+    const { calls } = setup({
+      ...status(true),
+      'POST /images/i1/segment-point': () => ({ body: suggestion }),
+      'PUT /images/i1/regions': () => ({ body: { project_version: 2, regions: [region({ id: 'n1', source: 'ai' })] } }),
+    })
+    await waitFor(() => expect(true).toBe(true))
+    const button = await open()
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    expect(screen.getByRole('region', { name: 'Outline with help' })).toBeInTheDocument()
+
+    clickPhoto(400, 380)
+    expect(await screen.findByText(/Here is a suggested outline/)).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      points: [{ x: expect.any(Number), y: expect.any(Number), label: 1 }],
+      box: null,
+    })
+    expect(screen.getByText('Saved')).toBeInTheDocument() // nothing was added yet
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use this outline' }))
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    const sent = (calls.find((c) => c.method === 'PUT')!.body as { regions: { source: string; label: string }[] }).regions
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ source: 'ai', label: 'wall' })
+  })
+
+  it('sends a box drawn with two clicks, whichever corner comes first', async () => {
+    const { calls } = setup({ ...status(true), 'POST /images/i1/segment-point': () => ({ body: suggestion }) })
+    const button = await open()
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    fireEvent.click(screen.getByLabelText('Draw a box around it'))
+
+    clickPhoto(500, 450)
+    expect(screen.getByText(/click the opposite corner/i)).toBeInTheDocument()
+    clickPhoto(300, 300)
+    await screen.findByText(/Here is a suggested outline/)
+    const body = calls.find((c) => c.method === 'POST')!.body as { box: number[]; points: unknown[] }
+    expect(body.points).toEqual([])
+    expect(body.box[0]).toBeCloseTo(300, 0)
+    expect(body.box[1]).toBeCloseTo(300, 0)
+    expect(body.box[2]).toBeCloseTo(500, 0)
+    expect(body.box[3]).toBeCloseTo(450, 0)
+  })
+
+  it('lets a later click mark what to leave out', async () => {
+    const { calls } = setup({ ...status(true), 'POST /images/i1/segment-point': () => ({ body: suggestion }) })
+    const button = await open()
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    const leave = screen.getByLabelText(/next click marks what to leave out/i)
+    expect(leave).toBeDisabled() // nothing to leave out of yet
+
+    clickPhoto(400, 380)
+    await screen.findByText(/Here is a suggested outline/)
+    await waitFor(() => expect(leave).toBeEnabled())
+    fireEvent.click(leave)
+    clickPhoto(450, 420)
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2))
+    const second = calls.filter((c) => c.method === 'POST')[1].body as { points: { label: number }[] }
+    expect(second.points.map((p) => p.label)).toEqual([1, 0])
+  })
+
+  it('says so when the service goes down in the middle, and starts again cleanly', async () => {
+    setup({
+      ...status(true),
+      'POST /images/i1/segment-point': () => ({
+        status: 503,
+        body: { error_code: 'DETECTION_UNAVAILABLE', message: 'down' },
+      }),
+    })
+    const button = await open()
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    clickPhoto(400, 380)
+    expect(await screen.findByText('Automatic outlining is unavailable.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Use this outline' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+    expect(screen.getByText(/Click on the wall/)).toBeInTheDocument()
+  })
+
+  it('is not offered for railings and roof edges, which are drawn by hand', async () => {
+    setup(status(true))
+    const button = await open()
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.change(screen.getByLabelText('Part to outline'), { target: { value: 'railing' } })
+    expect(screen.getByRole('button', { name: 'Outline with help' })).toBeDisabled()
+    expect(screen.getByText(/Railings and roof edges are drawn by hand/)).toBeInTheDocument()
+  })
+})

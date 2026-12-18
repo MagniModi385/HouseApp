@@ -43,6 +43,8 @@ memory. Quality on two real house photos, six clicks each (clicking once and tak
 | Wall | Takes the whole front including the roof (white house) or the gables and the arch openings (brick house). Openings inside a wall are cut out later by the measurement, so that part is fine; the roof must be trimmed |
 | Arch frame (thin decorative band), base of the wall | **Poor**: a sliver or a puddle, score 0.27 |
 
+**Update (box prompts, real service):** a rough box around a part works much better than a click (scores 0.96 to 0.98 on windows and arch openings). The editor offers both ("Outline with help"). Automatic detection of every part needs something that can *name* parts: the vision model's boxes were unreliable, so it is Deferred to SAM 3 with text prompts on the GPU machine.
+
 So it works as an **assist** (a first outline the user then fixes), not as automatic detection of
 every part. Negative clicks (SAM supports them) and the editor's vertex tools cover the rest. Two photos
 is not a benchmark; mask quality still needs the per-label IoU the plan asks for (P0.5).

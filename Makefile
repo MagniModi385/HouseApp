@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 COMPOSE := docker compose
 
-.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin export-data import-data local-vision
+.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin export-data import-data local-vision segmenter
 
 up: ## Start the local stack (api, worker, db, s3, web)
 	$(COMPOSE) up --build -d
@@ -35,6 +35,10 @@ migrate: ## Apply database migrations
 
 seed: ## Load the material catalogue (the api also does this on start; missing entries only)
 	$(COMPOSE) run --rm api python -c "from app.db.session import SessionLocal; from app.services.catalogue import seed_materials; s = SessionLocal(); print(seed_materials(s), 'materials added')"
+
+segmenter: ## Start the segmentation service (SAM) here and point the api at it, for "Outline with help"
+	SEGMENTER_URL=http://segmenter:8800 SEGMENTER_TOKEN=dev-segmenter-token $(COMPOSE) --profile segmenter up -d --build segmenter api worker
+	@echo "Outline with help is on. The first click on a photo takes a few seconds while the model reads it."
 
 local-vision: ## Start a local vision model (Qwen3-VL 4B instruct, CPU) for testing; prints the settings to use
 	$(COMPOSE) --profile local-vision up -d ollama
