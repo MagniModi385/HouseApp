@@ -78,7 +78,11 @@ def test_cookies_are_secure_only_in_production_by_default():
 def test_production_refuses_the_development_secret():
     with pytest.raises(RuntimeError):
         Settings(app_env="production").check_production()
-    Settings(app_env="production", jwt_secret="a-private-value" * 3).check_production()
+    Settings(
+        app_env="production",
+        jwt_secret="a-private-value" * 3,
+        ai_vision_provider="openai_compat",
+    ).check_production()
 
 
 def test_admin_emails_are_split_and_lower_cased():

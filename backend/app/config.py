@@ -38,6 +38,28 @@ class Settings(BaseSettings):
     ai_max_concurrent_per_user: int = 2
     ai_enabled: bool = True
 
+    # Stage 2 photo check (plan section 6, ADR-003). "fake" is for development and tests only;
+    # "openai_compat" talks to any OpenAI-style chat endpoint (DeepSeek, Gemini, Groq,
+    # OpenRouter, or a local Ollama / LM Studio server).
+    ai_vision_provider: str = "fake"
+    ai_vision_base_url: str = ""
+    ai_vision_model: str = ""
+    ai_vision_api_key: str = ""
+    ai_vision_timeout_seconds: float = 60.0
+    ai_vision_json_mode: bool = True
+    # Some small models want the picture before the text (VisionPsy2's card says so).
+    ai_vision_image_first: bool = False
+    # Extra fields merged into every request, as JSON, for model-specific switches, e.g.
+    # {"chat_template_kwargs": {"enable_thinking": false}} on a vLLM server.
+    ai_vision_extra_body: str = ""
+    # For the spend limit: US dollars per million tokens (0 for free and local models)
+    ai_vision_price_in_per_m: float = 0.0
+    ai_vision_price_out_per_m: float = 0.0
+
+    # Uploads (plan section 6)
+    max_upload_bytes: int = 15 * 1024 * 1024
+    max_images_per_project: int = 24
+
     @property
     def secure_cookies(self) -> bool:
         if self.cookie_secure is not None:
@@ -52,6 +74,8 @@ class Settings(BaseSettings):
         """Refuse to start in production with the development secret."""
         if self.app_env == "production" and self.jwt_secret.startswith("dev-only-secret"):
             raise RuntimeError("JWT_SECRET must be set to a private value in production")
+        if self.app_env == "production" and self.ai_vision_provider == "fake":
+            raise RuntimeError("AI_VISION_PROVIDER=fake is for development only")
 
 
 @lru_cache

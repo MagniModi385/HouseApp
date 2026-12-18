@@ -10,6 +10,7 @@ from app.errors import AppError
 from app.models.job import Job
 from app.models.project import Project
 from app.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
+from app.services.sides import ensure_sides
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -31,6 +32,8 @@ SETTING_FIELDS = (
 def create_project(body: ProjectCreate, user: CurrentUser, db: DbSession) -> Project:
     project = Project(owner_id=user.id, name=body.name.strip(), **body.model_dump(exclude={"name"}))
     db.add(project)
+    db.flush()
+    ensure_sides(db, project)
     db.commit()
     db.refresh(project)
     return project
@@ -80,6 +83,8 @@ def duplicate_project(project: OwnedProject, db: DbSession) -> Project:
         **{field: getattr(project, field) for field in SETTING_FIELDS},
     )
     db.add(copy)
+    db.flush()
+    ensure_sides(db, copy)
     db.commit()
     db.refresh(copy)
     return copy

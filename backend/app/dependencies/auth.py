@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db.session import get_db
 from app.errors import AppError
+from app.models.image import Image
 from app.models.project import Project
 from app.models.user import User
 from app.services.auth_service import decode_access_token
@@ -53,3 +54,16 @@ def owned_project(project_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Pr
 
 
 OwnedProject = Annotated[Project, Depends(owned_project)]
+
+
+def owned_image(image_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Image:
+    """The photo, or 404 when it doesn't exist or its project belongs to someone else."""
+    image = db.get(Image, image_id)
+    if image is not None:
+        project = db.get(Project, image.project_id)
+        if project is not None and project.owner_id == user.id and project.deleted_at is None:
+            return image
+    raise AppError(404, "IMAGE_NOT_FOUND", "Photo not found")
+
+
+OwnedImage = Annotated[Image, Depends(owned_image)]

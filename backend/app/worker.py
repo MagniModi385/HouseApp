@@ -21,9 +21,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
 from app.db.session import SessionLocal, engine
+from app.job_errors import UnknownJobTypeError
 from app.logging import configure_logging
 from app.models.job import Job
 from app.services.cleanup import cleanup_project_handler
+from app.services.guardrail_job import guardrail_check_handler
 
 logger = logging.getLogger("houseapp.worker")
 
@@ -35,23 +37,6 @@ MAX_BACKOFF_SECONDS = 60
 
 JobHandler = Callable[[Session, Job], dict | None]
 SessionFactory = Callable[[], Session]
-
-
-class JobError(Exception):
-    """A failed job; the worker retries it until `max_attempts`."""
-
-    error_code = "JOB_FAILED"
-    retryable = True
-
-
-class NonRetryableJobError(JobError):
-    """A failure that retrying cannot fix (bad payload, unknown type, ...)."""
-
-    retryable = False
-
-
-class UnknownJobTypeError(NonRetryableJobError):
-    error_code = "UNKNOWN_JOB_TYPE"
 
 
 def _now() -> datetime:
@@ -128,6 +113,7 @@ def job_cancelled(session: Session, job: Job) -> bool:
 DEFAULT_HANDLERS: dict[str, JobHandler] = {
     "noop": noop_handler,
     "cleanup_project": cleanup_project_handler,
+    "guardrail_check": guardrail_check_handler,
 }
 
 

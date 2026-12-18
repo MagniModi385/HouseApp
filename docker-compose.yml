@@ -50,6 +50,13 @@ services:
       S3_ACCESS_KEY: houseapp
       S3_SECRET_KEY: houseapp-secret
       LOG_LEVEL: INFO
+      # Photo check: set these in your shell or a root .env file to use a real model.
+      AI_VISION_PROVIDER: ${AI_VISION_PROVIDER:-fake}
+      AI_VISION_BASE_URL: ${AI_VISION_BASE_URL:-}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+      AI_VISION_API_KEY: ${AI_VISION_API_KEY:-}
+      AI_VISION_IMAGE_FIRST: ${AI_VISION_IMAGE_FIRST:-false}
+      AI_VISION_EXTRA_BODY: ${AI_VISION_EXTRA_BODY:-}
     volumes:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic

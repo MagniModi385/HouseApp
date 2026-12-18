@@ -119,7 +119,7 @@ def _clean_state(request):
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE TABLE ai_calls, jobs, refresh_tokens, projects, "
+                    "TRUNCATE TABLE ai_calls, jobs, images, sides, refresh_tokens, projects, "
                     "app_settings, users CASCADE"
                 )
             )

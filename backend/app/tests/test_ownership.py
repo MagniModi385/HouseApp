@@ -11,6 +11,8 @@ from fastapi.routing import APIRoute
 
 from app.models.job import Job
 
+from .helpers import make_jpeg
+
 PATH_PARAM = re.compile(r"{(\w+)}")
 
 
@@ -22,7 +24,17 @@ def _resources_of(client, db_session, account) -> dict[str, str]:
     job = Job(type="noop", owner_id=uuid.UUID(account["user"]["id"]))
     db_session.add(job)
     db_session.commit()
-    return {"project_id": project["id"], "job_id": str(job.id)}
+    upload = client.post(
+        f"/api/v1/projects/{project['id']}/images",
+        files={"file": ("house.jpg", make_jpeg(), "image/jpeg")},
+        headers=account["headers"],
+    )
+    assert upload.status_code == 202, upload.text
+    return {
+        "project_id": project["id"],
+        "job_id": str(job.id),
+        "image_id": upload.json()["image"]["id"],
+    }
 
 
 def test_other_users_get_404_on_every_route_with_an_id(client, db_session, register):
@@ -46,7 +58,9 @@ def test_other_users_get_404_on_every_route_with_an_id(client, db_session, regis
             assert signed_out.status_code == 401, (method, route.path, signed_out.text)
             checked += 1
 
-    assert checked >= 6  # projects (get, patch, delete, duplicate) and jobs (get, cancel)
+    # projects (get, patch, delete, duplicate), their photos and sides, photos (get, patch,
+    # delete, recheck) and jobs (get, cancel)
+    assert checked >= 13
 
     # Nothing happened to the owner's data
     assert (

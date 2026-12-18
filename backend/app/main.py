@@ -13,7 +13,7 @@ from app.db.session import SessionLocal
 from app.errors import AppError
 from app.logging import RequestIDMiddleware, configure_logging
 from app.models.user import User
-from app.routers import admin, auth, health, jobs, projects, users
+from app.routers import admin, auth, health, images, jobs, projects, users
 from app.storage import get_storage
 
 logger = logging.getLogger("houseapp.api")
@@ -103,7 +103,14 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestIDMiddleware)
     register_exception_handlers(app)
     app.include_router(health.router)
-    for router in (auth.router, users.router, projects.router, jobs.router, admin.router):
+    for router in (
+        auth.router,
+        users.router,
+        projects.router,
+        images.router,
+        jobs.router,
+        admin.router,
+    ):
         app.include_router(router, prefix="/api/v1")
     return app
 

@@ -1,9 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
+from app.job_errors import JobError, NonRetryableJobError
 from app.models.job import Job
 from app.worker import (
-    JobError,
-    NonRetryableJobError,
     claim_job,
     noop_handler,
     reap_stale_jobs,
