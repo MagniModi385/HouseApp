@@ -1,16 +1,71 @@
 import os
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
-import app.models  # noqa: F401  (registers tables)
-from app.config import get_settings
-from app.db.base import Base
-from app.db.session import get_db
-from app.main import create_app
-from app.storage import get_storage
+from alembic import command
+from alembic.config import Config
+from app.config import Settings, get_settings
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def _resolve_test_database_url() -> str:
+    """Tests never touch the development database.
+
+    `TEST_DATABASE_URL` wins; otherwise the development database name gets a
+    `_test` suffix (houseapp -> houseapp_test) on the same server.
+    """
+    explicit = os.environ.get("TEST_DATABASE_URL")
+    if explicit:
+        return explicit
+    base = make_url(os.environ.get("DATABASE_URL") or Settings().database_url)
+    name = base.database or "houseapp"
+    if not name.endswith("_test"):
+        name = f"{name}_test"
+    return base.set(database=name).render_as_string(hide_password=False)
+
+
+TEST_DATABASE_URL = _resolve_test_database_url()
+# Everything that reads the settings (the app, Alembic's env.py) now sees the test database.
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+get_settings.cache_clear()
+
+import app.models  # noqa: E402,F401  (registers tables)
+from app.db.session import get_db  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.storage import get_storage  # noqa: E402
+
+
+def _ensure_database(url: str) -> None:
+    target = make_url(url)
+    assert target.database and target.database.endswith("_test"), (
+        f"refusing to run tests on database {target.database!r}"
+    )
+    admin = create_engine(
+        target.set(database="postgres"), isolation_level="AUTOCOMMIT", future=True
+    )
+    try:
+        with admin.connect() as conn:
+            exists = conn.execute(
+                text("SELECT 1 FROM pg_database WHERE datname = :name"),
+                {"name": target.database},
+            ).scalar()
+            if not exists:
+                conn.execute(text(f'CREATE DATABASE "{target.database}"'))
+    finally:
+        admin.dispose()
+
+
+def _migrate(url: str) -> None:
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "head")
 
 
 class FakeStorage:
@@ -42,9 +97,10 @@ class FakeStorage:
 
 @pytest.fixture(scope="session")
 def engine():
-    url = os.environ.get("DATABASE_URL", get_settings().database_url)
-    eng = create_engine(url, pool_pre_ping=True, future=True)
-    Base.metadata.create_all(eng)
+    _ensure_database(TEST_DATABASE_URL)
+    # Tests run against the schema the migrations build, not one made from the models.
+    _migrate(TEST_DATABASE_URL)
+    eng = create_engine(TEST_DATABASE_URL, pool_pre_ping=True, future=True)
     yield eng
     eng.dispose()
 

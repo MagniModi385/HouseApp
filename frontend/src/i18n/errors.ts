@@ -59,7 +59,7 @@ export const errorCopy: Record<string, ErrorCopy> = {
   },
   CHECK_PENDING: {
     message: 'The automatic check is delayed.',
-    fix: 'You can carry on; AI images unlock once it passes.',
+    fix: 'You can carry on.',
   },
   DETECTION_UNAVAILABLE: {
     message: 'Automatic outlining is unavailable.',
@@ -77,19 +77,11 @@ export const errorCopy: Record<string, ErrorCopy> = {
     fix: 'Reload to continue.',
   },
   AI_QUOTA_EXCEEDED: {
-    message: "Today's limit for AI images is reached.",
-    fix: 'The preview is still available.',
+    message: "Today's limit for automatic checks is reached.",
+    fix: 'You can still draw, measure and preview.',
   },
-  AI_RENDER_STRUCTURE_CHANGED: {
-    message: "The AI image changed your house's shape, so the preview is shown instead.",
-  },
-  AI_RENDER_REFUSED: {
-    message: "The AI image couldn't be made.",
-    fix: 'The preview is still available.',
-  },
-  AI_RENDER_UNAVAILABLE: {
-    message: "The AI image couldn't be made right now.",
-    fix: 'The preview is still available.',
+  ADMIN_REQUIRED: {
+    message: 'Only an administrator can change this.',
   },
   // API and transport errors
   JOB_NOT_FOUND: { message: 'That task could not be found.' },

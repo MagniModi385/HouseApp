@@ -22,8 +22,10 @@ Options considered:
 Use a `jobs` table in PostgreSQL 16, polled by the worker (same Docker image,
 `python -m app.worker`) with `FOR UPDATE SKIP LOCKED`. Skeleton in Phase 1
 (P1.5): heartbeats every 10 s, a reaper that re-queues jobs whose heartbeat is
-older than 2 minutes, at most 3 attempts with exponential backoff, idempotent
-by `(type, input_hash)`.
+older than 2 minutes, at most 3 attempts with exponential backoff, and,
+from Phase 3 (the first AI job), idempotent by `(type, input_hash)`. A job whose
+worker died is re-queued by the reaper only while `attempts < max_attempts`;
+otherwise it is marked `failed` (`WORKER_LOST`).
 
 Revisit (Redis + arq) if the queue age or polling load becomes a measured
 problem; record the measurement first.

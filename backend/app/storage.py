@@ -10,7 +10,7 @@ _BUCKET_MISSING_CODES = ("404", "NoSuchBucket", "NotFound")
 
 
 class Storage:
-    """Object storage over the S3 API (MinIO in development, S3 in production)."""
+    """Object storage over the S3 API (RustFS in development, S3 in production)."""
 
     def __init__(self, settings: Settings) -> None:
         self.bucket = settings.s3_bucket
@@ -24,6 +24,13 @@ class Storage:
                 s3={"addressing_style": "path"},
             )
         self.client = boto3.client("s3", **kwargs)
+        # Presigned links are opened by the browser, so they must be signed for an
+        # address the browser can reach (the Docker-internal name is not one).
+        if settings.s3_endpoint_url and settings.s3_public_endpoint_url:
+            public_kwargs = {**kwargs, "endpoint_url": settings.s3_public_endpoint_url}
+            self._presign_client = boto3.client("s3", **public_kwargs)
+        else:
+            self._presign_client = self.client
 
     def ensure_bucket(self) -> None:
         try:
@@ -51,7 +58,7 @@ class Storage:
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
     def presign_get(self, key: str, expires_in: int = 900) -> str:
-        return self.client.generate_presigned_url(
+        return self._presign_client.generate_presigned_url(
             "get_object",
             Params={"Bucket": self.bucket, "Key": key},
             ExpiresIn=expires_in,

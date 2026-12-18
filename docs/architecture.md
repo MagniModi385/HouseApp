@@ -62,7 +62,12 @@ backend/app/
 - Workers claim with `SELECT ... FOR UPDATE SKIP LOCKED`, send a heartbeat every
   10 s, and retry transient failures with exponential backoff up to
   `max_attempts`. Non-retryable errors fail at once.
-- A reaper re-queues `running` jobs whose heartbeat is older than 2 minutes.
+- A reaper re-queues `running` jobs whose heartbeat is older than 2 minutes, but
+  only while `attempts < max_attempts`; otherwise the job is marked `failed`
+  (`WORKER_LOST`), so a job that kills its worker can't loop for ever.
+- A worker writes a job's outcome only while it still owns the running job. A
+  cancelled or re-queued job is never overwritten; handlers can call
+  `job_cancelled()` to stop early.
 - `POST /api/v1/jobs/{id}/cancel` cancels queued or running jobs.
 - Phase 1 ships one handler: `noop`.
 
@@ -86,14 +91,18 @@ The Vite dev server proxies `/api` to `VITE_API_PROXY_TARGET` (default
 
 ## Local stack (Phase 1)
 
-`docker-compose.yml` runs `db`, `s3`, `api`, `worker`, `web`. The API waits for
-`db` and `s3` healthchecks; on startup in development it creates the bucket if
+`docker-compose.yml` runs `db`, `s3`, `migrate` (one-shot `alembic upgrade head`),
+`api`, `worker`, `web`. The API and worker wait for `db`, `s3` and `migrate`;
+`/ready` also reports whether the database is at the latest migration. Presigned
+image links are signed for `S3_PUBLIC_ENDPOINT_URL` so a browser can open them; on startup in development it creates the bucket if
 missing.
 
 ## Tests
 
 - Backend: pytest against a real Postgres 16 container and object storage
-  (RustFS). Alembic upgrade/downgrade is exercised in CI.
+  (RustFS). Tests use their own database (`<name>_test`, created on first run and
+  migrated with Alembic), never the development one. Alembic
+  upgrade/downgrade is also exercised in CI, and CI builds the Docker image.
 - Frontend: Vitest + React Testing Library; `NODE_ENV=test` is forced in the
   Vitest config because React's production build has no `act`.
 - AI providers are never called by tests.

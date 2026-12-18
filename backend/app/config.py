@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://houseapp:houseapp@localhost:5432/houseapp"
     s3_endpoint_url: str | None = None
+    # Address a browser can reach, when it differs from s3_endpoint_url (Docker network name).
+    s3_public_endpoint_url: str | None = None
     s3_bucket: str = "houseapp"
     s3_region: str = "us-east-1"
     s3_access_key: str | None = None

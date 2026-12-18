@@ -142,3 +142,60 @@ def test_reaper_requeues_stale_running_jobs_only(session_factory):
     assert stale_after.locked_by is None
     assert stale_after.heartbeat_at is None
     assert _fetch(session_factory, fresh.id).status == "running"
+
+
+def test_reaper_fails_a_stale_job_that_has_no_attempts_left(session_factory):
+    job = _add_job(
+        session_factory,
+        status="running",
+        locked_by="dead-worker",
+        heartbeat_at=datetime.now(UTC) - timedelta(minutes=10),
+        attempts=3,
+        max_attempts=3,
+    )
+
+    with session_factory() as session:
+        handled = reap_stale_jobs(session, stale_after_seconds=120)
+
+    assert handled == 1
+    stored = _fetch(session_factory, job.id)
+    assert stored.status == "failed"
+    assert stored.error_code == "WORKER_LOST"
+    assert stored.locked_by is None
+
+
+def test_cancelled_running_job_is_not_overwritten_by_the_worker(session_factory):
+    def cancelled_midway(_session, job):
+        with session_factory() as other:
+            other_job = other.get(Job, job.id)
+            other_job.status = "cancelled"
+            other_job.locked_by = None
+            other_job.heartbeat_at = None
+            other.commit()
+        return {"ok": True}
+
+    job = _add_job(session_factory)
+    run_once(session_factory, "worker-1", {"noop": cancelled_midway})
+
+    stored = _fetch(session_factory, job.id)
+    assert stored.status == "cancelled"
+    assert stored.result is None
+
+
+def test_job_cancelled_helper_sees_a_cancel(session_factory):
+    from app.worker import job_cancelled
+
+    seen: list[bool] = []
+
+    def checks_for_cancel(session, job):
+        seen.append(job_cancelled(session, job))
+        with session_factory() as other:
+            other_job = other.get(Job, job.id)
+            other_job.status = "cancelled"
+            other.commit()
+        seen.append(job_cancelled(session, job))
+        return {}
+
+    _add_job(session_factory)
+    run_once(session_factory, "worker-1", {"noop": checks_for_cancel})
+    assert seen == [False, True]

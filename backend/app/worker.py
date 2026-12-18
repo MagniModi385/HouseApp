@@ -79,11 +79,30 @@ def claim_job(session: Session, worker_id: str) -> Job | None:
 
 
 def reap_stale_jobs(session: Session, stale_after_seconds: int = STALE_HEARTBEAT_SECONDS) -> int:
-    """Re-queue running jobs whose worker has stopped sending heartbeats."""
+    """Handle running jobs whose worker has stopped sending heartbeats.
+
+    A job that still has attempts left goes back to the queue. A job that has used
+    all its attempts is marked failed (`WORKER_LOST`): without this, a job that
+    kills its worker (for example by running out of memory) would be re-queued
+    for ever.
+    """
     cutoff = _now() - timedelta(seconds=stale_after_seconds)
-    stmt = (
+    stale = (Job.status == "running", Job.heartbeat_at < cutoff)
+    exhausted = session.execute(
         update(Job)
-        .where(Job.status == "running", Job.heartbeat_at < cutoff)
+        .where(*stale, Job.attempts >= Job.max_attempts)
+        .values(
+            status="failed",
+            error_code="WORKER_LOST",
+            error_message="The worker stopped sending heartbeats and no attempts are left",
+            locked_by=None,
+            heartbeat_at=None,
+            updated_at=_now(),
+        )
+    )
+    requeued = session.execute(
+        update(Job)
+        .where(*stale)
         .values(
             status="queued",
             locked_by=None,
@@ -91,41 +110,73 @@ def reap_stale_jobs(session: Session, stale_after_seconds: int = STALE_HEARTBEAT
             updated_at=_now(),
         )
     )
-    result = session.execute(stmt)
     session.commit()
-    return result.rowcount or 0
+    return (exhausted.rowcount or 0) + (requeued.rowcount or 0)
 
 
 def noop_handler(_session: Session, _job: Job) -> dict:
     return {"ok": True}
 
 
-def _finish_success(session: Session, job: Job, result: dict | None) -> None:
-    job.status = "succeeded"
-    job.result = result or {}
-    job.error_code = None
-    job.error_message = None
-    job.locked_by = None
-    job.heartbeat_at = None
-    job.updated_at = _now()
+def job_cancelled(session: Session, job: Job) -> bool:
+    """For handlers: True once the job was cancelled, so long work can stop early."""
+    session.refresh(job)
+    return job.status == "cancelled"
+
+
+def _finish(session: Session, job: Job, worker_id: str, values: dict) -> bool:
+    """Write the outcome only if this worker still owns the running job.
+
+    If the job was cancelled, or re-queued by the reaper and picked up by another
+    worker while this one was busy, the outcome is discarded instead of
+    overwriting the newer state.
+    """
+    result = session.execute(
+        update(Job)
+        .where(Job.id == job.id, Job.status == "running", Job.locked_by == worker_id)
+        .values(**values)
+    )
+    applied = result.rowcount == 1
     session.commit()
+    session.refresh(job)
+    if not applied:
+        logger.warning("job %s is no longer owned by this worker; outcome discarded", job.id)
+    return applied
 
 
-def _finish_failure(session: Session, job: Job, exc: Exception) -> None:
+def _finish_success(session: Session, job: Job, worker_id: str, result: dict | None) -> None:
+    _finish(
+        session,
+        job,
+        worker_id,
+        {
+            "status": "succeeded",
+            "result": result or {},
+            "error_code": None,
+            "error_message": None,
+            "locked_by": None,
+            "heartbeat_at": None,
+            "updated_at": _now(),
+        },
+    )
+
+
+def _finish_failure(session: Session, job: Job, worker_id: str, exc: Exception) -> None:
     retryable = bool(getattr(exc, "retryable", True))
-    job.error_code = getattr(exc, "error_code", "JOB_FAILED")
-    job.error_message = str(exc)[:1000] or exc.__class__.__name__
-    job.locked_by = None
-    job.heartbeat_at = None
-    job.updated_at = _now()
-
+    values: dict = {
+        "error_code": getattr(exc, "error_code", "JOB_FAILED"),
+        "error_message": str(exc)[:1000] or exc.__class__.__name__,
+        "locked_by": None,
+        "heartbeat_at": None,
+        "updated_at": _now(),
+    }
     if not retryable or job.attempts >= job.max_attempts:
-        job.status = "failed"
+        values["status"] = "failed"
     else:
-        job.status = "queued"
         backoff = min(2 ** (job.attempts - 1), MAX_BACKOFF_SECONDS)
-        job.run_after = _now() + timedelta(seconds=backoff)
-    session.commit()
+        values["status"] = "queued"
+        values["run_after"] = _now() + timedelta(seconds=backoff)
+    _finish(session, job, worker_id, values)
 
 
 def run_once(
@@ -169,9 +220,9 @@ def run_once(
         except Exception as exc:
             session.rollback()
             session.refresh(job)
-            _finish_failure(session, job, exc)
+            _finish_failure(session, job, worker_id, exc)
         else:
-            _finish_success(session, job, result)
+            _finish_success(session, job, worker_id, result)
         return job
     finally:
         stop_heartbeat.set()
