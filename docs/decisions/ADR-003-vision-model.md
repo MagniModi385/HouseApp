@@ -1,5 +1,5 @@
 # ADR-003: Vision check model and data terms
-Date: 2026-12-18 · Status: Proposed (blocked on P0.7 spike)
+Date: 2026-12-18 · Status: **Accepted for now (development and demo)** on 2026-12-18. Revisit before any real customer photo
 
 ## Context
 
@@ -26,15 +26,40 @@ Text inside photos can try to instruct the model (prompt injection). Model
 output is only ever parsed into a fixed schema; decisions are made by rules in
 code (§5.9).
 
-## Decision (proposed)
+## Decision
 
-Not decided. Blocked on the P0.7 spike. The photo set for it comes from public
-datasets plus negative examples (interiors, sketches, high-rise); see
-`fixtures/README.md`.
+**For now the photo check uses `qwen/qwen3.8-27b` on Groq** (OpenAI-compatible endpoint), through the existing
+`openai_compat` adapter. Chosen by the owner's rule: 2 labelled photos of each of 6 kinds (house, interior,
+high-rise, drawing, car, commercial), all 12 must pass.
 
-Pin the exact model snapshot and record the test date: DeepSeek says
-`deepseek-flash` was updated to V4.1-Flash-1214, and stealth models can change
-or end without notice.
+```
+AI_VISION_PROVIDER=openai_compat
+AI_VISION_BASE_URL=https://api.groq.com/openai/v1
+AI_VISION_MODEL=qwen/qwen3.8-27b
+AI_VISION_IMAGE_FIRST=true        # needed: with the text first, a shop-fronted building was let through
+AI_VISION_TIMEOUT_SECONDS=120
+```
+
+Evidence (`spikes/vision/trial.py`, public Wikimedia photos, 2026-12-18):
+
+| Setup | Result |
+|---|---|
+| Text first | 11 of 12: `commercial_02` (shops and a pharmacy at street level) called `low_rise_apartment` and accepted |
+| Text first plus a sentence about shops in the prompt | no change |
+| Text first plus a `commercial_use_visible` yes/no field | no change (reverted) |
+| **Picture first** | **12 of 12.** No good house turned away; every non-house refused |
+
+Other numbers: about 1 s per call, about 2,050 prompt and 100 output tokens per photo; the free tier answers 429
+when calls come faster than about one every 20 s (the job retries, so the photo waits as `check_pending`).
+
+**Limits of this decision.** It is 12 photos, not a benchmark. Not tested: unsafe content (so the `safe` flag
+is unproven), text inside a photo that gives orders, night or poor light, real Indian houses of the owner's
+choosing. Other candidates (a larger local Qwen, DeepSeek, Gemini) were not compared. The local Qwen3-VL 4B
+instruct scored 32 of 36 on a larger set. Command Code's API could not be tested (the account's plan has no API
+access).
+
+**Data terms.** Groq's free tier terms for prompts were not checked. Test photos only. Before any real customer
+photo is sent, check the terms, move to a paid plan or a local model, and rerun this test.
 
 ## Consequences
 
