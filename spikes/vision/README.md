@@ -1,6 +1,8 @@
 # Vision-check spike (P0.7)
 
-**Status: Blocked — needs provider API keys and P0.2 fixtures.**
+**Status: Not started.** Needs a handful of exterior photos and negatives
+(datasets in `fixtures/README.md`), plus either a local model (no key) or a
+provider key.
 
 ## Goal
 
@@ -15,18 +17,20 @@ Find a model that reliably returns the §6 Stage 2 schema from a house photo:
   "confidence": 0.0 }
 ```
 
-Test positives and negatives:
+Test positives and negatives: interior photo; sketch / render / screenshot;
+high-rise / commercial building; car-only photo; unsafe content (use provider
+moderation; never store unsafe test images in the repo). Also test
+prompt-injection text inside photos (plan §5.9).
 
-- interior photo
-- sketch / render / screenshot
-- high-rise / commercial building
-- car-only photo
-- unsafe content (use provider moderation; never store unsafe test images in
-  the repo)
+## Candidates (details and data terms in ADR-003)
 
-Candidate free model from the plan: `nvidia/nemotron-3.5-super-vl:free` via
-OpenRouter. Also evaluate prompt-injection text inside photos (plan §5.9).
+Local, private: Qwen3-VL 4B/8B, Gemma 3 4B via Ollama or MLX-VLM (run natively
+on the Mac, not in Docker). Hosted: DeepSeek V4.1 Flash, Crux Alpha (free only
+until 2026-12-22, prompts may be used for training, test photos only), Gemini
+free tier, Groq free preview, OpenRouter `:free` vision models, Mistral free
+mode.
 
-Environment variables: `OPENROUTER_API_KEY`, `FIREWORKS_API_KEY`.
+Environment variables (never commit values): `OPENROUTER_API_KEY`,
+`DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`.
 
 Output goes into `docs/decisions/ADR-003-vision-model.md` and `PROGRESS.md`.

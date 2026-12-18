@@ -3,7 +3,8 @@
 
 | | |
 |---|---|
-| **Version** | 2.0 (2026-12-18). Replaces `docs/implementation-plan.md` v1.0 |
+| **Version** | 2.1 (2026-12-18). Replaces `docs/implementation-plan.md` v1.0 |
+| **Revision 2.1** | Owner decisions D1–D6 recorded (§0.4): India, default sample rates, AI limits set by an admin in Settings, no commercial use, no video, one login type for everyone. **AI image editing is dropped:** the redesigned view is a render made by code (Phase 7, ADR-002); Phase 10 stays as a "Dropped" stub so task IDs don't move. DeepSeek V4.1 Flash added as a photo-check candidate (P0.7) |
 | **Repository** | https://github.com/MagniModi385/HouseApp |
 | **State of the repo when this plan was written** | Commit `9b79a43`: docs only (problem statement + v1 plan). No code exists yet |
 | **Stack (kept from v1)** | FastAPI · PostgreSQL 16 (SQLAlchemy 2 + Alembic) · React + Vite + TypeScript + Tailwind · JWT |
@@ -39,18 +40,18 @@
 - [ ] The docs listed under the phase are updated.
 - [ ] `docs/PROGRESS.md` is updated.
 
-### 0.4 Decisions needed from the project owner
+### 0.4 Decisions from the project owner
 
-Record the answers in `docs/PROGRESS.md`, under *Owner decisions*. Phases that depend on one cannot finish without it.
+All six were answered on 2026-12-18. Record any later change under *Owner decisions* in `docs/PROGRESS.md`.
 
-| # | Question | Needed by | Default if unanswered |
+| # | Question | Answer (owner, 2026-12-18) | What it changes in the plan |
 |---|---|---|---|
-| D1 | Target country/region: sets the currency, door/window defaults, tax lines and sample rates | P5, P6, P8 | Configurable; samples labelled "sample values" |
-| D2 | Who supplies real material and labour rates, and how often they are updated | P6 | Seed file with sample values and an `updated_at` per rate |
-| D3 | Monthly AI spend limit | P3, P10 | Global daily budget variable; AI stops at the limit and the deterministic paths keep working |
-| D4 | Is commercial use planned? (Each model's licence must then allow it) | P0 | **Answered 2026-12-18 (owner): no.** Development and demo only; it will not reach users. Non-commercial models and licences are acceptable; still record each model's licence in its ADR |
-| D5 | Is video upload required, or are photos enough? (Requirement 5.1 says "media" and "extract clear usable views") | P3 | Photos only in M1; video is a later option (§10) |
-| D6 | Do secondary users (contractors, suppliers) need their own access, or only the PDF? | P12 | PDF only in M1 |
+| D1 | Target country/region | **India.** Currency ₹ (INR), money stored in paise. Areas and lengths are shown in **sq ft and feet first**, with m² and m beside them. Cost lines include GST (configurable). `region_code` defaults to `IN` (city-level rates optional) | P5, P6, P8. Sample defaults, all labelled "sample values" and to be confirmed with a local contractor: main door about 3 ft × 7 ft, window about 4 ft × 4 ft, paint packs of 1 / 4 / 10 / 20 L, tiles of 600 × 600 and 600 × 1200 mm, prices per sq ft. Material guidance uses monsoon / coastal / hot-dry / cold |
+| D2 | Who supplies real rates | **Keep the default:** a seed file of sample values in ₹ with `rates_updated_at` and `rates_source` on every rate; the UI and the PDF say "sample values"; users can edit rates per project | P6, P8 |
+| D3 | Monthly AI spend limit | **Configurable by an admin in Settings,** not fixed in code. Environment variables only give the first defaults | New task P2.6 and table `app_settings`; §5.8 limits |
+| D4 | Commercial use | **No.** Development and demo only; non-commercial models are acceptable. Still record each licence in its ADR | P0 and every ADR |
+| D5 | Video upload | **No video.** Photos only | Out of scope (§2); removed from §10 |
+| D6 | Separate access for contractors or suppliers | **No.** One login type for everyone. Contractors receive the PDF. The admin is an ordinary account with an `is_admin` flag who signs in through the same page | P2, P12 |
 
 ---
 
@@ -62,7 +63,7 @@ Record the answers in `docs/PROGRESS.md`, under *Owner decisions*. Phases that d
 | Detection | Bounding boxes from Llama 3.2 11B Vision | A segmentation model returns outlines (polygons); an LLM may suggest labels | Walls and railings aren't rectangles; a wall box contains its windows; LLM boxes are imprecise |
 | Correcting regions | Mentioned only in the risk table | Phase 5 region editor: draw, edit, relabel, layer, plus click-to-segment | Requirement 5.2 says users must review and adjust. It makes the numbers trustworthy |
 | Hidden sides | Not handled | Each side of the house is: photographed, "same as" another side, entered by hand, or excluded with a visible warning | A photo shows one or two sides; repainting covers all of them |
-| Redesign image | Text-to-image `flux-dev`, prompt covers walls, windows and railings | A deterministic texture/colour preview inside the outlines is primary and always available; AI realism (Phase 10) starts from that preview, and a structure check rejects outputs that change the house | Text-to-image doesn't keep the house's shape (requirement 5.4), and its picture can contradict the estimate |
+| Redesign image | Text-to-image `flux-dev`, prompt covers walls, windows and railings | **A render made by code** inside the user-corrected outlines (Phase 7, owner decision 2026-12-18): real-size textures through the wall's perspective, the photo's own shadows kept, relief and edge shading, trees kept in front. No AI image model, so Phase 10 is dropped | Text-to-image doesn't keep the house's shape (requirement 5.4), and its picture can contradict the estimate. A code render keeps the structure by construction, always matches the measured regions and quantities, and costs nothing per render |
 | Fallback | Colour the detected boxes | The Phase 7 preview needs no AI at all; manual drawing works when detection is down | v1's fallback needed the vision output it was meant to replace |
 | Design variants | One set of materials per project | Project → variants → assignments, renders and estimates; before/after slider | Requirement 5.3: several combinations and switching between them |
 | Quantities | `area / coverage × (1 + wastage)` for everything | Calculation by material type: coverage × coats, pieces and boxes, m², running metres; accessories; surface preparation; pack rounding | Tiles, railings and multi-coat paint don't fit one formula |
@@ -70,7 +71,7 @@ Record the answers in `docs/PROGRESS.md`, under *Owner decisions*. Phases that d
 | Projects | No create/list/update/delete endpoints | Phase 2 projects CRUD, ownership check on every route (tested automatically) | The dashboard and "save and re-edit" need it; prevents users reading each other's projects |
 | Long AI calls | Synchronous POST | Jobs table + worker; endpoints return `202 {job_id}` | Image generation can take a minute or more; holding the request open ties up API workers and breaks on mobile networks and proxies. Needed for many users at once |
 | Hosting | ECR + ECS Fargate + RDS + Amplify | One EC2 instance with Docker Compose (Caddy, api, worker, PostgreSQL), images in GitHub Container Registry, S3 for files and backups (Phase 13) | Owner's choice: simpler and cheaper for a prototype. The plan adds what managed services would have given: backups, restore drills, health-gated deploys with rollback, monitoring |
-| Model IDs | Listed as fixed facts | Phase 0 tests candidates and pins models in ADRs | v1 IDs were out of date (e.g. Gemini 1.5 Flash is retired; FLUX on OpenRouter uses `black-forest-labs/flux.2-*` / `flux-3-image` IDs) |
+| Model IDs | Listed as fixed facts | Phase 0 tests candidates and pins models in ADRs | v1 IDs were out of date (e.g. Gemini 1.5 Flash is retired). Model names change often, so they live in configuration |
 | Guardrails | Three gates with separate vision calls; "standalone house or villa" only | Local checks first, then one combined vision call; warnings vs rejections; low-rise apartments allowed; HEIC accepted; EXIF orientation applied and GPS stripped | Cheaper and faster; v1 contradicted the scope (assumption 7); phone photos |
 | Phase order | Frontend only in Phase 8 | Each phase delivers backend + UI together; milestone M1 after Phase 9 is the full prototype | Nothing could be demonstrated end to end until Phase 8 |
 | Tests | SQLite in memory | Postgres in CI (service container) | Migrations and Postgres-only types went untested |
@@ -83,9 +84,9 @@ Record the answers in `docs/PROGRESS.md`, under *Owner decisions*. Phases that d
 
 **In scope (from the problem statement):** upload exterior photos; detect and outline building parts; user review and correction; material catalogue; per-region materials; several design variants; realistic redesigned view of the user's own house; surface areas; material quantities with wastage and coverage; costs with editable rates; downloadable report; saved, re-editable projects; many simultaneous users; mobile-friendly UI for non-technical users.
 
-**Milestone M1, the prototype the problem statement asks for:** Phases 0–9. M1 already includes a redesigned view (Phase 7 preview). Phase 10 makes it photo-realistic.
+**Milestone M1, the prototype the problem statement asks for:** Phases 0–9. The redesigned view is the Phase 7 code render; there is no later AI image step.
 
-**Out of scope:** interiors, structural calculations, legally binding quotations, high-rise or commercial buildings, roofs themselves (roof edges/fascia are in), plastering or other civil work (flagged, not estimated).
+**Out of scope:** interiors, structural calculations, legally binding quotations, high-rise or commercial buildings, roofs themselves (roof edges/fascia are in), plastering or other civil work (flagged, not estimated), video upload (D5), separate logins for contractors or suppliers (D6), AI image editing (dropped, see Phase 10).
 
 ---
 
@@ -100,7 +101,7 @@ The project page is a wizard. Each step can be revisited. A step whose inputs ch
 | 3. Regions | Reviews the detected outlines, then fixes, adds, relabels or deletes them; taps a surface to auto-outline it | Detects walls, windows, doors, balconies, railings, pillars, parapets, gate, compound wall, roof edge, and trees/cars in front |
 | 4. Measure | Drags the four corners of each wall plane; confirms or edits one or two known lengths (door height pre-filled) or types the wall width/height | Straightens each plane, sets scale, shows areas in m² and sq ft with an uncertainty band; asks what to do with sides that have no photo |
 | 5. Materials | Picks a material (and colour, coats, tile size) per region, or "apply to all walls"; creates and switches design variants | Shows only materials suitable for each part, with durability/maintenance notes and warnings |
-| 6. Preview | Compares original and redesign with a slider; optionally asks for a photo-realistic version | Renders a preview in seconds; the AI version takes up to ~90 s and is checked against the original structure |
+| 6. Preview | Compares original and redesign with a slider; can flip the light direction if the shading looks wrong | Renders the preview in seconds from the corrected outlines; the same render goes into the report |
 | 7. Estimate | Reviews quantities and costs; edits any rate, labour rate or wastage; compares variants | Recalculates instantly; shows each line's formula with numbers, a low–high range and the assumptions |
 | 8. Report | Downloads a PDF to discuss with contractors | Builds the PDF from the current, fresh data; keeps earlier reports |
 
@@ -136,7 +137,7 @@ The project page is a wizard. Each step can be revisited. A step whose inputs ch
              ▼                          ▼                  ▼ HTTPS, provider adapters
    ┌─────────────────────────────────────────────┐   AI providers (pinned in ADRs):
    │ S3 bucket (private): photos, renders,       │   vision check/labels,
-   │ reports, database backups                   │   segmentation, image edit
+   │ reports, database backups                   │   segmentation (if used)
    └─────────────────────────────────────────────┘
 ```
 
@@ -158,7 +159,7 @@ All IDs are UUIDs. Every table has `created_at`/`updated_at`. User-owned rows ar
 |---|---|---|
 | `users` | `email` (unique, lower-case), `password_hash`, `name`, `is_admin` | |
 | `refresh_tokens` | `user_id`, `token_hash`, `family_id`, `expires_at`, `revoked_at` | Rotated on every use; reusing an old one revokes the family |
-| `projects` | `owner_id`, `name`, `storeys`, `region_code`, `currency`, `display_units` (metric/imperial), `surface_condition`, `contingency_pct`, `tax_pct_material`, `tax_pct_labour`, `scaffolding_mode` (none/per_m2/lump_sum), `scaffolding_rate`, `version` | `version` is for optimistic locking (§5.7) |
+| `projects` | `owner_id`, `name`, `storeys`, `region_code`, `currency`, `display_units` (imperial = sq ft and feet, the default for India; or metric), `surface_condition`, `contingency_pct`, `tax_pct_material`, `tax_pct_labour`, `scaffolding_mode` (none/per_m2/lump_sum), `scaffolding_rate`, `version` | `version` is for optimistic locking (§5.7) |
 | `images` | `project_id`, `side_id`, `original_key` (full size, metadata stripped), `working_key` (≤ 2048 px), `thumb_key`, `width`, `height`, `focal_35mm`, `phash`, `status`, `check_result` (codes, messages) | Status: `uploaded → checking → accepted / accepted_with_warnings / rejected / check_pending` |
 | `sides` | `project_id`, `name` (front/left/right/rear/other), `mode` (photo/copy/manual/excluded), `copy_of_side_id`, `manual_width_m`, `manual_height_m`, `manual_openings_m2` | One row per side of the house |
 | `planes` | `image_id`, `side_id`, `name`, `corners` (4 points, image px, clockwise from top-left), `homography` (3×3), `rect_size`, `calibration` (method, references), `scale_x`, `scale_y` (m/px), `uncertainty_x`, `uncertainty_y`, `status` | A flat wall surface. A photo can have several planes: recessed sections, or two sides in a corner shot |
@@ -167,17 +168,18 @@ All IDs are UUIDs. Every table has `created_at`/`updated_at`. User-owned rows ar
 | `rate_overrides` | `project_id`, `material_id`, `rate_per_unit`, `labour_rate`, `wastage_pct` (each nullable) | Project-level edits; the catalogue stays untouched |
 | `variants` | `project_id`, `name`, `copied_from_id` | At most 10 per project |
 | `assignments` | `variant_id`, `region_id` or `side_id` (manual sides), `material_id`, `options` (colour hex/name, coats, tile size, pattern) | Unique per (variant, region) |
-| `renders` | `variant_id`, `kind` (preview/ai), `status`, `key`, `input_hash`, `provider`, `model`, `structure_score`, `error_code` | |
+| `renders` | `variant_id`, `status`, `key`, `input_hash` (includes `renderer_version`), `renderer_version`, `error_code` | One kind only: the code render. There is no AI render |
 | `estimates` | `variant_id`, `input_hash`, `snapshot` (every input used), `lines`, `totals` (incl. low/high) | Immutable once written |
 | `reports` | `variant_id`, `estimate_id`, `render_id`, `key` | Old reports are kept |
 | `jobs` | `type`, `owner_id`, `project_id`, `payload`, `input_hash`, `status` (queued/running/succeeded/failed/cancelled), `attempts`, `max_attempts`, `run_after`, `locked_by`, `heartbeat_at`, `result`, `error_code`, `error_message` | |
 | `ai_calls` | `job_id`, `user_id`, `provider`, `model`, `purpose`, `latency_ms`, `units`, `cost_estimate`, `status` | Spend control and debugging |
+| `app_settings` | `key` (unique), `value` (JSON), `updated_by`, `updated_at` | Admin-editable limits (D3). Environment variables give only the defaults; a saved value wins |
 
 ### 5.2 Coordinates and units
 
 - Points are stored in **working-image pixels**, after the EXIF orientation has been applied. The working image is the original resized so its long side is at most 2048 px, so every service and the UI share one coordinate system.
-- All internal measurements are in **metres**. The display shows m² and sq ft (1 m² = 10.7639 sq ft), and m and ft.
-- Money is stored as integers in minor units (paise/cents) with the project currency, which avoids rounding errors.
+- All internal measurements are in **metres**. The display leads with sq ft and feet (D1: India) and shows m² and m beside them (1 m² = 10.7639 sq ft).
+- Money is stored as integers in minor units (paise; ₹ INR by default) with the project currency, which avoids rounding errors.
 
 ### 5.3 Region labels and attributes
 
@@ -261,13 +263,13 @@ low / high     = the whole estimate recomputed with every A and L scaled by (1 �
 - `POST` on a job-backed action returns `202 {job_id}`; `GET /api/v1/jobs/{id}` returns `{status, progress, result, error_code}`. The UI polls every 2 s, with backoff.
 - The worker takes jobs with `FOR UPDATE SKIP LOCKED`, sends a heartbeat every 10 s, and a reaper re-queues `running` jobs that have gone 2 minutes without one.
 - Provider errors (429, 5xx, timeout) are retried with exponential backoff, at most 3 attempts. Validation errors are not retried.
-- Limits: at most 2 running AI jobs per user, a per-user daily AI quota, and a global `AI_DAILY_BUDGET` (D3). Past a limit, AI jobs fail with `AI_QUOTA_EXCEEDED` and the UI points to the deterministic preview.
+- Limits (D3): an admin sets them in **Settings** (P2.6): running AI jobs per user (default 2), a per-user daily AI quota, a global daily AI budget, and a master `ai_enabled` switch. The AI jobs are the photo check and detection. Past a limit they fail with `AI_QUOTA_EXCEEDED`, and the user can still draw regions, measure, preview and estimate.
 - Users can cancel queued or running jobs.
 
 ### 5.9 AI provider layer
 
-- One interface per capability in `app/ai/providers/base.py`: `check_image()`, `suggest_components()`, `segment(prompts | points)`, `edit_image(image, mask?, init_image?, prompt)`.
-- Configuration per capability, e.g. `AI_VISION_PROVIDER`, `AI_VISION_MODEL`, `AI_SEGMENT_PROVIDER`, `AI_EDIT_PROVIDER`, `AI_EDIT_MODEL`. Keys come only from environment variables; on the server these are written from SSM Parameter Store at deploy time (P13.3).
+- One interface per capability in `app/ai/providers/base.py`: `check_image()`, `suggest_components()`, `segment(prompts | points)`. There is no image-edit capability (Phase 10 dropped).
+- Configuration per capability, e.g. `AI_VISION_PROVIDER`, `AI_VISION_MODEL`, `AI_SEGMENT_PROVIDER`. Keys come only from environment variables; on the server these are written from SSM Parameter Store at deploy time (P13.3).
 - Every call writes an `ai_calls` row. Every structured answer is validated against a Pydantic schema, with one retry on a parse failure, then the job fails.
 - **Text inside photos can try to instruct the model** (prompt injection). Model output is only ever parsed into a fixed schema; decisions are made by rules in code, never by model text.
 - Check each provider's data terms (ADR-003): user photos must not be used to train their models.
@@ -312,7 +314,7 @@ The rules are in code, in `app/services/guardrails.py`:
 | `house_fully_in_frame = false` | warn: parts outside the photo aren't counted |
 | `extreme_angle`, `heavy_occlusion`, `night` | warn, with retake advice |
 | `watermark` | warn only. Owners may reuse a photo of their own house from a listing |
-| Provider unavailable after retries | status `check_pending`, retried later. The user can still draw regions, measure and estimate; AI rendering stays blocked until the check passes |
+| Provider unavailable after retries | status `check_pending`, retried later. The user can still draw regions, measure, preview and estimate; the photo shows a "check pending" note |
 
 Every code has a plain-language message and a "how to fix" line in `frontend/src/i18n/errors.ts`, listed in Appendix A.
 
@@ -328,14 +330,14 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 
 | ID | Task |
 |---|---|
-| P0.1 | Create `docs/PROGRESS.md` from Appendix C; write the owner's answers to §0.4 if available |
+| P0.1 | Create `docs/PROGRESS.md` from Appendix C; copy the owner's answers from §0.4 into its *Owner decisions* table |
 | P0.2 | Fixture set in `fixtures/photos/`: at least 20 exterior photos of low-rise houses covering the §8 scenarios (frontal, angled, two-storey, trees/cars in front, row house, corner shot, dusk, under construction, portrait, HEIC). Record source and licence in `fixtures/README.md`. For **at least 5 houses**, record real measurements: plane width/height, door size, window count (ground truth) |
 | P0.3 | Hand-label outlines for 10 photos (LabelMe or CVAT polygon JSON) in `fixtures/labels/` |
 | P0.4 | Measurement spike `spikes/measure/`: a script that takes corners, references and outlines and returns net wall area; compare methods A, B-measured, B-default and C against the ground truth; record the errors |
-| P0.5 | Segmentation spike `spikes/segment/`: compare at least 2 options, e.g. a hosted Grounded-SAM/SAM 2, SAM 2 self-hosted on CPU in the worker, and VLM-only polygons as a baseline. Measure per-label IoU against P0.3, latency, cost per image, licence, and point-prompt support (for P5.2) |
-| P0.6 | Image-edit spike `spikes/edit/`: compare at least 2 providers/models in two modes, (a) refine the Phase 7-style preview and (b) masked inpainting. Measure structure preservation (score defined in P10.2) on 5 photos, latency, cost and refusals. **Check the current model IDs on each provider's site**. Candidates in Dec 2026: FLUX.2 / FLUX.3 on OpenRouter, FLUX Kontext on Fireworks, BFL's own API |
-| P0.7 | Vision-check spike: a model that returns the §6 schema reliably; test positives and negatives (interior, sketch, high-rise, car only). Use the provider's moderation for unsafe content; never store unsafe test images in the repo |
-| P0.8 | Write ADR-001 segmentation, ADR-002 image edit, ADR-003 vision model + data terms, ADR-004 job queue, ADR-005 PDF library, ADR-006 measurement uncertainty and blur thresholds. Each lists licences (D4) |
+| P0.5 | Segmentation spike `spikes/segment/`: compare at least 2 options: **SAM 3** self-hosted (it takes text prompts such as "window" and returns outlines; the weights are gated under Meta's SAM License, so request access first; measure its speed on CPU), a hosted Grounded-SAM / SAM 2, and a no-model baseline (hand-drawn outlines with a flood-fill / GrabCut assist). VLM-only polygons are a weak baseline: DeepSeek's vision guide documents no boxes or segmentation. Measure per-label IoU against P0.3, latency, cost per image, licence, and point-prompt support (for P5.2) |
+| P0.6 | Render spike `spikes/render/` (replaces the image-edit spike). On 3 fixtures, using rough hand-drawn outlines, build **Level 1** (masks, real-size texture through the wall's perspective, the photo's shadows kept) and **Level 2** (relief, joint lines, edge shading, railings) in server-side Python/OpenCV. Save before/after images, time per render and a list of visible faults (halo at edges, wrong light, flat look). The owner reviews the images. ADR-002 then decides the render details, whether Level 2 is in M1, and whether a Three.js live preview is worth adding later |
+| P0.7 | Vision-check spike: a model that returns the §6 schema reliably; test positives and negatives (interior, sketch, high-rise, car only). **Candidates, hosted:** **DeepSeek V4.1 Flash** (DeepSeek API name `deepseek-flash`, OpenRouter `deepseek/deepseek-v4.1-flash`; image input built in; JPEG/PNG/GIF/WebP; an image costs at most 1,024 tokens; paid, listed on OpenRouter at $0.30 in / $1.20 out per million tokens on 2026-09-29; DeepSeek's own prices, rate limits and data-use terms not read; JSON mode together with images untested); **Crux Alpha** (`stealth/crux-alpha:free`, an anonymous "stealth" preview reasoning model with image input, served through Command Code, not OpenRouter; **free only until 00:00 UTC on 22 December 2026**, needs a paid Command Code plan plus $1 credit, 500 requests a day; **prompts may be kept and used for training**; no JSON or tool support stated; may vanish without notice. A trial only: never a dependency, test photos only); the Gemini API free tier; Groq's free vision preview; OpenRouter `:free` models with image input (`nvidia/nemotron-3.5-super-vl:free`, `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`, `inclusionai/ling-3.0-flash-vl:free`; not `openrouter/free`, which routes to a random model and can't be reproduced); Mistral's free mode (limits only visible in a logged-in account; some keys are refused newer models). **Candidates, local and private:** Qwen3-VL 4B or 8B and Gemma 3 4B, run natively on the Mac through Ollama or MLX-VLM (a secondary guide gives about 3.5 GB and 6 GB for Qwen3-VL 4B and 8B, unverified). No quota, no data leaves the machine, so real photos are safe; a container can't use the Mac's GPU, so run it outside Docker and call it over HTTP. **Pin the exact snapshot and record the test date:** DeepSeek says `deepseek-flash` was updated to V4.1-Flash-1214, so an unpinned name can change behaviour. Use the provider's moderation for unsafe content; never store unsafe test images in the repo |
+| P0.8 | Write ADR-001 segmentation, ADR-002 render approach (code render; replaces image edit), ADR-003 vision model + data terms, ADR-004 job queue, ADR-005 PDF library, ADR-006 measurement uncertainty and blur thresholds. Each lists licences (D4) |
 
 **Acceptance**
 - ADRs merged; each spike has a README and runs with one command.
@@ -374,13 +376,15 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 |---|---|
 | P2.1 | `users`, `refresh_tokens`; `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /users/me`. Argon2 or bcrypt; e-mail lower-cased; password ≥ 8 characters; one generic login error; login limited to 10 per minute per IP + e-mail |
 | P2.2 | 15-minute JWT access token, kept in memory on the client. Refresh token: random, stored hashed, httpOnly + Secure + SameSite=Strict cookie on `/api/v1/auth`, rotated on use, reuse revokes the family |
-| P2.3 | Dependencies `current_user` and `owned_project(project_id)`. The latter returns **404** when the project belongs to someone else. A parametrised test walks the router table, so every current and future project route is checked as user B against user A's project |
+| P2.3 | Dependencies `current_user` and `owned_project(project_id)`. The latter returns **404** when the project belongs to someone else. A parametrised test walks the router table, so every current and future route that takes an id (projects, images, variants, renders, reports, jobs) is checked as user B against user A's data; jobs carry `owner_id` for this |
 | P2.4 | Projects: `POST/GET /projects`, `GET/PATCH/DELETE /projects/{id}` (soft delete + cleanup job), `POST /projects/{id}/duplicate`. Settings fields from §5.1 |
 | P2.5 | Frontend: register, login, dashboard (list, create, rename, duplicate, delete with confirmation), project page with wizard steps (later steps disabled until reachable), silent refresh on one 401 |
+| P2.6 | **Admin settings (D3).** Table `app_settings` (§5.1). Keys: `ai_daily_budget_usd` (global), `ai_user_daily_quota`, `ai_max_concurrent_per_user`, `ai_enabled`. Defaults come from environment variables; a saved value wins. `GET/PUT /admin/settings` return 403 `ADMIN_REQUIRED` to non-admins. The first admin is set with `make create-admin EMAIL=…` (or env `ADMIN_EMAILS` at start-up) and signs in through the same login page (D6). Frontend: a small Settings page, visible only to admins; changes take effect within 30 s (API and worker cache settings that long); every change is logged with who and when |
 
 **Acceptance**
 - Register → log in → create two projects → reload, still logged in → log out → the refresh cookie no longer works.
-- The ownership test passes for every route.
+- The ownership test passes for every route that takes an id.
+- An admin changes the daily AI budget in Settings and the worker obeys it within 30 s; a non-admin gets `ADMIN_REQUIRED`.
 
 ### Phase 3: Upload, normalisation, guardrails
 
@@ -450,7 +454,7 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 
 | ID | Task |
 |---|---|
-| P6.1 | `materials` table and `data/default_materials.json`: at least 2 materials per category (paint, texture, stone cladding, tiles, panels, glass railing, metal railing) plus accessories (primer, putty, adhesive, grout). Each has units, calculation method, pack sizes, applicable labels, durability, maintenance, weight, texture and swatch, region, `rates_updated_at` and `rates_source`. `prep_rules` in the seed. The UI labels sample rates "sample values" until real ones are loaded (D2) |
+| P6.1 | `materials` table and `data/default_materials.json`: at least 2 materials per category (paint, texture, stone cladding, tiles, panels, glass railing, metal railing) plus accessories (primer, putty, adhesive, grout). Each has units, calculation method, pack sizes, applicable labels, durability, maintenance, weight, texture and swatch, region, `rates_updated_at` and `rates_source`. `prep_rules` in the seed. The UI labels sample rates "sample values" until real ones are loaded (D2). Seed data uses ₹ rates and India-style sizes and packs (D1), prices per sq ft where that is how the trade quotes them |
 | P6.2 | `GET /materials?category=&label=`; admin-only `POST/PATCH /materials` (`is_admin`) |
 | P6.3 | Variants: `POST /projects/{id}/variants` (blank or copy), `GET`, `PATCH` (rename), `DELETE` |
 | P6.4 | `PUT /variants/{id}/assignments` (bulk, with version). A material not applicable to the region's label is refused with `MATERIAL_NOT_APPLICABLE` (e.g. glass railing on a wall). Warnings: `weight_kg_m2` above the threshold on a balcony or parapet → "check with a structural engineer"; tiles on a parapet top → waterproofing note |
@@ -461,21 +465,30 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 - Unit tests for every calculation method: area 0, very high wastage, pack rounding, layering (a cladding zone reduces the wall's paint area by exactly its own area), accessories, preparation rules.
 - Variants keep separate assignments.
 
-### Phase 7: Preview renderer and before/after (deterministic, always available)
+### Phase 7: Code render of the redesigned view (deterministic, always available)
 
-**Depends on:** Phase 6.
+**Depends on:** Phase 6; ADR-002 (render approach). **Owner decision (2026-12-18):** the redesign is made by code, not by an AI image model. It keeps the house's real structure by construction, always matches the measured regions and quantities, costs nothing per render, and needs no GPU or keys.
 
 | ID | Task |
 |---|---|
-| P7.1 | `POST /variants/{id}/renders` with `kind=preview` → job; result reused by hash |
-| P7.2 | `app/services/preview_renderer.py`: for each assigned region in z-order, build a mask (filled polygon, 1–2 px feather). **Textures:** tile in straightened plane space at real size (`texture_size_m`, using the plane scales), then warp back with the inverse homography, so a 600 × 300 mm tile appears at the right size and perspective. **Paint:** recolour in LAB space, replacing the colour channels and keeping the original lightness variation, so shadows and texture survive. **Railings:** draw a material pattern along the polyline at `height_m`. Occluders are drawn last from the original pixels, so trees stay in front. Output is the working image's size |
-| P7.3 | Texture assets: seamless textures per material with their real size and licence, in object storage |
-| P7.4 | Frontend: before/after slider, side-by-side, variant switcher, **Out of date** badge |
+| P7.1 | `POST /variants/{id}/renders` → job; result reused by hash (the hash includes `renderer_version`) |
+| P7.2 | **Masks.** Each assigned region's polygon becomes a mask with a 1–2 px feather. **Edge snapping:** within a narrow band (a few pixels at 2048 px) refine the mask edge to the real wall edge with GrabCut or a guided filter, so there is no halo. The user's polygon stays the source of truth for areas; snapping affects only the picture |
+| P7.3 | **Textures.** Tile in straightened plane space at real size (`texture_size_m`, using the plane scales), then warp back with the inverse homography, so a 600 × 300 mm tile appears at the right size and perspective; filter properly so distant tiles don't shimmer |
+| P7.4 | **Lighting transfer.** Split the original lightness (LAB L) inside each region into broad light (shadows, sun and shade; large-radius blur or guided filter) and fine detail (old paint texture, stains). New surface = material colour × broad light, plus the material's own detail; the old fine detail is not carried over. **Paint:** replace the colour channels and keep the lightness. Match the photo's overall colour cast (grey-world estimate) so new colours look lit by the same light |
+| P7.5 | **Relief and extras (Level 2; ADR-002 decides whether this is in M1).** Stone, tile and panel relief from a height or normal map shaded by one guessed light direction (default upper left; the user can flip it); joint/grout lines; soft contact shading along region edges and in window recesses; **glass railing** as a faint see-through band with a hint of sky colour; **metal railing** as a pattern drawn along the polyline at `height_m` |
+| P7.6 | **Foreground.** Occluders (trees, cars, poles) are drawn last from the original pixels, so they stay in front |
+| P7.7 | **Photo match.** Estimate the photo's noise and softness from a flat area and apply the same to new surfaces, so they don't look pasted on |
+| P7.8 | **Texture assets:** seamless textures with their real size. Sources: CC0 libraries such as ambientCG or Poly Haven (check each asset's licence), or procedural patterns for paint and plain finishes. One licence line per asset in `data/textures/LICENSES.md`; stored in object storage |
+| P7.9 | **Frontend:** before/after slider, side by side, variant switcher, **Out of date** badge, a small "flip light" control |
+| P7.10 | *Optional, after M1:* a Three.js live preview in the browser (drag a material and see it instantly) that reuses the same masks and plane data. The report always uses the server render, so the screen and the PDF can't disagree |
 
 **Acceptance**
 - A 2048 px render takes < 5 s; output dimensions equal the input.
-- Shadows are kept: the lightness correlation between the original and recoloured wall area is > 0.8 (test).
-- Occluder pixels are unchanged (test); golden-image tests pass with a tolerance.
+- Pixels outside every assigned region (beyond the feather band) are identical to the original (test).
+- Shadows are kept: the lightness correlation between the original and the recoloured area is > 0.8 (test); occluder pixels are unchanged (test).
+- No halo: on the fixtures, the colour difference in a 3 px band just outside each region stays below the threshold set in ADR-002 (test).
+- Golden-image tests on 3 fixtures pass with a tolerance.
+- **Owner sign-off:** the owner reviews renders of three cases (a painted wall, tile or stone, a railing), and records "acceptable" or a list of faults in `docs/PROGRESS.md`. Faults become tasks.
 
 ### Phase 8: Cost estimate and editable rates
 
@@ -483,7 +496,7 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 
 | ID | Task |
 |---|---|
-| P8.1 | `app/services/cost.py`: §5.6, including the low–high range, category totals, tax, contingency, scaffolding, and money in minor units |
+| P8.1 | `app/services/cost.py`: §5.6, including the low–high range, category totals, tax, contingency, scaffolding, and money in paise. Tax lines are GST (D1), configurable; the rates are sample values to confirm with an accountant |
 | P8.2 | `POST /variants/{id}/estimate` (computes and stores the snapshot, or returns the existing one for the same hash); `GET /variants/{id}/estimate` (latest + `stale`); `PUT /projects/{id}/rate-overrides` (rate, labour rate, wastage; empty = back to the catalogue) |
 | P8.3 | `GET /projects/{id}/estimates/compare?variants=a,b` |
 | P8.4 | Frontend: table grouped by category; each line expands to its formula with numbers; editable rate cells (debounced recompute); range plus most likely value; a fixed banner, "Advisory estimate, not a quotation"; listed assumptions (excluded sides, default door sizes used, sample rates) |
@@ -502,7 +515,7 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 | ID | Task |
 |---|---|
 | P9.1 | `POST /variants/{id}/report` → job: refreshes a stale estimate or preview first, renders `templates/report.html`, then converts it to PDF (ADR-005; WeasyPrint needs Pango/Cairo packages in the Dockerfile) |
-| P9.2 | Contents: project name, date and version; original photo; redesigned image (labelled "Preview" or "AI-enhanced preview"); outline overlay with numbered regions; materials per region with swatch, durability and maintenance; measurements per side and plane (gross, openings, net, method, uncertainty); quantities with formulas; cost breakdown with range; rates used with their date and source; assumptions; limitations and disclaimer; blank "Contractor notes" page |
+| P9.2 | Contents: project name, date and version; original photo; redesigned image (labelled "Preview"); outline overlay with numbered regions; materials per region with swatch, durability and maintenance; measurements per side and plane (gross, openings, net, method, uncertainty); quantities with formulas; cost breakdown with range; rates used with their date and source; assumptions; limitations and disclaimer; blank "Contractor notes" page |
 | P9.3 | The worker reads images straight from storage (no presigned URLs inside the PDF); images compressed for print; target < 5 MB; `GET /reports/{id}/download` gives a presigned URL |
 | P9.4 | Frontend: generate, progress, download, list of earlier reports |
 
@@ -516,26 +529,17 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 - Run it on desktop and on a phone, and record the screens.
 - Check problem statement §9 point by point and note each item's evidence in PROGRESS.
 
-### Phase 10: Photo-realistic AI redesign
+### Phase 10: AI image editing: **Dropped** (owner decision, 2026-12-18)
 
-**Depends on:** M1; ADR-002.
+The redesigned view is made by code in Phase 7. The number is kept so task IDs and references in `docs/PROGRESS.md` stay stable. Nothing in M1 depends on this phase.
 
-| ID | Task |
-|---|---|
-| P10.1 | Edit adapter per ADR-002, with two modes. **Refine:** input = the Phase 7 preview (+ original); instruction to make it photo-realistic without changing geometry; low strength. **Masked inpaint:** per material group, if the provider takes masks. The prompt covers **every** assigned region (part, material, colour/finish), not only walls, windows and railings |
-| P10.2 | `app/services/structure_check.py`: (1) edge F1 between Canny edge maps of the original and the result, along all region boundaries; (2) SSIM ≥ threshold on unassigned and occluder areas; (3) same size. Below the threshold (set from P0.6) → result rejected with `AI_RENDER_STRUCTURE_CHANGED`, and the user keeps the preview with an explanation |
-| P10.3 | `POST /variants/{id}/renders` with `kind=ai`: needs a passed guardrail check and a fresh preview; quotas and budget (§5.8); idempotent by hash; cancellable |
-| P10.4 | The output is labelled "AI-enhanced preview: illustration only; quantities come from the measured regions" in the UI and the report |
-| P10.5 | Provider refusal → `AI_RENDER_REFUSED`; timeout → retry, then `AI_RENDER_UNAVAILABLE`; both fall back to the preview |
-| P10.6 | Frontend: a "Make photo-realistic" button on a fresh preview, progress, three-way comparison (original / preview / AI) |
+What this removed from the plan: the image-edit provider and `edit_image()`, the structure check, the AI render job and its quotas, the codes `AI_RENDER_STRUCTURE_CHANGED`, `AI_RENDER_REFUSED` and `AI_RENDER_UNAVAILABLE`, the "AI-enhanced preview" label, and the `kind=ai` render.
 
-**Acceptance**
-- Mocked success, failure, refusal and low-score paths are tested.
-- Manual smoke run with the real provider on 5 fixtures: at least 4 pass the structure check; p95 < 90 s; cost per render recorded.
+Revisit only if the owner finds the Phase 7 render not realistic enough (P7 sign-off). The earlier design is in this file's history (v2.0): refine the code preview with an image-edit model, then reject any result that changed the house's edges.
 
 ### Phase 11: Material guidance (problem B)
 
-**Depends on:** Phase 6. Can run in parallel with Phases 7–10.
+**Depends on:** Phase 6. Can run in parallel with Phases 7–9.
 
 | ID | Task |
 |---|---|
@@ -548,7 +552,7 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 
 ### Phase 12: Hardening
 
-**Depends on:** M1 (repeat after Phase 10).
+**Depends on:** M1.
 
 | ID | Task |
 |---|---|
@@ -635,9 +639,9 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 | 30 | Duplicate photos of one side | Area counted twice | Perceptual hash warning; one plane per side | P3, P5 |
 | 31 | GPS in photo metadata; faces of passers-by | Privacy leak in stored files and reports | Strip metadata; blur people | P3, P4 |
 | 32 | Text in the photo trying to instruct the AI | A "safe" verdict for unsafe content | Fixed schemas, rules in code, provider moderation | §5.9, P3 |
-| 33 | AI provider down, rate-limited or over budget | Feature stops; surprise bill | Manual drawing, deterministic preview, quotas, budget | P4, P7, P10 |
-| 34 | AI image adds or removes windows or balconies | Picture contradicts the estimate | Start from the preview; structure check; label as illustration | P10 |
-| 35 | Image provider refuses a normal house photo | Confusing failure | `AI_RENDER_REFUSED` message; fall back to the preview | P10 |
+| 33 | AI provider down, rate-limited or over budget | Photo check or outlining stops; surprise bill | Manual drawing, the code render (needs no AI), admin-set quotas and budget | P4, P7, P2.6 |
+| 34 | Render looks pasted on (halo at edges, wrong light, too clean) | The homeowner doesn't trust the picture | Edge snapping, lighting transfer, photo-matched grain, a "flip light" control, owner sign-off | P7 |
+| 35 | User wants something that isn't in the photo (a new balcony or porch) | The render can't add new structure | Say so in the UI; railings and cladding on existing edges work | P7 |
 | 36 | Under-construction house (scaffolding, unfinished floors) | Odd detection; estimate for a surface that doesn't exist yet | Warning; manual sides; plaster not estimated | P3, P6 |
 | 37 | User wants to discuss the result with a contractor | Contractor can't open the app | Self-contained PDF with formulas, rates and a notes page | P9 |
 | 38 | Account deletion request | Photos kept forever | Delete job for all files; lifecycle rules | P12 |
@@ -652,8 +656,8 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 |---|---|
 | Segmentation quality is too low | Measured in P0.5 before building; the editor and click-to-segment make correction fast |
 | Measurement error is larger than expected | Calibrated in P0.4 on real houses; honest ranges; method A always available |
-| AI realism changes the house | The deterministic preview is primary; structure check; clear labelling |
-| AI cost spikes | Per-user quotas, global budget, result reuse by hash, alarms |
+| The code render looks fake or pasted on | Spike P0.6 before building; edge snapping, lighting transfer, photo match; owner sign-off (P7 acceptance); Level 2 only if the spike shows it helps |
+| AI cost spikes (photo check, detection) | Admin-set per-user quotas and global budget (P2.6), result reuse by hash, alarms |
 | Models or providers change | Adapters + ADRs; IDs only in configuration; `make smoke-ai` |
 | Model licences restrict commercial use (D4) | Not a concern: the project is development/demo only (D4, answered 2026-12-18). The licence is still recorded in every ADR |
 | Sample rates mistaken for real prices | "Sample values" label until D2 is settled; date and source shown |
@@ -671,7 +675,6 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 | Detection | < 30 s |
 | Preview render | < 5 s |
 | Estimate recompute | < 1 s |
-| AI render | < 90 s |
 | PDF | < 20 s |
 | Other API calls | < 500 ms |
 
@@ -681,7 +684,7 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 - Curved surfaces are approximated by flat planes; roofs themselves aren't estimated.
 - No structural analysis; weight warnings are advice only.
 - Rates are samples until the owner supplies real ones; estimates are advisory, not quotations.
-- AI images are illustrations; quantities come only from the measured regions.
+- The render is your own photo with new materials applied, not a studio-quality render. It can't add structure that isn't in the photo, and its light direction is approximate.
 - Plastering and other civil work aren't estimated.
 - Preview lighting matches the original photo, not other times of day.
 
@@ -689,8 +692,8 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 
 ## 10. Later options (not planned)
 
-- Short video upload with automatic selection of the sharpest frames (requirement 5.1's "extract clear usable views"; D5).
-- Read-only share links for contractors; supplier price feeds (D6).
+- Supplier price feeds. (Contractors receive the PDF; no separate access, D6.)
+- If the code render proves not realistic enough: AI image editing (the dropped Phase 10), or a Three.js live preview (P7.10).
 - Several photos per side merged for better accuracy; phone AR measurement.
 - Multi-language UI.
 - If uptime or load outgrows one instance: a second app instance behind a load balancer, with PostgreSQL moved to its own instance.
@@ -728,20 +731,20 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 | `OUT_OF_SCOPE_BUILDING` | reject | Only houses and small low-rise buildings are supported |
 | `MULTIPLE_BUILDINGS` | warn | Mark your building in the next step |
 | `HOUSE_CUT_OFF` | warn | Part of the house is outside the photo and won't be counted |
-| `CHECK_PENDING` | info | The automatic check is delayed. You can carry on; AI images unlock once it passes |
+| `CHECK_PENDING` | info | The automatic check is delayed. You can carry on |
 | `DETECTION_UNAVAILABLE` | info | Automatic outlining is unavailable. Draw the parts by hand |
 | `PLANE_TOO_OBLIQUE` | block | Enter the wall's width or two measured lengths |
 | `MATERIAL_NOT_APPLICABLE` | reject | This material can't be used on this part |
 | `VERSION_CONFLICT` | reject | This project changed in another window. Reload to continue |
-| `AI_QUOTA_EXCEEDED` | reject | Today's limit for AI images is reached. The preview is still available |
-| `AI_RENDER_STRUCTURE_CHANGED` | info | The AI image changed your house's shape, so the preview is shown instead |
-| `AI_RENDER_REFUSED` / `AI_RENDER_UNAVAILABLE` | info | The AI image couldn't be made. The preview is still available |
+| `AI_QUOTA_EXCEEDED` | reject | Today's limit for automatic checks is reached. You can still draw, measure and preview |
+| `ADMIN_REQUIRED` | reject | Only an administrator can change this |
 
 ## Appendix B: API index
 
 | Method and path | Phase | Notes |
 |---|---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /users/me` | P2 | |
+| `GET/PUT /admin/settings` (admin only) | P2 | AI limits (D3) |
 | `POST/GET /projects`; `GET/PATCH/DELETE /projects/{id}`; `POST /projects/{id}/duplicate` | P2 | |
 | `GET /jobs/{id}`; `POST /jobs/{id}/cancel` | P1 | |
 | `POST/GET /projects/{id}/images`; `GET/PATCH/DELETE /images/{id}` | P3 | upload returns 202 |
@@ -753,7 +756,7 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 | `GET /materials`; `POST/PATCH /materials` (admin) | P6 | |
 | `POST/GET /projects/{id}/variants`; `PATCH/DELETE /variants/{id}` | P6 | |
 | `GET/PUT /variants/{id}/assignments` | P6 | with version |
-| `POST /variants/{id}/renders` (`kind=preview` P7, `kind=ai` P10); `GET /renders/{id}` | P7, P10 | 202 |
+| `POST /variants/{id}/renders`; `GET /renders/{id}` | P7 | 202 |
 | `POST/GET /variants/{id}/estimate`; `GET /projects/{id}/estimates/compare` | P8 | |
 | `GET/PUT /projects/{id}/rate-overrides` | P8 | |
 | `POST /variants/{id}/report`; `GET /projects/{id}/reports`; `GET /reports/{id}/download` | P9 | 202 |
@@ -779,11 +782,11 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | P4 Detection and outlines | Not started | | | | | |
 | P5 Region editor and measurement | Not started | | | | | |
 | P6 Catalogue, variants, quantities | Not started | | | | | |
-| P7 Preview renderer | Not started | | | | | |
+| P7 Code render (the redesigned view) | Not started | | | | | |
 | P8 Cost estimate | Not started | | | | | |
 | P9 Report | Not started | | | | | |
 | M1 Prototype complete | Not started | | | | | |
-| P10 AI redesign | Not started | | | | | |
+| P10 AI image editing | Dropped | | 2026-12-18 | 2026-12-18 | | Owner decision: the redesign is the code render in P7 |
 | P11 Material guidance | Not started | | | | | |
 | P12 Hardening | Not started | | | | | |
 | P13 EC2 deployment, backups, monitoring | Not started | | | | | |
@@ -793,12 +796,12 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 
 | # | Decision | Date | Decided by |
 |---|---|---|---|
-| D1 | | | |
-| D2 | | | |
-| D3 | | | |
-| D4 | | | |
-| D5 | | | |
-| D6 | | | |
+| D1 | India: ₹ INR, sq ft first, GST | 2026-12-18 | Owner |
+| D2 | Default sample rates in ₹, labelled "sample values" | 2026-12-18 | Owner |
+| D3 | AI limits configurable by an admin in Settings | 2026-12-18 | Owner |
+| D4 | No commercial use; non-commercial models acceptable | 2026-12-18 | Owner |
+| D5 | No video upload | 2026-12-18 | Owner |
+| D6 | No separate access; one login type for everyone | 2026-12-18 | Owner |
 
 ## Decisions (ADRs)
 
@@ -811,7 +814,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 |---|---|---|---|
 | Wall IoU / window IoU (P4) | | | |
 | Measurement error, method B (P0.4/P5) | | | |
-| AI structure-check pass rate (P10) | | | |
+| Render review by the owner (P0.6 spike, P7 sign-off) | | | |
 
 ## Deviations from the plan
 

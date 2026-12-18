@@ -1,24 +1,24 @@
 # HouseApp progress
 
-Plan: docs/implementation-plan.md (v2). This file is the only record of what is done.
+Plan: docs/implementation-plan.md (v2.1). This file is the only record of what is done.
 Status values: Not started · In progress · Blocked · Done · Deferred
 
 ## Status board
 
 | Phase | Status | Owner / session | Started | Finished | Tasks done | Notes |
 |---|---|---|---|---|---|---|
-| P0 Spikes and decisions | In progress | commandcode-agent | 2026-12-18 | | P0.1, P0.4 (synthetic), P0.8 (ADR-004/005 accepted; others proposed) | P0.2/P0.3/P0.5–P0.7 need owner input (photos, API keys) |
-| P1 Bootstrap, local stack, CI | Done | commandcode-agent | 2026-12-18 | 2026-12-18 | P1.1–P1.9 | `make up` → `/ready` 200, web loads, `noop` job succeeds |
+| P0 Spikes and decisions | In progress | commandcode-agent, claude-code | 2026-12-18 | | P0.1, P0.4 (synthetic only), P0.8 (ADR-004/005 accepted; others proposed) | Real-photo measurement (P0.4) still needs 3–5 tape-measured houses. P0.2/P0.3 partly covered by public facade datasets (see fixtures/README.md); P0.6 render spike needs no key; local models need no key |
+| P1 Bootstrap, local stack, CI | Done | commandcode-agent | 2026-12-18 | 2026-12-18 | P1.1–P1.9, plus hardening (see hand-off 2026-12-18, claude-code) | `make up` → `/ready` 200, web loads, `noop` job succeeds. Hardening branch not yet run in CI |
 | P2 Auth, projects, ownership | Not started | | | | | |
 | P3 Upload and guardrails | Not started | | | | | |
 | P4 Detection and outlines | Not started | | | | | |
 | P5 Region editor and measurement | Not started | | | | | |
 | P6 Catalogue, variants, quantities | Not started | | | | | |
-| P7 Preview renderer | Not started | | | | | |
+| P7 Code render (the redesigned view) | Not started | | | | | |
 | P8 Cost estimate | Not started | | | | | |
 | P9 Report | Not started | | | | | |
 | M1 Prototype complete | Not started | | | | | |
-| P10 AI redesign | Not started | | | | | |
+| P10 AI image editing | Dropped | | 2026-12-18 | 2026-12-18 | | Owner decision: the redesign is the code render in P7 |
 | P11 Material guidance | Not started | | | | | |
 | P12 Hardening | Not started | | | | | |
 | P13 EC2 deployment, backups, monitoring | Not started | | | | | |
@@ -28,20 +28,20 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 
 | # | Decision | Date | Decided by |
 |---|---|---|---|
-| D1 | Target country/region — pending. Default in use: configurable, samples labelled "sample values" | | |
-| D2 | Real material/labour rates — pending. Default in use: seeded sample values with `updated_at` per rate | | |
-| D3 | Monthly AI spend limit — pending. Default in use: global `AI_DAILY_BUDGET`, AI stops at limit, deterministic paths keep working | | |
-| D4 | **Answered:** No commercial use — development/demo only, will not reach real users. Non-commercial models are acceptable (licence still recorded per ADR) | 2026-12-18 | Owner |
-| D5 | Video upload — pending. Default: photos only in M1 | | |
-| D6 | Secondary user access — pending. Default: PDF only in M1 | | |
+| D1 | **India.** ₹ INR, money in paise, sq ft and feet shown first (m² and m beside them), GST lines, `region_code` `IN`. Sample defaults to confirm with a local contractor | 2026-12-18 | Owner |
+| D2 | **Default:** sample values in ₹ with `rates_updated_at` and `rates_source`, labelled "sample values" | 2026-12-18 | Owner |
+| D3 | **Admin-configurable** in a Settings page (task P2.6, table `app_settings`); env vars give only the first defaults | 2026-12-18 | Owner |
+| D4 | **No commercial use** — development/demo only, will not reach real users. Non-commercial models are acceptable (licence still recorded per ADR) | 2026-12-18 | Owner |
+| D5 | **No video upload.** Photos only | 2026-12-18 | Owner |
+| D6 | **No separate access.** One login type for everyone; contractors get the PDF; the admin is an ordinary account with `is_admin` | 2026-12-18 | Owner |
 
 ## Decisions (ADRs)
 
 | ADR | Topic | Status | Summary |
 |---|---|---|---|
-| ADR-001 | Segmentation | Proposed | Blocked on P0.5 spike (API keys + P0.3 labels) |
-| ADR-002 | Image edit | Proposed | Blocked on P0.6 spike; no free image-edit model exists |
-| ADR-003 | Vision model + data terms | Proposed | Blocked on P0.7 spike; candidate `nvidia/nemotron-3.5-super-vl:free` |
+| ADR-001 | Segmentation | Proposed | Blocked on P0.5. Candidates: SAM 3 / SAM 2.1 Tiny self-hosted on the Mac, hosted SAM, no-model baseline |
+| ADR-002 | Render approach (code render) | Proposed | Replaces the image-edit ADR (AI image edit dropped 2026-12-18). Blocked on the P0.6 render spike and owner review of the images |
+| ADR-003 | Vision model + data terms | Proposed | Blocked on P0.7. Candidates: local Qwen3-VL (private), DeepSeek V4.1 Flash, Crux Alpha (free only to 2026-12-22, trains on prompts), Gemini/Groq/OpenRouter free tiers |
 | ADR-004 | Job queue | Accepted | Postgres `jobs` table, `FOR UPDATE SKIP LOCKED` |
 | ADR-005 | PDF library | Accepted | WeasyPrint, system deps in the Dockerfile |
 | ADR-006 | Measurement uncertainty + blur thresholds | Proposed | Starting values kept; synthetic run done, real-photo run pending |
@@ -52,7 +52,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 |---|---|---|---|
 | Wall IoU / window IoU (P4) | | | |
 | Measurement error, method B (P0.4/P5) | **synthetic:** 5/5 within ±15%, max 2.14% (A ~0%, B-default −14.09% on non-standard door, C max 24.23% within ±30% band). Real-photo run pending P0.2 | 2026-12-18 | `spikes/measure/synthetic_eval.py` |
-| AI structure-check pass rate (P10) | | | |
+| Render review by the owner (P0.6 spike, P7 sign-off) | First run on 3 CMP images: 0.03–0.2 s per render, 100% of pixels outside the region unchanged, broad-light correlation 0.96–0.99. Owner review of the images pending | 2026-12-18 | `spikes/render/` |
 
 ## Deviations from the plan
 
@@ -61,15 +61,38 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 2026-12-18 | P1.4 / P1.7 | Local S3-compatible service is RustFS (`rustfs/rustfs`), not MinIO | MinIO Docker images were removed from Docker Hub and Quay in Sep 2026; the S3 API wrapper is unchanged | — |
 | 2026-12-18 | P1.6 / P1.8 | Frontend lint uses oxlint instead of eslint | Vite 8 `react-ts` template ships oxlint; zero-config and fast (0 warnings on 14 files) | — |
 | 2026-12-18 | P1 | Committed directly to `main`; no `develop`/feature branches yet | Repo started on `main` at the owner's direction | — |
+| 2026-12-18 | Plan 2.1 | Phase 10 (AI image edit) dropped; Phase 7 is now the code render; P0.6 is a render spike; ADR-002 is the render approach; new task P2.6 (admin settings) | Owner decisions D1–D6 and "render through code" | ADR-002 |
 
 ## Open issues
 
 | # | Issue | Found in | Severity | Target phase |
 |---|---|---|---|---|
-| 1 | Phase 0 spikes P0.5–P0.7 need OpenRouter/Fireworks API keys | P0 | High | P0 |
-| 2 | Phase 0 fixtures P0.2–P0.3 need licensed exterior photos + real measurements | P0 | High | P0 |
+| 1 | P0.7 hosted candidates need provider keys (DeepSeek, Gemini, Groq, OpenRouter). Not needed for the local model (Qwen3-VL) or for P0.5/P0.6 | P0 | Medium | P0 |
+| 2 | Real-photo measurement check (P0.4) needs 3–5 houses with tape-measured wall, door and window sizes. Public datasets have outlines but no real dimensions | P0 | High | P0 (gate before P5) |
+| 3 | Font rule (one even sans-serif): Tailwind's default is the system font stack, which differs per device. Decide: bundle Inter (`@fontsource-variable/inter`) or accept the system font. The PDF image also needs the same font installed (P9) | P1 | Low | P2 / P9 |
+| 4 | `rustfs/rustfs:latest` is unpinned in compose and CI | P1 | Low | P2 |
+| 5 | Pre-commit covers only the backend | P1 | Low | P2 |
+| 6 | Hardening changes (reaper, guarded job outcome, test database, /ready migrations, public S3 address, Dockerfile non-root, migrate service) were written without Docker running; CI has not run them yet | P1 | Medium | next CI run |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, claude-code, Plan 2.1 + Phase 1 hardening + P0.6 render spike
+- Done:
+  - **Plan 2.1** is `docs/implementation-plan.md`: owner decisions D1–D6, Phase 10 dropped (code render in Phase 7), new task P2.6 (admin settings), ownership test covers every route that takes an id, P0.7 candidate list (DeepSeek V4.1 Flash, Crux Alpha, local Qwen3-VL, free tiers).
+  - ADR-001/002/003/004 rewritten (ADR-002 is now the render approach); frontend error copy no longer has `AI_RENDER_*`.
+  - **Phase 1 hardening** (backend, not yet run in CI): reaper fails a job with no attempts left (`WORKER_LOST`); a worker only writes a job's outcome while it still owns it (cancel works); tests use a separate `<name>_test` database migrated by Alembic; `/ready` also checks migrations; `S3_PUBLIC_ENDPOINT_URL` for browser-reachable presigned links; compose `migrate` service; backend `.dockerignore`, non-root user, CI job that builds the image.
+  - **P0.6 render spike** `spikes/render/`: Level 1 and Level 2 on 3 CMP facade images, results and faults in its README.
+  - Datasets recorded in `fixtures/README.md`.
+- Half-done: P0.6 (owner has not reviewed the images; images are in `temp/render-work/out3/` on the PC, not in the repo). The official CMP zips were still downloading from a slow server; the Hugging Face mirror was used.
+- How to verify:
+  - Backend changes could not be run here (Docker was not running). Run `make test` (it creates `houseapp_test`) or push and let CI run: new tests are `test_reaper_fails_a_stale_job_that_has_no_attempts_left`, `test_cancelled_running_job_is_not_overwritten_by_the_worker`, `test_job_cancelled_helper_sees_a_cancel`, `test_ready_returns_503_when_migrations_are_pending`, `test_storage_presign.py`.
+  - Spike: `cd spikes/render && uv run python run_cmp.py <eval.parquet> <out dir>`.
+- Next step: run CI on this branch and fix anything it finds; then Phase 2 (P2.1 onwards). In parallel: owner reviews the render images; owner supplies 3–5 measured houses; run P0.7 with a local model.
+- Watch out for:
+  - The facade label in CMP includes trees and signs, so they get repainted: occluder regions are needed (plan §5.3, P7.6).
+  - Mac-only model builds (MLX, Core ML, MPS) don't run in Docker or on EC2.
+  - Crux Alpha is free only until 00:00 UTC on 2026-12-22 and trains on prompts.
+  - Commits on this branch use the local git email set for this clone.
 
 ### 2026-12-18, commandcode-agent, Phase 1
 - Done: P1.1–P1.9. Backend skeleton (`app.main`, settings, JSON logs + request

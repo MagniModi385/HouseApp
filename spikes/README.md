@@ -7,7 +7,7 @@ Throwaway experiments that settle risky choices before product code is built
 |---|---|---|
 | `measure/` | P0.4 measurement methods A/B/C | **Done on synthetic data**; real-photo run blocked on P0.2 |
 | `segment/` | P0.5 segmentation options | **Blocked** — needs OpenRouter/Fireworks API keys and P0.3 labelled photos |
-| `edit/` | P0.6 image-edit providers | **Blocked** — needs API keys and P0.2 fixtures |
+| `render/` | P0.6 code render (replaces the image-edit spike) | **In progress**: needs no API key; uses dataset images |
 | `vision/` | P0.7 vision-check model + schema | **Blocked** — needs API keys and P0.2 fixtures |
 
 Rules:
