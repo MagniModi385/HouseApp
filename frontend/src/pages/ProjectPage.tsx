@@ -10,6 +10,7 @@ import {
   type SurfaceCondition,
 } from '../api/projects'
 import { FormField, inputClass, primaryButtonClass } from '../components/FormField'
+import { GeometryEditor } from '../components/GeometryEditor'
 import { UploadStep } from '../components/UploadStep'
 import { errorCode } from '../lib/apiError'
 import { showErrorToast } from '../lib/toastError'
@@ -18,8 +19,8 @@ import { showErrorToast } from '../lib/toastError'
 const STEPS = [
   { id: 'details', label: 'Project details', ready: true },
   { id: 'upload', label: 'Upload photos', ready: true },
-  { id: 'regions', label: 'Outline the parts', ready: false },
-  { id: 'measure', label: 'Measure', ready: false },
+  { id: 'regions', label: 'Outline the parts', ready: true },
+  { id: 'measure', label: 'Measure', ready: true },
   { id: 'materials', label: 'Choose materials', ready: false },
   { id: 'preview', label: 'Preview', ready: false },
   { id: 'estimate', label: 'Estimate', ready: false },
@@ -199,6 +200,8 @@ export function ProjectPage() {
 
       {step === 'upload' ? (
         <UploadStep projectId={project.data.id} />
+      ) : step === 'regions' || step === 'measure' ? (
+        <GeometryEditor key={step} project={project.data} mode={step} />
       ) : (
         <DetailsForm key={`${project.data.id}-${project.data.version}`} project={project.data} />
       )}

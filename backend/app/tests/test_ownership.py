@@ -28,10 +28,12 @@ def _resources_of(client, db_session, account) -> dict[str, str]:
         headers=account["headers"],
     )
     assert upload.status_code == 202, upload.text
+    sides = client.get(f"/api/v1/projects/{project['id']}/sides", headers=account["headers"])
     return {
         "project_id": project["id"],
         "job_id": str(job.id),
         "image_id": upload.json()["image"]["id"],
+        "side_id": sides.json()[0]["id"],
     }
 
 
@@ -57,9 +59,9 @@ def test_other_users_get_404_on_every_route_with_an_id(client, db_session, regis
             assert signed_out.status_code == 401, (method, path, signed_out.text)
             checked += 1
 
-    # projects (get, patch, delete, duplicate), their photos and sides, photos (get, patch,
-    # delete, recheck) and jobs (get, cancel)
-    assert checked >= 13
+    # projects (get, patch, delete, duplicate), their photos, sides and measurements, photos
+    # (get, patch, delete, recheck), their walls and outlines (get, put each) and jobs
+    assert checked >= 19
 
     # Nothing happened to the owner's data
     assert (

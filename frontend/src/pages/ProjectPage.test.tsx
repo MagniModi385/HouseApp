@@ -8,7 +8,7 @@ import { renderApp, signIn } from '../test/renderApp'
 resetAfterEachTest()
 
 describe('Project page', () => {
-  it('shows the steps, with only the first two open', async () => {
+  it('shows the steps, with the first four open', async () => {
     signIn(user)
     mockApi({ 'GET /projects/p1': () => ({ body: project() }) })
     renderApp('/projects/p1')
@@ -16,7 +16,8 @@ describe('Project page', () => {
     expect(await screen.findByRole('heading', { name: 'Our house' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /1\. Project details/ })).toBeEnabled()
     expect(screen.getByRole('button', { name: /2\. Upload photos/ })).toBeEnabled()
-    expect(screen.getByRole('button', { name: /3\. Outline the parts/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /4\. Measure/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /5\. Choose materials/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /8\. Report/ })).toBeDisabled()
   })
 

@@ -40,3 +40,9 @@ class SideRead(BaseModel):
     name: str
     mode: str
     image_count: int
+    copy_of_side_id: uuid.UUID | None = None
+    manual_width_m: float | None = None
+    manual_height_m: float | None = None
+    manual_openings_m2: float | None = None
+    # set by PATCH, so the editor can keep saving without reloading
+    project_version: int | None = None
