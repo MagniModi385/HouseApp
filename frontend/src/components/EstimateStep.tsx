@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Calculator, RefreshCw } from 'lucide-react'
 
 import {
   compareDesigns,
@@ -7,212 +7,79 @@ import {
   getRates,
   makeEstimate,
   putRates,
-  type CostLine,
-  type Estimate,
   type RateRow,
 } from '../api/estimates'
-import { listVariants } from '../api/materials'
+import type { Variant } from '../api/materials'
 import type { Project } from '../api/projects'
+import { getErrorCopy } from '../i18n/errors'
 import { errorCode } from '../lib/apiError'
-import { formatMoney, fromMinor, toMinor } from '../lib/money'
-import { categoryName } from '../lib/materials'
-import { showErrorToast } from '../lib/toastError'
-import { inputClass, primaryButtonClass, secondaryButtonClass } from './FormField'
+import { Badge, Button, EmptyState, Notice, Skeleton, type SaveStateValue } from '../ui'
+import { useReportSaveState } from '../workspace'
+import { DesignGate } from './DesignGate'
+import { AssumptionsSection } from './estimate/AssumptionsSection'
+import { CategoryBars, TotalsCard } from './estimate/BreakdownCards'
+import { CompareCard } from './estimate/CompareCard'
+import { EstimateSkeleton } from './estimate/EstimateSkeleton'
+import { groupByCategory } from './estimate/estimateModel'
+import { LinesCard } from './estimate/LinesCard'
+import { RatesCard } from './estimate/RatesCard'
+import { SummaryCard } from './estimate/SummaryCard'
+import type { AssumptionFix } from './estimate/assumptions'
+import { formatWhen } from './format'
+import { useGoToStep } from './useGoToStep'
 
-const SIDE_NAMES: Record<string, string> = { front: 'front', left: 'left side', right: 'right side', rear: 'back' }
-
-type AssumptionText = (side?: string, material?: string, what?: string) => string
-
-const ASSUMPTIONS: Record<string, AssumptionText> = {
-  SAMPLE_RATES: () => 'Some rates are sample values, not real prices. Replace them with your own below.',
-  SIDE_EXCLUDED: (side) => `The ${SIDE_NAMES[side ?? ''] ?? side} of the house is left out.`,
-  SIDE_TYPED_IN: (side) => `The ${SIDE_NAMES[side ?? ''] ?? side} uses the size you typed in.`,
-  DEFAULT_DOOR_SIZE: () => 'A standard door size was used to set the scale on at least one wall (about ±10%).',
-  SINGLE_LENGTH_SCALE: () => 'One length was used to set the scale on at least one wall (about ±15%).',
-  PLASTERING_EXCLUDED: () => 'Bare brick needs plastering first. Plastering is not in this estimate.',
-  NO_SCAFFOLDING: () => 'Scaffolding is not included. Add it in the project details if you need it.',
-  SCAFFOLDING_ABOVE_GROUND: () => 'Scaffolding is priced for the part of the finished area above the ground floor.',
-  COST_PER_AREA_UNUSUAL: () => 'The cost per square metre looks unusual. Check the rates and the quantities.',
-  RATE_FAR_FROM_CATALOGUE: (_side, material, what) => `The ${what} rate you entered for ${material} is far from the catalogue figure. Check it.`,
-  CHECK_MEASUREMENTS: () => 'Some measurements look wrong (see the warnings in step 4). The estimate follows them.',
-  REGION_NOT_MEASURED: () => 'A part has no scale yet, so it is left out.',
-  REGION_NOT_ON_A_WALL: () => 'A part is not on any wall, so it is left out.',
-  SIDE_NOT_MANUAL: () => 'A side has a material but no typed-in size, so it is left out.',
+/** The header's save indicator for this screen. A component of its own so it only reports once there is something to report on. */
+function EstimateSaveState({ state, label }: { state: SaveStateValue; label: string }) {
+  useReportSaveState(state, label)
+  return null
 }
 
-const KIND_ORDER = ['material', 'labour', 'preparation', 'scaffolding']
-
-function LineRow({ line, currency }: { line: CostLine; currency: string }) {
+function ErrorNotice({ error, title, onRetry, retrying }: { error: unknown; title: string; onRetry: () => void; retrying?: boolean }) {
+  const copy = getErrorCopy(errorCode(error))
   return (
-    <li className="border-t border-slate-200 py-2">
-      <details>
-        <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 text-sm">
-          <span className="text-slate-900">
-            {line.description}
-            {line.buy && <span className="ml-2 text-xs text-slate-600">{line.buy}</span>}
-          </span>
-          <span className="font-medium text-slate-900">{formatMoney(line.amount_minor, currency)}</span>
-        </summary>
-        <div className="mt-1 space-y-0.5 text-xs text-slate-700">
-          <p>{line.formula}</p>
-          <p>
-            Range {formatMoney(line.low_minor, currency)} to {formatMoney(line.high_minor, currency)}
-            {line.kind === 'material' &&
-              (line.rate_source === 'project'
-                ? '. Rate: your own.'
-                : line.is_sample
-                  ? '. Rate: sample value.'
-                  : '. Rate: catalogue.')}
-          </p>
-        </div>
-      </details>
-    </li>
+    <Notice
+      tone="bad"
+      role="alert"
+      title={title}
+      action={
+        <Button size="sm" loading={retrying} onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    >
+      {copy.message} {copy.fix}
+    </Notice>
   )
 }
 
-function RateEditor({ row, onSave }: { row: RateRow; onSave: (c: Partial<RateRow>) => void }) {
-  const [rate, setRate] = useState(fromMinor(row.rate_per_unit_minor))
-  const [labour, setLabour] = useState(fromMinor(row.labour_rate_minor))
-  const [waste, setWaste] = useState(row.wastage_pct == null ? '' : String(row.wastage_pct))
-
-  const latest = useRef({ row, onSave })
-  useEffect(() => {
-    latest.current = { row, onSave }
-  })
-
-  // wait until typing pauses, then save
-  useEffect(() => {
-    const { row } = latest.current
-    const next = {
-      rate_per_unit_minor: toMinor(rate),
-      labour_rate_minor: toMinor(labour),
-      wastage_pct: waste.trim() === '' || Number.isNaN(Number(waste)) ? null : Number(waste),
-    }
-    const same =
-      next.rate_per_unit_minor === row.rate_per_unit_minor &&
-      next.labour_rate_minor === row.labour_rate_minor &&
-      next.wastage_pct === row.wastage_pct
-    if (same) return
-    const timer = window.setTimeout(() => latest.current.onSave(next), 700)
-    return () => window.clearTimeout(timer)
-  }, [rate, labour, waste])
-
-  const own = row.rate_per_unit_minor != null || row.labour_rate_minor != null || row.wastage_pct != null
-  return (
-    <tr className="border-t border-slate-200 align-top">
-      <td className="p-2 text-sm">
-        {row.name}
-        {row.is_sample && !own && <span className="ml-2 text-xs text-slate-600">sample values</span>}
-        {own && <span className="ml-2 text-xs text-blue-800">your rates</span>}
-      </td>
-      <td className="p-2">
-        <label className="sr-only" htmlFor={`rate-${row.slug}`}>{`Price per ${row.unit} for ${row.name}`}</label>
-        <input id={`rate-${row.slug}`} inputMode="decimal" className={`${inputClass} w-28 py-1`} value={rate}
-          placeholder={fromMinor(row.catalogue_rate_minor)} onChange={(e) => setRate(e.target.value)} />
-        <span className="ml-1 text-xs text-slate-600">per {row.unit}</span>
-      </td>
-      <td className="p-2">
-        <label className="sr-only" htmlFor={`labour-${row.slug}`}>{`Labour per ${row.labour_unit === 'm2' ? 'm²' : row.labour_unit} for ${row.name}`}</label>
-        <input id={`labour-${row.slug}`} inputMode="decimal" className={`${inputClass} w-24 py-1`} value={labour}
-          placeholder={fromMinor(row.catalogue_labour_minor)} onChange={(e) => setLabour(e.target.value)} />
-        <span className="ml-1 text-xs text-slate-600">per {row.labour_unit === 'm2' ? 'm²' : row.labour_unit}</span>
-      </td>
-      <td className="p-2">
-        <label className="sr-only" htmlFor={`waste-${row.slug}`}>{`Waste for ${row.name}`}</label>
-        <input id={`waste-${row.slug}`} inputMode="decimal" className={`${inputClass} w-20 py-1`} value={waste}
-          placeholder={String(row.catalogue_wastage_pct)} onChange={(e) => setWaste(e.target.value)} />
-        <span className="ml-1 text-xs text-slate-600">% waste</span>
-      </td>
-      <td className="p-2">
-        {own && (
-          <button type="button" className={secondaryButtonClass} aria-label={`Use the catalogue rates for ${row.name}`}
-            onClick={() => { setRate(''); setLabour(''); setWaste('') }}>
-            Reset
-          </button>
-        )}
-      </td>
-    </tr>
-  )
-}
-
-function Totals({ estimate }: { estimate: Estimate }) {
-  const t = estimate.totals
-  const c = estimate.currency
-  const rows: [string, number][] = [
-    ['Materials', t.material],
-    ['Labour', t.labour],
-    ['Preparation', t.preparation],
-    ['Scaffolding', t.scaffolding],
-  ]
-  return (
-    <div className="space-y-3 rounded border border-slate-300 bg-white p-4">
-      <div>
-        <p className="text-sm text-slate-600">Most likely total</p>
-        <p className="text-3xl font-semibold text-slate-900">{formatMoney(t.grand_total, c)}</p>
-        <p className="text-sm text-slate-700">
-          Could be {formatMoney(t.low, c)} to {formatMoney(t.high, c)}, depending on how exact the measurements are.
-        </p>
-      </div>
-      <table className="w-full text-sm">
-        <tbody>
-          {rows.filter(([, v]) => v > 0).map(([label, v]) => (
-            <tr key={label} className="border-t border-slate-200">
-              <td className="py-1">{label}</td>
-              <td className="py-1 text-right">{formatMoney(v, c)}</td>
-            </tr>
-          ))}
-          <tr className="border-t border-slate-300 font-medium">
-            <td className="py-1">Subtotal</td>
-            <td className="py-1 text-right">{formatMoney(t.subtotal, c)}</td>
-          </tr>
-          <tr className="border-t border-slate-200">
-            <td className="py-1">Extra for surprises</td>
-            <td className="py-1 text-right">{formatMoney(t.contingency, c)}</td>
-          </tr>
-          <tr className="border-t border-slate-200">
-            <td className="py-1">GST</td>
-            <td className="py-1 text-right">{formatMoney(t.tax, c)}</td>
-          </tr>
-          <tr className="border-t border-slate-300 font-semibold">
-            <td className="py-1">Total</td>
-            <td className="py-1 text-right">{formatMoney(t.grand_total, c)}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-export function EstimateStep({ project }: { project: Project }) {
+function EstimateBody({ project, design, designs }: { project: Project; design: Variant; designs: Variant[] }) {
   const queryClient = useQueryClient()
-  const variants = useQuery({ queryKey: ['variants', project.id], queryFn: () => listVariants(project.id) })
-  const [picked, setPicked] = useState<string | null>(null)
-  const variantId = picked && variants.data?.some((v) => v.id === picked) ? picked : (variants.data?.[0]?.id ?? null)
+  const goToStep = useGoToStep()
+  const variantId = design.id
 
   const estimate = useQuery({
     queryKey: ['estimate', variantId, project.version],
-    queryFn: () => getEstimate(variantId as string),
-    enabled: variantId != null,
+    queryFn: () => getEstimate(variantId),
   })
   const rates = useQuery({
     queryKey: ['rates', project.id, project.version],
     queryFn: () => getRates(project.id),
-    enabled: variantId != null,
   })
-  const designs = variants.data ?? []
+  const data = estimate.data
   const compare = useQuery({
-    queryKey: ['compare', project.id, designs.map((v) => v.id).join(','), project.version, estimate.data?.id],
+    queryKey: ['compare', project.id, designs.map((v) => v.id).join(','), project.version, data?.id],
     queryFn: () => compareDesigns(project.id, designs.map((v) => v.id)),
-    enabled: designs.length > 1 && estimate.data != null,
+    enabled: designs.length > 1 && data != null,
+    // keep showing the table while the figures are refreshed after a rate changes
+    placeholderData: keepPreviousData,
   })
 
   const make = useMutation({
-    mutationFn: () => makeEstimate(variantId as string),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['estimate', variantId, project.version], data)
+    mutationFn: () => makeEstimate(variantId),
+    onSuccess: (made) => {
+      queryClient.setQueryData(['estimate', variantId, project.version], made)
       void queryClient.invalidateQueries({ queryKey: ['compare', project.id] })
     },
-    onError: (e) => showErrorToast(errorCode(e)),
   })
 
   const saveRate = useMutation({
@@ -225,151 +92,218 @@ export function EstimateStep({ project }: { project: Project }) {
           wastage_pct: args.changes.wastage_pct ?? null,
         },
       ]),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['rates', project.id, project.version], data)
-      if (estimate.data) make.mutate() // the totals follow the new rate
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['rates', project.id, project.version], saved)
+      if (data) make.mutate() // the totals follow the new rate
     },
-    onError: (e) => showErrorToast(errorCode(e)),
   })
 
-  if (variants.isPending) return <p className="text-slate-600">Loading…</p>
-  if (variants.isError) return <p className="text-red-800">The designs could not be loaded. Try again in a moment.</p>
-  if (!variantId) return <p className="text-sm text-slate-700">Make a design and choose materials in step 5 first.</p>
+  function onFix(fix: AssumptionFix) {
+    if ('rates' in fix) {
+      const card = document.getElementById('estimate-rates')
+      card?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+      card?.querySelector('input')?.focus({ preventScroll: true })
+    } else {
+      goToStep?.(fix.step)
+    }
+  }
 
-  const data = estimate.data
-  const categories = data ? [...new Set(data.lines.map((l) => l.category))] : []
+  // What the header's save indicator says.
+  const failed = make.isError || saveRate.isError || estimate.isError
+  const saving = make.isPending || saveRate.isPending
+  const saveState = failed ? 'failed' : saving ? 'saving' : data && !data.stale ? 'saved' : 'stale'
+  const saveLabel = failed
+    ? estimate.isError && !make.isError && !saveRate.isError
+      ? 'Estimate could not be loaded'
+      : "Couldn't update the estimate"
+    : saving
+      ? 'Updating the estimate…'
+      : data
+        ? data.stale
+          ? 'Estimate needs updating'
+          : 'Estimate is up to date'
+        : 'No estimate yet'
+
+  if (estimate.isPending) return <EstimateSkeleton />
+  if (estimate.isError) {
+    return (
+      <>
+        <EstimateSaveState state={saveState} label={saveLabel} />
+        <ErrorNotice
+          error={estimate.error}
+          title="The estimate could not be loaded"
+          onRetry={() => void estimate.refetch()}
+          retrying={estimate.isFetching}
+        />
+      </>
+    )
+  }
+
+  const makeError = make.isError && (
+    <ErrorNotice error={make.error} title="The estimate could not be worked out" onRetry={() => make.mutate()} retrying={make.isPending} />
+  )
+
+  if (!data) {
+    return (
+      <>
+        <EstimateSaveState state={saveState} label={saveLabel} />
+        {makeError}
+        <EmptyState
+          icon={<Calculator />}
+          title={`No estimate yet for ${design.name}`}
+          action={
+            <div className="flex flex-col items-center gap-3">
+              <Button variant="primary" loading={make.isPending} onClick={() => make.mutate()}>
+                Work out the estimate
+              </Button>
+              {make.isPending && (
+                <span role="status" className="text-small text-ink-soft">
+                  Working out the estimate…
+                </span>
+              )}
+            </div>
+          }
+        >
+          We will add up the materials, labour, preparation and the extras for this design, and show where the money goes.
+        </EmptyState>
+      </>
+    )
+  }
+
+  const groups = groupByCategory(data.lines)
+  const rateRows = rates.data?.rows ?? []
 
   return (
-    <section aria-label="Estimate" className="space-y-5">
-      <div>
-        <h2 className="text-lg font-semibold text-slate-900">Estimate</h2>
-        <p role="note" className="mt-1 rounded border border-amber-700 bg-amber-50 p-2 text-sm font-medium text-amber-950">
-          Advisory estimate, not a quotation. A contractor must measure and quote before any work.
-        </p>
-      </div>
+    <>
+      <EstimateSaveState state={saveState} label={saveLabel} />
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
-          <label htmlFor="estimate-design" className="mb-1 block text-sm font-medium text-slate-800">Design</label>
-          <select id="estimate-design" className={`${inputClass} w-56`} value={variantId} onChange={(e) => setPicked(e.target.value)}>
-            {designs.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-          </select>
-        </div>
-        <button type="button" className={primaryButtonClass} disabled={make.isPending || (data != null && !data.stale)} onClick={() => make.mutate()}>
-          {data ? 'Update estimate' : 'Work out the estimate'}
-        </button>
-        {data?.stale && (
-          <span className="rounded border border-amber-700 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900">Out of date</span>
-        )}
-      </div>
-
-      {estimate.isPending ? (
-        <p className="text-slate-600">Loading…</p>
-      ) : !data ? (
-        <p className="text-sm text-slate-700">No estimate yet. Choose “Work out the estimate”.</p>
-      ) : (
-        <>
-          <Totals estimate={data} />
-
-          <div className="space-y-4">
-            {categories.map((category) => {
-              const lines = data.lines
-                .filter((l) => l.category === category)
-                .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
-              const sum = lines.reduce((n, l) => n + l.amount_minor, 0)
-              return (
-                <section key={category} aria-label={category === 'preparation' ? 'Preparation' : category === 'scaffolding' ? 'Scaffolding' : categoryName(category)} className="rounded border border-slate-300 bg-white p-3">
-                  <h3 className="flex justify-between text-sm font-semibold text-slate-900">
-                    <span>{category === 'preparation' ? 'Preparation' : category === 'scaffolding' ? 'Scaffolding' : categoryName(category)}</span>
-                    <span>{formatMoney(sum, data.currency)}</span>
-                  </h3>
-                  <ul>
-                    {lines.map((l, i) => (
-                      <LineRow key={`${l.kind}-${l.description}-${i}`} line={l} currency={data.currency} />
-                    ))}
-                  </ul>
-                </section>
-              )
-            })}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-title text-ink">Estimate for {design.name}</h3>
+            {data.stale && (
+              <Badge tone="warn" icon={<RefreshCw aria-hidden="true" />}>
+                Out of date
+              </Badge>
+            )}
           </div>
-
-          {data.assumptions.length > 0 && (
-            <section aria-label="What this estimate assumes">
-              <h3 className="mb-1 text-base font-semibold text-slate-900">What this estimate assumes</h3>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-slate-800">
-                {data.assumptions.map((a, i) => (
-                  <li key={`${a.code}-${a.side ?? ''}-${i}`}>{(ASSUMPTIONS[a.code] ?? (() => a.code))(a.side, a.material, a.what)}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
-
-      {rates.data && rates.data.rows.length > 0 && (
-        <section aria-label="Rates" className="space-y-2">
-          <h3 className="text-base font-semibold text-slate-900">Rates you can change</h3>
-          <p className="text-xs text-slate-600">
-            The grey figure is the catalogue's. Type your own price to use it for this project only; the estimate updates when you stop typing.
+          <p className="text-small text-ink-soft">
+            Worked out {formatWhen(data.created_at)}.
+            {designs.length > 1 && ' To look at another design, change it in the bar above.'}
           </p>
-          <div className="overflow-x-auto rounded border border-slate-300 bg-white">
-            <table className="w-full min-w-[36rem]">
-              <thead>
-                <tr className="text-left text-sm text-slate-600">
-                  <th className="p-2 font-medium">Material</th>
-                  <th className="p-2 font-medium">Price</th>
-                  <th className="p-2 font-medium">Labour</th>
-                  <th className="p-2 font-medium">Waste</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {rates.data.rows.map((row) => (
-                  <RateEditor key={`${row.material_id}-${row.rate_per_unit_minor}-${row.labour_rate_minor}-${row.wastage_pct}`}
-                    row={row}
-                    onSave={(changes) => saveRate.mutate({ row, changes })} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        </div>
+        <div className="flex items-center gap-3">
+          {make.isPending && (
+            <span role="status" className="text-small text-ink-soft">
+              Working out the estimate…
+            </span>
+          )}
+          <Button
+            variant="primary"
+            icon={<RefreshCw />}
+            loading={make.isPending}
+            disabled={!data.stale}
+            onClick={() => make.mutate()}
+          >
+            Update estimate
+          </Button>
+        </div>
+      </div>
+
+      {makeError}
+
+      {data.stale && (
+        <Notice tone="warn" title="This estimate is behind your latest choices">
+          The materials, measurements, rates or project details changed after it was worked out. Press Update
+          estimate to bring the figures up to date.
+        </Notice>
       )}
 
-      {compare.data && compare.data.variants.length > 1 && (
-        <section aria-label="Compare designs" className="space-y-2">
-          <h3 className="text-base font-semibold text-slate-900">Compare designs</h3>
-          <div className="overflow-x-auto rounded border border-slate-300 bg-white">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-slate-600">
-                  <th className="p-2 font-medium">Part of the cost</th>
-                  {compare.data.variants.map((v) => (
-                    <th key={v.variant_id} className="p-2 font-medium">{v.name}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {compare.data.categories.map((c) => (
-                  <tr key={c} className="border-t border-slate-200">
-                    <td className="p-2">{c === 'preparation' ? 'Preparation' : c === 'scaffolding' ? 'Scaffolding' : categoryName(c)}</td>
-                    {compare.data.variants.map((v) => (
-                      <td key={v.variant_id} className="p-2">{formatMoney(v.totals.by_category[c] ?? 0, project.currency)}</td>
-                    ))}
-                  </tr>
-                ))}
-                <tr className="border-t border-slate-300 font-semibold">
-                  <td className="p-2">Total with extras and GST</td>
-                  {compare.data.variants.map((v) => (
-                    <td key={v.variant_id} className="p-2">{formatMoney(v.totals.grand_total, project.currency)}</td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+      <SummaryCard estimate={data} displayUnits={project.display_units} />
+
+      <div className="grid gap-4 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <CategoryBars groups={groups} currency={data.currency} />
+        <TotalsCard estimate={data} contingencyPct={project.contingency_pct} />
+      </div>
+
+      <AssumptionsSection assumptions={data.assumptions} onFix={onFix} />
+
+      <section aria-label="The cost line by line" className="space-y-3">
+        <div>
+          <h3 className="text-heading text-ink">The cost line by line</h3>
+          <p className="text-small text-ink-soft">Open a line to see how its amount was worked out.</p>
+        </div>
+        <div className="space-y-4">
+          {groups.map((group) => (
+            <LinesCard key={group.category} group={group} currency={data.currency} />
+          ))}
+        </div>
+      </section>
+
+      {rates.isPending ? (
+        <Skeleton className="h-40 w-full rounded-card" />
+      ) : rates.isError ? (
+        <ErrorNotice
+          error={rates.error}
+          title="The rates could not be loaded"
+          onRetry={() => void rates.refetch()}
+          retrying={rates.isFetching}
+        />
+      ) : (
+        rateRows.length > 0 && (
+          <RatesCard
+            rows={rateRows}
+            onSave={(row, changes) => saveRate.mutate({ row, changes })}
+            notice={
+              saveRate.isError && (
+                <ErrorNotice
+                  error={saveRate.error}
+                  title="Your rate could not be saved"
+                  onRetry={() => saveRate.variables && saveRate.mutate(saveRate.variables)}
+                  retrying={saveRate.isPending}
+                />
+              )
+            }
+          />
+        )
       )}
+
+      {designs.length > 1 &&
+        (compare.data && compare.data.variants.length > 1 ? (
+          <CompareCard comparison={compare.data} currency={project.currency} />
+        ) : compare.isError ? (
+          <ErrorNotice
+            error={compare.error}
+            title="The comparison could not be loaded"
+            onRetry={() => void compare.refetch()}
+            retrying={compare.isFetching}
+          />
+        ) : (
+          <Skeleton className="h-40 w-full rounded-card" />
+        ))}
+    </>
+  )
+}
+
+export function EstimateStep({ project }: { project: Project }) {
+  return (
+    <section aria-label="Estimate" className="@container space-y-6">
+      <div role="note">
+        <Notice tone="warn">
+          <p className="font-medium text-ink">
+            Advisory estimate, not a quotation. A contractor must measure and quote before any work.
+          </p>
+        </Notice>
+      </div>
+
+      <DesignGate
+        projectId={project.id}
+        skeleton={<EstimateSkeleton />}
+        emptyTitle="Nothing to cost yet"
+        what="estimate"
+      >
+        {(design, designs) => <EstimateBody key={design.id} project={project} design={design} designs={designs} />}
+      </DesignGate>
     </section>
   )
 }

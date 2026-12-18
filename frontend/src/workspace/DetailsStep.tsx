@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Undo2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
-import { updateProject, type DisplayUnits, type Project, type SurfaceCondition } from '../api/projects'
+import { updateProject, type Climate, type DisplayUnits, type Project, type SurfaceCondition } from '../api/projects'
 import { errorCode } from '../lib/apiError'
+import { CLIMATES, climateOption } from '../lib/guidance'
 import { showErrorToast } from '../lib/toastError'
 import {
   Button,
@@ -123,7 +124,7 @@ export function DetailsStep({ project }: { project: Project }) {
                 onChange={(e) => edit({ name: e.target.value })}
               />
             </Field>
-            <Field label="Number of storeys" hint="Used for scaffolding in the estimate.">
+            <Field label="Number of storeys" hint="Used for scaffolding in the estimate and for the material advice.">
               <Select
                 value={form.storeys}
                 onChange={(e) => edit({ storeys: Number(e.target.value) })}
@@ -131,6 +132,22 @@ export function DetailsStep({ project }: { project: Project }) {
                 {[1, 2, 3, 4].map((n) => (
                   <option key={n} value={n}>
                     {n}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label="Climate"
+              hint={
+                form.climate === 'none'
+                  ? 'Choose the one that worries you most: the material advice is sharper when it knows.'
+                  : climateOption(form.climate).about
+              }
+            >
+              <Select value={form.climate} onChange={(e) => edit({ climate: e.target.value as Climate })}>
+                {CLIMATES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.name}
                   </option>
                 ))}
               </Select>

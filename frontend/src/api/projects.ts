@@ -2,6 +2,8 @@ import { apiFetch, jsonBody } from './client'
 
 export type SurfaceCondition = 'new_plaster' | 'painted_good' | 'painted_peeling' | 'bare_brick'
 export type DisplayUnits = 'imperial' | 'metric'
+/** The weather the house has to stand up to; 'none' means not chosen (the material advice is then general). */
+export type Climate = 'none' | 'coastal' | 'heavy_rain' | 'hot_dry' | 'cold'
 
 export interface Project {
   id: string
@@ -11,6 +13,7 @@ export interface Project {
   currency: string
   display_units: DisplayUnits
   surface_condition: SurfaceCondition
+  climate: Climate
   contingency_pct: number
   tax_pct_material: number
   tax_pct_labour: number
@@ -28,6 +31,7 @@ export type ProjectChanges = Partial<
     | 'storeys'
     | 'display_units'
     | 'surface_condition'
+    | 'climate'
     | 'contingency_pct'
     | 'tax_pct_material'
     | 'tax_pct_labour'

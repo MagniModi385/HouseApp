@@ -10,6 +10,9 @@ export const CATEGORY_NAMES: Record<string, string> = {
   metal_railing: 'Metal railing',
 }
 
+/** How the sides of the house are called on screen. */
+export const SIDE_NAMES: Record<string, string> = { front: 'Front', left: 'Left side', right: 'Right side', rear: 'Back' }
+
 export const categoryName = (category: string) => CATEGORY_NAMES[category] ?? category
 
 /** What the quantities screen says about each warning code (plan appendix A). */
@@ -82,3 +85,34 @@ export function formatQty(qty: number, unit: string): string {
   const rounded = qty >= 100 ? Math.round(qty) : Math.round(qty * 10) / 10
   return `${rounded.toLocaleString('en-IN')} ${unit}`
 }
+
+/**
+ * How many packs, boxes or sheets a "what to buy" line asks for: "2 × 4 L + 1 × 1 L = 9 L" is 3 packs,
+ * "5 boxes" is 5. Null when the line is not counted in packs (metres of railing, for example).
+ */
+export function countPacks(purchaseText: string): number | null {
+  const packs = [...purchaseText.matchAll(/(\d+)\s×\s/g)].reduce((sum, m) => sum + Number(m[1]), 0)
+  if (packs > 0) return packs
+  const single = /^(\d+)\s+(?:box(?:es)?|sheets?)\b/.exec(purchaseText.trim())
+  return single ? Number(single[1]) : null
+}
+
+/** The packs to carry home in all, and how many of the lines could be counted that way. */
+export function totalPacks(lines: readonly { purchase_text: string }[]): { packs: number; counted: number } {
+  let packs = 0
+  let counted = 0
+  for (const line of lines) {
+    const n = countPacks(line.purchase_text)
+    if (n != null) {
+      packs += n
+      counted += 1
+    }
+  }
+  return { packs, counted }
+}
+
+/** The colour a part shows: the one picked, otherwise the material's own swatch. */
+export const shownColour = (
+  assignment: Pick<Assignment, 'options'> | undefined,
+  material: Pick<Material, 'swatch_hex'> | undefined,
+): string | null => assignment?.options.colour_hex ?? material?.swatch_hex ?? null

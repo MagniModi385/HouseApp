@@ -48,6 +48,19 @@ describe('details form', () => {
     expect(changes).not.toHaveProperty('scaffolding_rate_minor')
   })
 
+  it('starts with the climate not chosen when the project has none', () => {
+    expect(toForm(p()).climate).toBe('none')
+    expect(toForm(p({ climate: 'coastal' })).climate).toBe('coastal')
+  })
+
+  it('sends the climate only when it changed', () => {
+    const project = p({ climate: 'coastal' })
+    expect(toChanges(toForm(project), project)).not.toHaveProperty('climate')
+    expect(toChanges({ ...toForm(project), climate: 'cold' }, project)).toMatchObject({ climate: 'cold' })
+    // choosing "not chosen" again is a change too
+    expect(toChanges({ ...toForm(project), climate: 'none' }, project)).toMatchObject({ climate: 'none' })
+  })
+
   it('keeps the money the same when the units are switched', () => {
     const form = toForm(p({ scaffolding_mode: 'per_m2', scaffolding_rate_minor: 10764 }))
     const metric = changeUnits(form, 'metric')

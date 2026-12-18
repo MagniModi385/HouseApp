@@ -1,20 +1,34 @@
-import { useState } from 'react'
+import { Check, Minus, TriangleAlert, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
+import type { ChosenMaterialGuidance, LabelGuidance, MaterialGuidance } from '../api/guidance'
 import type { Assignment, AssignmentOptions, Material } from '../api/materials'
 import { labelInfo } from '../lib/geometry'
+import { CHOOSE_CLIMATE_NUDGE, oneLineReason } from '../lib/guidance'
 import { categoryName, materialsFor, type Part } from '../lib/materials'
-import { inputClass, primaryButtonClass, secondaryButtonClass } from './FormField'
+import { Button, Checkbox, cn, Field, Notice, Select } from '../ui'
+import { VerdictBadge } from './materials/VerdictBadge'
 
-interface Props {
+export interface MaterialPickerProps {
   part: Part
   materials: Material[]
   current: Assignment | undefined
   sameLabelCount: number
   busy: boolean
+  /** Start on this material (when it was picked from a suggestion). */
+  initialMaterialId?: string
+  /** The catalogue ranked for this kind of part; undefined while it loads or when it could not be loaded. */
+  guidance?: LabelGuidance
+  /** What the design's rules say about the material now in use; unlike `guidance` it knows the colour. */
+  assignedGuidance?: ChosenMaterialGuidance | null
+  /** Takes the person to where the climate is chosen. */
+  onChooseClimate?: () => void
   onApply: (material: Material, options: AssignmentOptions, applyToAll: boolean) => void
   onRemove: () => void
   onClose: () => void
 }
+
+const FALLBACK_SWATCH = '#e2e8f0'
 
 export function MaterialPicker({
   part,
@@ -22,29 +36,64 @@ export function MaterialPicker({
   current,
   sameLabelCount,
   busy,
+  initialMaterialId,
+  guidance,
+  assignedGuidance,
+  onChooseClimate,
   onApply,
   onRemove,
   onClose,
-}: Props) {
-  const choices = materialsFor(materials, part.label)
-  const [materialId, setMaterialId] = useState(current?.material_id ?? '')
+}: MaterialPickerProps) {
+  const choices = useMemo(() => materialsFor(materials, part.label), [materials, part.label])
+  const startId = initialMaterialId ?? current?.material_id ?? ''
+  const keepsCurrent = current != null && startId === current.material_id
+  const [materialId, setMaterialId] = useState(startId)
   const [colour, setColour] = useState<{ hex?: string; name?: string }>({
-    hex: current?.options.colour_hex,
-    name: current?.options.colour_name,
+    hex: keepsCurrent ? current?.options.colour_hex : undefined,
+    name: keepsCurrent ? current?.options.colour_name : undefined,
   })
-  const [coats, setCoats] = useState<number | ''>(current?.options.coats ?? '')
-  const [tile, setTile] = useState(current?.options.tile_size ?? '')
+  const [coats, setCoats] = useState<number | ''>(keepsCurrent ? (current?.options.coats ?? '') : '')
+  const [tile, setTile] = useState(keepsCurrent ? (current?.options.tile_size ?? '') : '')
   const [all, setAll] = useState(false)
+  const [filter, setFilter] = useState<string>('all')
+
+  const sectionRef = useRef<HTMLElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const nameId = useId()
+
+  // Opening the picker moves the keyboard to its title and brings it into view (on a phone it sits below the photo).
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true })
+    const box = sectionRef.current?.getBoundingClientRect()
+    if (box && (box.top < 0 || box.top > window.innerHeight * 0.5)) {
+      sectionRef.current?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [])
 
   const chosen = choices.find((m) => m.id === materialId)
-  const groups = [...new Set(choices.map((m) => m.category))]
   const plural = `${labelInfo(part.label).name.toLowerCase()}s`
 
+  // Best first when the rules have ranked them; otherwise the catalogue's own order.
+  const ranked = useMemo(() => {
+    const rank = new Map(guidance?.materials.map((g, i) => [g.slug, i]))
+    return [...choices].sort((a, b) => (rank.get(a.slug) ?? 999) - (rank.get(b.slug) ?? 999))
+  }, [choices, guidance])
+  const guidanceOf = (m: Material): MaterialGuidance | undefined => guidance?.materials.find((g) => g.slug === m.slug)
+
+  const categories = [...new Set(ranked.map((m) => m.category))]
+  // The group of the material picked always stays on show, so what is chosen never disappears behind a filter.
+  const shownGroups = categories.filter((c) => filter === 'all' || c === filter || c === chosen?.category)
+
+  const chosenGuidance: MaterialGuidance | undefined =
+    chosen && assignedGuidance && assignedGuidance.slug === chosen.slug ? assignedGuidance : chosen ? guidanceOf(chosen) : undefined
+
   function pick(m: Material) {
+    if (m.id === materialId) return
     setMaterialId(m.id)
-    setColour({})
-    setCoats('')
-    setTile('')
+    const same = current?.material_id === m.id
+    setColour(same ? { hex: current?.options.colour_hex, name: current?.options.colour_name } : {})
+    setCoats(same ? (current?.options.coats ?? '') : '')
+    setTile(same ? (current?.options.tile_size ?? '') : '')
   }
 
   function apply() {
@@ -61,171 +110,294 @@ export function MaterialPicker({
 
   return (
     <section
+      ref={sectionRef}
       aria-label={`Materials for ${part.name}`}
-      className="space-y-4 rounded border border-blue-700 bg-white p-4"
+      className="scroll-mt-[calc(var(--app-bar-h)+var(--ws-header-h)+1rem)] space-y-4 rounded-card border border-brand bg-surface p-3 sm:p-4"
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-base font-semibold text-slate-900">Choose for {part.name}</h3>
-        <button type="button" className={secondaryButtonClass} onClick={onClose}>
+        <div className="min-w-0">
+          <h3 ref={headingRef} tabIndex={-1} className="text-heading text-ink outline-none">
+            Choose for {part.name}
+          </h3>
+          <p className="text-small text-ink-soft">
+            {labelInfo(part.label).name}
+            {guidance?.climate_chosen && ` · advice for ${guidance.climate_name.toLowerCase()}, ${guidance.storeys} ${guidance.storeys === 1 ? 'storey' : 'storeys'}`}
+          </p>
+        </div>
+        <Button size="sm" icon={<X className="size-4" />} onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
 
+      {guidance && !guidance.climate_chosen && (
+        <Notice
+          tone="info"
+          title={CHOOSE_CLIMATE_NUDGE}
+          action={
+            onChooseClimate && (
+              <Button size="sm" onClick={onChooseClimate}>
+                Choose your climate
+              </Button>
+            )
+          }
+        >
+          {guidance.climate_about}
+        </Notice>
+      )}
+
       {choices.length === 0 ? (
-        <p className="text-sm text-slate-700">No materials suit this part yet.</p>
+        <p className="text-body text-ink-soft">{guidance?.note ?? 'No materials suit this part yet.'}</p>
       ) : (
         <div className="space-y-4">
-          {groups.map((group) => (
-            <fieldset key={group} className="space-y-2">
-              <legend className="text-sm font-medium text-slate-800">{categoryName(group)}</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {choices
+          {categories.length > 1 && (
+            <div role="group" aria-label="Kind of material" className="flex flex-wrap gap-2">
+              {['all', ...categories].map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={filter === c}
+                  onClick={() => setFilter(c)}
+                  className={cn(
+                    'min-h-11 rounded-full border px-3.5 text-small font-medium transition-colors sm:min-h-8',
+                    filter === c
+                      ? 'border-brand bg-brand text-white'
+                      : 'border-line-strong bg-surface text-ink hover:bg-canvas',
+                  )}
+                >
+                  {c === 'all' ? 'All' : categoryName(c)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {shownGroups.map((group) => (
+            <fieldset key={group} className="min-w-0 space-y-2">
+              <legend className="mb-2 text-label font-medium text-ink-soft">{categoryName(group)}</legend>
+              <div className="space-y-2">
+                {ranked
                   .filter((m) => m.category === group)
-                  .map((m) => (
-                    <label
-                      key={m.id}
-                      className={`flex cursor-pointer gap-3 rounded border p-3 text-sm ${
-                        m.id === materialId
-                          ? 'border-blue-700 bg-blue-50'
-                          : 'border-slate-300 bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="material"
-                        className="mt-1"
-                        checked={m.id === materialId}
-                        onChange={() => pick(m)}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="mt-0.5 h-8 w-8 shrink-0 rounded border border-slate-300"
-                        style={{ backgroundColor: m.swatch_hex ?? '#e2e8f0' }}
-                      />
-                      <span className="space-y-0.5">
-                        <span className="block font-medium text-slate-900">{m.name}</span>
-                        {m.durability_years != null && (
-                          <span className="block text-xs text-slate-700">
-                            Lasts about {m.durability_years} years
-                          </span>
+                  .map((m) => {
+                    const on = m.id === materialId
+                    const g = guidanceOf(m)
+                    const reason = (g && oneLineReason(g)) ?? m.suitability
+                    const swatch = (on && colour.hex) || m.swatch_hex || FALLBACK_SWATCH
+                    return (
+                      <div key={m.id}>
+                        <div className="relative">
+                          <input
+                            type="radio"
+                            name="material"
+                            aria-label={m.name}
+                            aria-describedby={`${nameId}-${m.id}`}
+                            checked={on}
+                            onChange={() => pick(m)}
+                            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                          />
+                          <div
+                            className={cn(
+                              'flex gap-3 rounded-card border p-3 transition-colors',
+                              'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand',
+                              on ? 'border-brand bg-brand-tint' : 'border-line-strong bg-surface hover:border-ink-faint',
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="size-14 shrink-0 rounded-control border border-ink/25"
+                              style={{ backgroundColor: swatch }}
+                            />
+                            <div id={`${nameId}-${m.id}`} className="min-w-0 flex-1">
+                              <p className="text-body font-semibold text-ink">{m.name}</p>
+                              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-soft">
+                                {m.durability_years != null && <span>Lasts about {m.durability_years} years</span>}
+                                {g && <VerdictBadge verdict={g.verdict} label={g.verdict_label} />}
+                              </p>
+                              {reason && <p className="mt-1 line-clamp-2 text-small text-ink">{reason}</p>}
+                            </div>
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2',
+                                on ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface',
+                              )}
+                            >
+                              {on && <Check className="size-3" strokeWidth={3.5} />}
+                            </span>
+                          </div>
+                        </div>
+
+                        {on && chosen && (
+                          <div className="mt-2 space-y-4 rounded-card border border-line bg-canvas p-3 sm:p-4">
+                            {chosenGuidance && (chosenGuidance.pros.length > 0 || chosenGuidance.cons.length > 0) && (
+                              <div className="space-y-3">
+                                {chosenGuidance.pros.length > 0 && (
+                                  <div>
+                                    <p className="mb-1 text-label font-medium text-ok">In its favour</p>
+                                    <ul aria-label={`In favour of ${chosen.name}`} className="space-y-1">
+                                      {chosenGuidance.pros.map((text) => (
+                                        <li key={text} className="flex items-start gap-2 text-small text-ink">
+                                          <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok" />
+                                          {text}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {chosenGuidance.cons.length > 0 && (
+                                  <div>
+                                    <p className="mb-1 text-label font-medium text-warn">Keep in mind</p>
+                                    <ul aria-label={`Against ${chosen.name}`} className="space-y-1">
+                                      {chosenGuidance.cons.map((text) => (
+                                        <li key={text} className="flex items-start gap-2 text-small text-ink">
+                                          <Minus aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+                                          {text}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {chosenGuidance && chosenGuidance.warnings.length > 0 && (
+                              <ul aria-label="Warnings" className="space-y-2">
+                                {chosenGuidance.warnings.map((w) => (
+                                  <li
+                                    key={w.code}
+                                    className={cn(
+                                      'flex items-start gap-2 rounded-control border p-2.5 text-small text-ink',
+                                      w.severity === 'caution' ? 'border-bad/30 bg-bad-tint' : 'border-warn/30 bg-warn-tint',
+                                    )}
+                                  >
+                                    <TriangleAlert
+                                      aria-hidden="true"
+                                      className={cn('mt-0.5 size-4 shrink-0', w.severity === 'caution' ? 'text-bad' : 'text-warn')}
+                                    />
+                                    {w.message}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+
+                            {chosen.maintenance && (
+                              <p className="text-small text-ink-soft">
+                                <span className="font-medium text-ink">Looking after it: </span>
+                                {chosen.maintenance}
+                              </p>
+                            )}
+
+                            {chosen.colours.length > 0 && (
+                              <div>
+                                <p className="mb-1.5 text-label font-medium text-ink">Colour</p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {chosen.colours.map((c) => (
+                                    <button
+                                      key={c.hex}
+                                      type="button"
+                                      aria-pressed={colour.hex === c.hex}
+                                      onClick={() => setColour({ hex: c.hex, name: c.name })}
+                                      className={cn(
+                                        'inline-flex min-h-11 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1.5 text-small font-medium transition-colors sm:min-h-9',
+                                        colour.hex === c.hex
+                                          ? 'border-brand bg-brand-tint text-brand-strong'
+                                          : 'border-line-strong bg-surface text-ink hover:bg-canvas',
+                                      )}
+                                    >
+                                      <span
+                                        aria-hidden="true"
+                                        className="size-6 rounded-full border border-ink/25"
+                                        style={{ backgroundColor: c.hex }}
+                                      />
+                                      {c.name}
+                                    </button>
+                                  ))}
+                                  <label className="ml-1 flex items-center gap-2 text-small text-ink-soft">
+                                    Other
+                                    <input
+                                      type="color"
+                                      aria-label="Pick another colour"
+                                      value={colour.hex ?? '#ffffff'}
+                                      onChange={(e) => setColour({ hex: e.target.value.toUpperCase() })}
+                                      className="h-9 w-11 cursor-pointer rounded-control border border-line-strong bg-surface p-0.5"
+                                    />
+                                  </label>
+                                </div>
+                                <p className="mt-1.5 text-small text-ink-soft">
+                                  {colour.hex ? (colour.name ?? colour.hex) : 'No colour chosen yet'}
+                                </p>
+                              </div>
+                            )}
+
+                            {chosen.calc_method === 'coverage' && (
+                              <Field label="Coats" className="max-w-xs">
+                                <Select
+                                  value={coats}
+                                  onChange={(e) => setCoats(e.target.value === '' ? '' : Number(e.target.value))}
+                                >
+                                  <option value="">Usual ({chosen.default_coats})</option>
+                                  {[1, 2, 3, 4].map((n) => (
+                                    <option key={n} value={n}>
+                                      {n}
+                                    </option>
+                                  ))}
+                                </Select>
+                              </Field>
+                            )}
+
+                            {chosen.tile_sizes.length > 0 && (
+                              <Field label="Tile size" className="max-w-xs">
+                                <Select value={tile} onChange={(e) => setTile(e.target.value)}>
+                                  <option value="">Usual size</option>
+                                  {chosen.tile_sizes.map((t) => (
+                                    <option key={t.key} value={t.key}>
+                                      {t.label || t.key}
+                                    </option>
+                                  ))}
+                                </Select>
+                              </Field>
+                            )}
+
+                            {sameLabelCount > 1 && (
+                              <Checkbox
+                                checked={all}
+                                onChange={(e) => setAll(e.target.checked)}
+                                label={`Use this for all ${sameLabelCount} ${plural}`}
+                              />
+                            )}
+
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              <Button variant="primary" disabled={busy} onClick={apply}>
+                                Use this material
+                              </Button>
+                              {current && (
+                                <Button disabled={busy} onClick={onRemove}>
+                                  Take the material off
+                                </Button>
+                              )}
+                            </div>
+                          </div>
                         )}
-                        {m.suitability && (
-                          <span className="block text-xs text-slate-600">{m.suitability}</span>
-                        )}
-                      </span>
-                    </label>
-                  ))}
+                      </div>
+                    )
+                  })}
               </div>
             </fieldset>
           ))}
-        </div>
-      )}
 
-      {chosen && (
-        <div className="space-y-3 rounded border border-slate-200 bg-slate-50 p-3">
-          {chosen.maintenance && (
-            <p className="text-sm text-slate-700">
-              <span className="font-medium">Looking after it: </span>
-              {chosen.maintenance}
-            </p>
-          )}
-
-          {chosen.colours.length > 0 && (
-            <div>
-              <p className="mb-1 text-sm font-medium text-slate-800">Colour</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {chosen.colours.map((c) => (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    aria-label={c.name}
-                    aria-pressed={colour.hex === c.hex}
-                    title={c.name}
-                    onClick={() => setColour({ hex: c.hex, name: c.name })}
-                    className={`h-8 w-8 rounded border-2 ${
-                      colour.hex === c.hex ? 'border-blue-700' : 'border-slate-300'
-                    }`}
-                    style={{ backgroundColor: c.hex }}
-                  />
-                ))}
-                <label className="ml-2 flex items-center gap-1 text-xs text-slate-700">
-                  Other
-                  <input
-                    type="color"
-                    aria-label="Pick another colour"
-                    value={colour.hex ?? '#ffffff'}
-                    onChange={(e) => setColour({ hex: e.target.value.toUpperCase() })}
-                    className="h-8 w-10 cursor-pointer rounded border border-slate-300"
-                  />
-                </label>
-              </div>
-              <p className="mt-1 text-xs text-slate-600">
-                {colour.hex ? (colour.name ?? colour.hex) : 'No colour chosen yet'}
-              </p>
+          {!chosen && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" disabled onClick={apply}>
+                Use this material
+              </Button>
+              {current && (
+                <Button disabled={busy} onClick={onRemove}>
+                  Take the material off
+                </Button>
+              )}
+              <p className="text-small text-ink-soft">Pick a material above to see its colours and what to look out for.</p>
             </div>
-          )}
-
-          {chosen.calc_method === 'coverage' && (
-            <div className="max-w-xs">
-              <label htmlFor="coats" className="mb-1 block text-sm font-medium text-slate-800">
-                Coats
-              </label>
-              <select
-                id="coats"
-                className={inputClass}
-                value={coats}
-                onChange={(e) => setCoats(e.target.value === '' ? '' : Number(e.target.value))}
-              >
-                <option value="">Usual ({chosen.default_coats})</option>
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {chosen.tile_sizes.length > 0 && (
-            <div className="max-w-xs">
-              <label htmlFor="tile-size" className="mb-1 block text-sm font-medium text-slate-800">
-                Tile size
-              </label>
-              <select
-                id="tile-size"
-                className={inputClass}
-                value={tile}
-                onChange={(e) => setTile(e.target.value)}
-              >
-                <option value="">Usual size</option>
-                {chosen.tile_sizes.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label || t.key}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {sameLabelCount > 1 && (
-            <label className="flex items-center gap-2 text-sm text-slate-800">
-              <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-              Use this for all {sameLabelCount} {plural}
-            </label>
           )}
         </div>
       )}
-
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={primaryButtonClass} disabled={!chosen || busy} onClick={apply}>
-          Use this material
-        </button>
-        {current && (
-          <button type="button" className={secondaryButtonClass} disabled={busy} onClick={onRemove}>
-            Take the material off
-          </button>
-        )}
-      </div>
     </section>
   )
 }

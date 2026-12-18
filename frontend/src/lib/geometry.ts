@@ -80,6 +80,13 @@ export function formatArea(m2: number, units: DisplayUnits): string {
   return units === 'imperial' ? `${sqft} (${sqm})` : `${sqm} (${sqft})`
 }
 
+/** The two halves of `formatArea`, for a layout that shows them apart: ["1,076 sq ft", "100 m²"]. */
+export function areaParts(m2: number, units: DisplayUnits): [string, string] {
+  const sqft = `${trim(m2 * M2_TO_SQFT, 0)} sq ft`
+  const sqm = `${trim(m2, 1)} m²`
+  return units === 'imperial' ? [sqft, sqm] : [sqm, sqft]
+}
+
 /** "32.8 ft (10 m)" with the project's preferred unit first. */
 export function formatLength(metres: number, units: DisplayUnits): string {
   const ft = `${trim(metres * M_TO_FT, 1)} ft`

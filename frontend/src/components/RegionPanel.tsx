@@ -1,3 +1,5 @@
+import { Eye, EyeOff, Trash } from 'lucide-react'
+
 import type { EditorPlane, EditorRegion } from '../lib/editorState'
 import {
   LABELS,
@@ -8,7 +10,7 @@ import {
   toDisplayLength,
   type DisplayUnits,
 } from '../lib/geometry'
-import { inputClass, secondaryButtonClass } from './FormField'
+import { Badge, Button, Card, CardBody, CardFooter, CardHeader, Checkbox, Field, Input, Select, Swatch, cn } from '../ui'
 
 interface Props {
   regions: EditorRegion[]
@@ -35,40 +37,41 @@ function AttributeFields({
   const attrs = region.attributes
   const set = (key: string, value: unknown) => onChange({ ...attrs, [key]: value })
   const lengthField = (key: string, label: string, min = 0) => (
-    <div>
-      <label htmlFor={`attr-${key}`} className="block text-sm font-medium text-slate-800">
-        {label} ({lengthUnit(units)})
-      </label>
-      <input
-        id={`attr-${key}`}
+    <Field label={`${label} (${lengthUnit(units)})`}>
+      <Input
         type="number"
         min={min}
         step="0.1"
-        className={inputClass}
         value={Number(toDisplayLength(Number(attrs[key] ?? 0), units).toFixed(2))}
         onChange={(e) => {
           const typed = Number(e.target.value)
           if (Number.isFinite(typed)) set(key, Number(fromDisplayLength(typed, units).toFixed(3)))
         }}
       />
-    </div>
+    </Field>
   )
-  const checkbox = (key: string, label: string) => (
-    <label className="flex items-center gap-2 text-sm text-slate-800">
-      <input
-        type="checkbox"
-        checked={Boolean(attrs[key])}
-        onChange={(e) => set(key, e.target.checked)}
-      />
-      {label}
-    </label>
+  const checkbox = (key: string, label: string, description?: string) => (
+    <Checkbox
+      label={label}
+      description={description}
+      checked={Boolean(attrs[key])}
+      onChange={(e) => set(key, e.target.checked)}
+    />
   )
 
   switch (region.label) {
     case 'window':
     case 'door':
     case 'gate':
-      return <>{checkbox('treat_as_opening', 'Cut it out of the wall area')}</>
+      return (
+        <>
+          {checkbox(
+            'treat_as_opening',
+            'Cut it out of the wall area',
+            'Leave this ticked for a real opening, so it is not painted.',
+          )}
+        </>
+      )
     case 'balcony':
       return <>{lengthField('soffit_depth_m', 'Depth of the underside, if it is painted')}</>
     case 'parapet':
@@ -77,28 +80,15 @@ function AttributeFields({
     case 'pillar':
       return (
         <>
-          <div>
-            <label htmlFor="attr-shape" className="block text-sm font-medium text-slate-800">
-              Shape
-            </label>
-            <select
-              id="attr-shape"
-              className={inputClass}
-              value={String(attrs.shape ?? 'square')}
-              onChange={(e) => set('shape', e.target.value)}
-            >
+          <Field label="Shape">
+            <Select value={String(attrs.shape ?? 'square')} onChange={(e) => set('shape', e.target.value)}>
               <option value="square">Square</option>
               <option value="round">Round</option>
-            </select>
-          </div>
+            </Select>
+          </Field>
           {attrs.shape !== 'round' && (
-            <div>
-              <label htmlFor="attr-faces" className="block text-sm font-medium text-slate-800">
-                Faces you can paint
-              </label>
-              <select
-                id="attr-faces"
-                className={inputClass}
+            <Field label="Faces you can paint">
+              <Select
                 value={Number(attrs.exposed_faces ?? 4)}
                 onChange={(e) => set('exposed_faces', Number(e.target.value))}
               >
@@ -107,8 +97,8 @@ function AttributeFields({
                     {n}
                   </option>
                 ))}
-              </select>
-            </div>
+              </Select>
+            </Field>
           )}
         </>
       )
@@ -118,26 +108,84 @@ function AttributeFields({
       return <>{lengthField('fascia_height_m', 'Height of the edge board', 0.05)}</>
     case 'occluder':
       return (
-        <div>
-          <label htmlFor="attr-kind" className="block text-sm font-medium text-slate-800">
-            What is it?
-          </label>
-          <select
-            id="attr-kind"
-            className={inputClass}
-            value={String(attrs.kind ?? 'tree')}
-            onChange={(e) => set('kind', e.target.value)}
-          >
+        <Field label="What is in front?">
+          <Select value={String(attrs.kind ?? 'tree')} onChange={(e) => set('kind', e.target.value)}>
             <option value="tree">Tree</option>
             <option value="vehicle">Vehicle</option>
             <option value="person">Person</option>
             <option value="pole">Pole</option>
-          </select>
-        </div>
+          </Select>
+        </Field>
       )
     default:
       return null
   }
+}
+
+/** The eye: shows or hides every outline of one kind on the photo. A checkbox, so it never reads as an outline button. */
+function VisibilityToggle({ name, shown, onChange }: { name: string; shown: boolean; onChange: () => void }) {
+  return (
+    <label
+      className={cn(
+        'relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-ink-soft hover:bg-line hover:text-ink sm:size-9',
+        'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand',
+      )}
+      title={shown ? `Hide ${name}` : `Show ${name}`}
+    >
+      <input
+        type="checkbox"
+        aria-label={`Show ${name}`}
+        checked={shown}
+        onChange={onChange}
+        className="peer sr-only"
+      />
+      {shown ? <Eye aria-hidden="true" className="size-5" /> : <EyeOff aria-hidden="true" className="size-5" />}
+    </label>
+  )
+}
+
+/** One outline in the list. Its name is the kind of part, so the button reads "Wall" or "Window". */
+function OutlineRow({
+  name,
+  color,
+  hidden,
+  selected,
+  index,
+  onSelect,
+}: {
+  name: string
+  /** Shown as a chip in front of the name; null when a heading above already carries it. */
+  color: string | null
+  hidden: boolean
+  selected: boolean
+  /** The number of this outline among several of its kind. */
+  index: number | null
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        'flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control border px-3 text-left text-body transition-colors sm:min-h-9',
+        index !== null && 'w-full pl-9',
+        selected
+          ? 'border-brand bg-brand-tint font-medium text-brand-strong'
+          : 'border-transparent text-ink hover:bg-canvas',
+        hidden && !selected && 'text-ink-soft',
+      )}
+    >
+      {color && <Swatch hex={color} />}
+      <span>{name}</span>
+      {hidden && <span className="text-small font-normal text-ink-faint">Hidden</span>}
+      {index !== null && (
+        <span aria-hidden="true" className="ml-auto text-small font-normal text-ink-faint">
+          {index}
+        </span>
+      )}
+    </button>
+  )
 }
 
 export function RegionPanel(props: Props) {
@@ -147,130 +195,135 @@ export function RegionPanel(props: Props) {
   const sorted = [...regions].sort((a, b) => b.z_order - a.z_order)
 
   return (
-    <div className="space-y-5">
-      <section aria-label="Outlines">
-        <h3 className="text-sm font-semibold text-slate-900">Outlines on this photo</h3>
+    <div className="space-y-4">
+      <Card as="section" aria-label="Outlines">
+        <CardHeader
+          as="h3"
+          title="Outlines on this photo"
+          description={regions.length > 0 ? 'Pick one to change it. The eye shows or hides a kind of part.' : undefined}
+        />
         {regions.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="px-4 py-4 text-body text-ink-soft sm:px-6">
             None yet. Choose a part, press Draw, and click around it.
           </p>
         ) : (
-          <ul className="mt-2 max-h-56 space-y-1 overflow-auto">
-            {sorted.map((region) => {
-              const info = labelInfo(region.label)
+          <ul className="mt-2 max-h-96 divide-y divide-line overflow-y-auto border-t border-line">
+            {used.map((l) => {
+              const rows = sorted.filter((r) => r.label === l.id)
+              const hidden = hiddenLabels.has(l.id)
+              const toggle = (
+                <VisibilityToggle
+                  name={l.name}
+                  shown={!hidden}
+                  onChange={() => props.onToggleLabel(l.id)}
+                />
+              )
+              const row = (region: EditorRegion, index: number | null) => (
+                <OutlineRow
+                  key={region.id}
+                  name={l.name}
+                  color={index === null ? l.color : null}
+                  hidden={hidden}
+                  selected={region.id === selectedId}
+                  index={index}
+                  onSelect={() => props.onSelect(region.id)}
+                />
+              )
+              // One outline of a kind: the row carries the colour and the eye. Several: a heading with both.
+              if (rows.length === 1) {
+                return (
+                  <li key={l.id} className="flex items-center gap-1 px-2 py-1 sm:px-4">
+                    {row(rows[0], null)}
+                    {toggle}
+                  </li>
+                )
+              }
               return (
-                <li key={region.id}>
-                  <button
-                    type="button"
-                    onClick={() => props.onSelect(region.id)}
-                    aria-pressed={region.id === selectedId}
-                    className={`flex w-full items-center gap-2 rounded border px-2 py-1 text-left text-sm ${
-                      region.id === selectedId
-                        ? 'border-blue-700 bg-blue-50'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <span
-                      aria-hidden
-                      className="inline-block h-3 w-3 shrink-0 rounded-sm"
-                      style={{ backgroundColor: info.color }}
-                    />
-                    <span>{info.name}</span>
-                    {hiddenLabels.has(region.label) && (
-                      <span className="text-xs text-slate-500">(hidden)</span>
-                    )}
-                  </button>
+                <li key={l.id} className="px-2 py-1 sm:px-4">
+                  <div className="flex items-center gap-2 pl-3">
+                    <Swatch hex={l.color} />
+                    <span className="min-w-0 flex-1 truncate text-label font-medium text-ink">{l.name}</span>
+                    <Badge>{rows.length}</Badge>
+                    {toggle}
+                  </div>
+                  <ul className="space-y-0.5 pb-1">
+                    {rows.map((region, index) => (
+                      <li key={region.id}>{row(region, index + 1)}</li>
+                    ))}
+                  </ul>
                 </li>
               )
             })}
           </ul>
         )}
-      </section>
-
-      {used.length > 0 && (
-        <section aria-label="Show or hide">
-          <h3 className="text-sm font-semibold text-slate-900">Show</h3>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {used.map((l) => (
-              <label key={l.id} className="flex items-center gap-1 text-sm text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={!hiddenLabels.has(l.id)}
-                  onChange={() => props.onToggleLabel(l.id)}
-                />
-                {l.name}
-              </label>
-            ))}
-          </div>
-        </section>
-      )}
+      </Card>
 
       {selected && (
-        <section aria-label="Selected outline" className="space-y-3 rounded border border-slate-200 bg-white p-3">
-          <h3 className="text-sm font-semibold text-slate-900">Selected outline</h3>
-          <div>
-            <label htmlFor="region-label" className="block text-sm font-medium text-slate-800">
-              What is it?
-            </label>
-            <select
-              id="region-label"
-              className={inputClass}
-              value={selected.label}
-              onChange={(e) =>
-                props.onPatch(selected.id, {
-                  label: e.target.value,
-                  attributes: defaultAttributes(e.target.value),
-                })
-              }
-            >
-              {LABELS.filter((l) => l.kind === selected.geometry_type).map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <AttributeFields
-            region={selected}
-            units={units}
-            onChange={(attributes) => props.onPatch(selected.id, { attributes })}
+        <Card as="section" aria-label="Selected outline">
+          <CardHeader
+            as="h3"
+            title="Selected outline"
+            action={<Swatch hex={labelInfo(selected.label).color} size="md" />}
           />
-          {planes.length > 0 && (
-            <div>
-              <label htmlFor="region-plane" className="block text-sm font-medium text-slate-800">
-                Which wall is it on?
-              </label>
-              <select
-                id="region-plane"
-                className={inputClass}
-                value={selected.plane_id ?? ''}
-                onChange={(e) => props.onPatch(selected.id, { plane_id: e.target.value || null })}
+          <CardBody className="space-y-4 sm:pt-4">
+            <Field label="What is it?">
+              <Select
+                value={selected.label}
+                onChange={(e) =>
+                  props.onPatch(selected.id, {
+                    label: e.target.value,
+                    attributes: defaultAttributes(e.target.value),
+                  })
+                }
               >
-                <option value="">Decide for me</option>
-                {planes.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+                {LABELS.filter((l) => l.kind === selected.geometry_type).map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
                   </option>
                 ))}
-              </select>
+              </Select>
+            </Field>
+            <AttributeFields
+              region={selected}
+              units={units}
+              onChange={(attributes) => props.onPatch(selected.id, { attributes })}
+            />
+            {planes.length > 0 && (
+              <Field label="Which wall is it on?">
+                <Select
+                  value={selected.plane_id ?? ''}
+                  onChange={(e) => props.onPatch(selected.id, { plane_id: e.target.value || null })}
+                >
+                  <option value="">Decide for me</option>
+                  {planes.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </CardBody>
+          <CardFooter className="justify-between">
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => props.onMoveZ(selected.id, 1)}>
+                Bring forward
+              </Button>
+              <Button size="sm" onClick={() => props.onMoveZ(selected.id, -1)}>
+                Send back
+              </Button>
             </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={secondaryButtonClass} onClick={() => props.onMoveZ(selected.id, 1)}>
-              Bring forward
-            </button>
-            <button type="button" className={secondaryButtonClass} onClick={() => props.onMoveZ(selected.id, -1)}>
-              Send back
-            </button>
-            <button
-              type="button"
-              className="rounded border border-red-300 bg-white px-3 py-1.5 text-sm text-red-800 hover:bg-red-50"
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-bad! hover:bg-bad-tint! hover:text-bad-strong!"
+              icon={<Trash className="size-4" />}
               onClick={() => props.onDelete(selected.id)}
             >
               Delete outline
-            </button>
-          </div>
-        </section>
+            </Button>
+          </CardFooter>
+        </Card>
       )}
     </div>
   )

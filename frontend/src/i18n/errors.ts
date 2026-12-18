@@ -157,6 +157,7 @@ export const errorCopy: Record<string, ErrorCopy> = {
     fix: 'Wait for them to finish, then try again.',
   },
   REPORT_NOT_FOUND: { message: 'That report does not exist.' },
+  REPORT_FAILED: { message: 'The PDF could not be built.', fix: 'Press Make a report to try again.' },
   REPORT_NOT_READY: { message: 'The report is not ready yet.', fix: 'Wait a moment and try again.' },
   RENDER_NOT_FOUND: { message: 'That preview does not exist.' },
   VARIANT_NOT_FOUND: { message: 'That design does not exist.' },
@@ -170,6 +171,7 @@ export const errorCopy: Record<string, ErrorCopy> = {
   OPTION_INVALID: { message: 'That colour, coat count or tile size is not available for this material.' },
   REGION_NOT_FOUND: { message: 'That part of the photo does not exist any more.' },
   IMAGE_NOT_RECHECKABLE: { message: 'That photo does not need a new check.' },
+  LABEL_INVALID: { message: 'That kind of part has no material advice.' },
   // API and transport errors
   JOB_NOT_FOUND: { message: 'That task could not be found.' },
   JOB_NOT_CANCELLABLE: { message: 'That task has already finished.' },

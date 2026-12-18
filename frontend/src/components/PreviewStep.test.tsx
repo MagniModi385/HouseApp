@@ -68,9 +68,11 @@ describe('Preview', () => {
     setup()
     await open()
     await screen.findByRole('article', { name: 'Front' })
-    fireEvent.click(screen.getByRole('button', { name: 'Side by side' }))
+    expect(screen.getByRole('radio', { name: 'Slide' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Side by side' }))
     expect(screen.queryByLabelText('Compare your photo and the preview')).not.toBeInTheDocument()
     expect(screen.getByText('Your photo', { selector: 'figcaption' })).toBeInTheDocument()
+    expect(screen.getByText('Preview', { selector: 'figcaption' })).toBeInTheDocument()
   })
 
   it('says a preview is out of date and offers to update it', async () => {
@@ -93,7 +95,8 @@ describe('Preview', () => {
     })
     await open()
     await screen.findByRole('article', { name: 'Front' })
-    fireEvent.change(screen.getByLabelText('Light comes from'), { target: { value: 'right' } })
+    expect(within(screen.getByLabelText('Light comes from')).getByRole('radio', { name: 'The left' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'The right' }))
     const make = screen.getByRole('button', { name: 'Make preview' })
     await waitFor(() => expect(make).toBeEnabled()) // the right-hand light has no picture yet
     fireEvent.click(make)
@@ -119,6 +122,47 @@ describe('Preview', () => {
     await open()
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be made')
     expect(screen.getByText(/has no scale yet, so it is not shown in the preview/)).toBeInTheDocument()
+  })
+
+  it('lets you pick which of several photos is shown big, and says how each one is doing', async () => {
+    setup({
+      'GET /variants/v1/renders?light=left': () => ({
+        body: [
+          photo(),
+          photo({ image_id: 'i2', side: 'left', original_url: 'http://files/before2.jpg', render: render({ id: 'r2', image_id: 'i2', stale: true, url: 'http://files/after2.jpg' }) }),
+          photo({ image_id: 'i3', side: 'rear', has_materials: false, render: null }),
+        ],
+      }),
+    })
+    await open()
+    expect(await screen.findByRole('article', { name: 'Front' })).toBeInTheDocument()
+    const photos = screen.getByRole('region', { name: 'Photos' })
+    expect(within(photos).getByRole('button', { name: /Front/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(photos).getByText('Ready')).toBeInTheDocument()
+    expect(within(photos).getByText('Needs updating')).toBeInTheDocument()
+    expect(within(photos).getByText('No materials yet')).toBeInTheDocument()
+
+    fireEvent.click(within(photos).getByRole('button', { name: /Left side/ }))
+    const second = await screen.findByRole('article', { name: 'Left side' })
+    expect(within(second).getByAltText('Preview')).toHaveAttribute('src', 'http://files/after2.jpg')
+    expect(screen.queryByRole('article', { name: 'Front' })).not.toBeInTheDocument()
+    expect(within(second).getByText('Out of date')).toBeInTheDocument()
+  })
+
+  it('shows one photo without the list of photos', async () => {
+    setup()
+    await open()
+    await screen.findByRole('article', { name: 'Front' })
+    expect(screen.queryByRole('region', { name: 'Photos' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the photo on screen and sends the person to step 5 when it has no material', async () => {
+    setup({ 'GET /variants/v1/renders?light=left': () => ({ body: [photo({ has_materials: false, render: null })] }) })
+    await open()
+    const article = await screen.findByRole('article', { name: 'Front' })
+    expect(within(article).getByAltText('Your photo')).toHaveAttribute('src', 'http://files/before.jpg')
+    fireEvent.click(within(article).getByRole('button', { name: /Go to step 5/ }))
+    expect(await screen.findByText('Step 5 of 8')).toBeInTheDocument()
   })
 
   it('switches design', async () => {

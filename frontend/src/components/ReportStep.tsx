@@ -1,131 +1,226 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Check, FilePlus, RefreshCw } from 'lucide-react'
+import { useContext, useEffect, useRef } from 'react'
 
-import { listVariants } from '../api/materials'
+import type { Variant } from '../api/materials'
 import type { Project } from '../api/projects'
-import { listReports, makeReport, reportLink, type Report } from '../api/reports'
+import { listReports, makeReport, type Report } from '../api/reports'
+import { getErrorCopy } from '../i18n/errors'
 import { errorCode } from '../lib/apiError'
-import { showErrorToast } from '../lib/toastError'
-import { inputClass, primaryButtonClass, secondaryButtonClass } from './FormField'
+import { Badge, Button, Card, CardBody, CardHeader, Notice, Skeleton, Spinner, type SaveStateValue } from '../ui'
+import { useReportSaveState, WorkspaceContext, type ProjectOverview } from '../workspace'
+import { DesignGate } from './DesignGate'
+import { ReportContents } from './report/ReportContents'
+import { ReportList } from './report/ReportList'
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const working = (r: Report) => r.status === 'queued' || r.status === 'running'
 
-const size = (bytes: number | null) =>
-  bytes == null ? '' : bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`
+/** The header's save indicator for this screen, rendered only once there is something to say. */
+function ReportSaveState({ state, label }: { state: SaveStateValue; label: string }) {
+  useReportSaveState(state, label)
+  return null
+}
 
-function Row({ report }: { report: Report }) {
-  const download = useMutation({
-    mutationFn: () => reportLink(report.id),
-    onSuccess: ({ url }) => window.open(url, '_blank', 'noopener'),
-    onError: (e) => showErrorToast(errorCode(e)),
-  })
-  const working = report.status === 'queued' || report.status === 'running'
+type Freshness = { label: string; tone: 'ok' | 'warn' | 'neutral' }
+
+/** Whether the preview and the estimate will be reused or made again. Unknown (not loaded) leaves the line out. */
+function freshness(overview: ProjectOverview): { preview?: Freshness; estimate?: Freshness } {
+  const out: { preview?: Freshness; estimate?: Freshness } = {}
+  if (overview.estimate === null) out.estimate = { label: 'Will be worked out', tone: 'neutral' }
+  else if (overview.estimate) {
+    out.estimate = overview.estimate.stale
+      ? { label: 'Will be refreshed', tone: 'warn' }
+      : { label: 'Up to date', tone: 'ok' }
+  }
+  if (overview.previews) {
+    const made = overview.previews.filter((p) => p.render?.status === 'succeeded')
+    if (made.length === 0) out.preview = { label: 'Will be made', tone: 'neutral' }
+    else
+      out.preview = made.some((p) => p.render?.stale)
+        ? { label: 'Will be refreshed', tone: 'warn' }
+        : { label: 'Up to date', tone: 'ok' }
+  }
+  return out
+}
+
+function Readiness({ preview, estimate }: { preview?: Freshness; estimate?: Freshness }) {
+  const rows = [
+    ['Preview', preview],
+    ['Estimate', estimate],
+  ] as const
+  if (!preview && !estimate) return null
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-3 first:border-t-0">
-      <div>
-        <p className="text-sm font-medium text-slate-900">{report.variant_name}</p>
-        <p className="text-xs text-slate-600">
-          {when(report.created_at)}
-          {report.status === 'succeeded' && ` · ${size(report.size_bytes)}`}
-        </p>
-      </div>
-      <div className="flex items-center gap-3">
-        {working && (
-          <span role="status" className="text-sm text-slate-700">
-            Making the report…
-          </span>
+    <div>
+      <p className="text-label text-ink-soft">Before it is made</p>
+      <ul className="mt-1 divide-y divide-line text-body">
+        {rows.map(
+          ([name, state]) =>
+            state && (
+              <li key={name} className="flex items-center justify-between gap-3 py-2">
+                <span className="text-ink">{name}</span>
+                <Badge
+                  tone={state.tone}
+                  icon={state.tone === 'ok' ? <Check aria-hidden="true" /> : state.tone === 'warn' ? <RefreshCw aria-hidden="true" /> : undefined}
+                >
+                  {state.label}
+                </Badge>
+              </li>
+            ),
         )}
-        {report.status === 'failed' && (
-          <span role="alert" className="text-sm text-red-800">
-            It could not be made. Try again.
-          </span>
-        )}
-        {report.status === 'succeeded' && (
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            disabled={download.isPending}
-            aria-label={`Download the report for ${report.variant_name}, ${when(report.created_at)}`}
-            onClick={() => download.mutate()}
-          >
-            Download PDF
-          </button>
-        )}
-      </div>
-    </li>
+      </ul>
+    </div>
   )
 }
 
-export function ReportStep({ project }: { project: Project }) {
+function ReportBody({ project, design, designs }: { project: Project; design: Variant; designs: Variant[] }) {
   const queryClient = useQueryClient()
-  const variants = useQuery({ queryKey: ['variants', project.id], queryFn: () => listVariants(project.id) })
-  const [picked, setPicked] = useState<string | null>(null)
-  const variantId = picked && variants.data?.some((v) => v.id === picked) ? picked : (variants.data?.[0]?.id ?? null)
+  const overview = useContext(WorkspaceContext)?.overview
 
   const reports = useQuery({
     queryKey: ['reports', project.id],
     queryFn: () => listReports(project.id),
-    refetchInterval: (query) =>
-      query.state.data?.some((r) => r.status === 'queued' || r.status === 'running') ? 2000 : false,
+    refetchInterval: (query) => (query.state.data?.some(working) ? 2000 : false),
   })
 
   const make = useMutation({
-    mutationFn: () => makeReport(variantId as string),
+    mutationFn: () => makeReport(design.id),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['reports', project.id] }),
-    onError: (e) => showErrorToast(errorCode(e)),
   })
 
-  if (variants.isPending) return <p className="text-slate-600">Loading…</p>
-  if (variants.isError) return <p className="text-red-800">The designs could not be loaded. Try again in a moment.</p>
-  if (!variantId) return <p className="text-sm text-slate-700">Make a design and choose materials in step 5 first.</p>
+  const list = [...(reports.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const inProgress = list.find(working)
+  const busy = make.isPending || list.some((r) => r.variant_id === design.id && working(r))
+  const latestHere = list.find((r) => r.variant_id === design.id)
+  const lastFailed = !busy && latestHere?.status === 'failed' ? latestHere : undefined
+  const made = list.some((r) => r.variant_id === design.id && r.status === 'succeeded')
+  const ready = overview ? freshness(overview) : {}
 
-  const list = reports.data ?? []
-  const busy = make.isPending || list.some((r) => r.variant_id === variantId && (r.status === 'queued' || r.status === 'running'))
+  // The report job refreshes the preview and the estimate first: when it ends, look at them again.
+  const isWorking = inProgress !== undefined
+  const wasWorking = useRef(false)
+  useEffect(() => {
+    if (wasWorking.current && !isWorking) {
+      void queryClient.invalidateQueries({ queryKey: ['previews'] })
+      void queryClient.invalidateQueries({ queryKey: ['estimate'] })
+    }
+    wasWorking.current = isWorking
+  }, [isWorking, queryClient])
+
+  const saveState: SaveStateValue | null = make.isError || lastFailed ? 'failed' : busy || inProgress ? 'saving' : made ? 'saved' : null
+  const saveLabel = make.isError || lastFailed ? 'Report could not be made' : busy || inProgress ? 'Making the report…' : 'Report is ready'
+
+  const failure = lastFailed ? getErrorCopy(lastFailed.error_code ?? 'REPORT_FAILED') : null
 
   return (
-    <section aria-label="Report" className="space-y-5">
-      <div>
-        <h2 className="text-lg font-semibold text-slate-900">Report</h2>
-        <p className="text-sm text-slate-600">
-          A PDF you can keep or give to a contractor: photos, the new design, measurements, what to buy, the cost, and a
-          blank page for their notes. Out-of-date previews and estimates are refreshed first, so it can take a minute.
-        </p>
-      </div>
+    <>
+      {saveState && <ReportSaveState state={saveState} label={saveLabel} />}
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
-          <label htmlFor="report-design" className="mb-1 block text-sm font-medium text-slate-800">
-            Design
-          </label>
-          <select id="report-design" className={`${inputClass} w-56`} value={variantId} onChange={(e) => setPicked(e.target.value)}>
-            {variants.data.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+      <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:items-start">
+        <Card className="@4xl:col-start-2 @4xl:row-start-1">
+          <CardHeader
+            as="h3"
+            title={`Report for ${design.name}`}
+            description={
+              designs.length > 1
+                ? 'To make one for another design, change it in the bar above.'
+                : 'Photos, parts, measurements, what to buy and the cost.'
+            }
+          />
+          <CardBody className="space-y-4">
+            <Readiness preview={ready.preview} estimate={ready.estimate} />
+
+            {(busy || inProgress) && (
+              <div role="status" className="flex gap-3 rounded-card border border-brand/30 bg-brand-tint p-3 sm:p-4">
+                <Spinner className="mt-0.5 shrink-0 text-brand" />
+                <div className="min-w-0 text-body">
+                  <p className="font-semibold text-ink">Making the report…</p>
+                  <p className="text-small text-ink-soft">
+                    {inProgress && inProgress.variant_id !== design.id
+                      ? `A report for ${inProgress.variant_name} is also being made. `
+                      : ''}
+                    This can take a minute. You can leave this page; the report will be in the list when it is done.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {lastFailed && failure && (
+              <Notice tone="bad" role="alert" title="The last report could not be made">
+                {failure.message} {failure.fix}
+              </Notice>
+            )}
+
+            {make.isError && (
+              <Notice tone="bad" role="alert" title="The report could not be started">
+                {getErrorCopy(errorCode(make.error)).message} {getErrorCopy(errorCode(make.error)).fix}
+              </Notice>
+            )}
+
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              icon={<FilePlus />}
+              loading={make.isPending}
+              disabled={busy}
+              onClick={() => make.mutate()}
+            >
+              Make a report
+            </Button>
+            <p className="text-small text-ink-soft">
+              Previews and estimates that are behind your latest choices are refreshed first, so this can take a minute.
+            </p>
+          </CardBody>
+        </Card>
+
+        <div className="@4xl:col-start-1 @4xl:row-start-1">
+          <ReportContents />
         </div>
-        <button type="button" className={primaryButtonClass} disabled={busy} onClick={() => make.mutate()}>
-          Make a report
-        </button>
       </div>
 
-      <section aria-label="Earlier reports" className="space-y-2">
-        <h3 className="text-base font-semibold text-slate-900">Your reports</h3>
-        {reports.isPending ? (
-          <p className="text-slate-600">Loading…</p>
-        ) : list.length === 0 ? (
-          <p className="text-sm text-slate-700">No reports yet.</p>
-        ) : (
-          <ul className="rounded border border-slate-300 bg-white">
-            {list.map((r) => (
-              <Row key={r.id} report={r} />
-            ))}
-          </ul>
-        )}
-        <p className="text-xs text-slate-600">A new report never replaces an old one, so you can compare them.</p>
-      </section>
+      <ReportList
+        reports={reports.isPending ? undefined : list}
+        error={
+          reports.isError && (
+            <Notice
+              tone="bad"
+              role="alert"
+              title="Your reports could not be loaded"
+              action={
+                <Button size="sm" loading={reports.isFetching} onClick={() => void reports.refetch()}>
+                  Try again
+                </Button>
+              }
+            >
+              Check your connection and try again in a moment.
+            </Notice>
+          )
+        }
+      />
+    </>
+  )
+}
+
+function ReportSkeleton() {
+  return (
+    <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <Skeleton className="h-72 w-full rounded-card @4xl:col-start-2 @4xl:row-start-1" />
+      <Skeleton className="h-72 w-full rounded-card @4xl:col-start-1 @4xl:row-start-1" />
+    </div>
+  )
+}
+
+export function ReportStep({ project }: { project: Project }) {
+  return (
+    <section aria-label="Report" className="@container space-y-6">
+      <DesignGate
+        projectId={project.id}
+        skeleton={<ReportSkeleton />}
+        emptyTitle="Nothing to put in a report yet"
+        what="report"
+      >
+        {(design, designs) => <ReportBody key={design.id} project={project} design={design} designs={designs} />}
+      </DesignGate>
     </section>
   )
 }

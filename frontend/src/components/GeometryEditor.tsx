@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { ImageOff } from 'lucide-react'
+import { useCallback, useContext, useEffect, useState } from 'react'
 
 import { getMeasurements, listSides, patchSide, type SideInfo } from '../api/geometry'
-import { listImages, SIDE_NAMES, type ImageItem } from '../api/images'
+import { listImages, type ImageItem } from '../api/images'
 import type { Project } from '../api/projects'
 import { useAssist } from '../hooks/useAssist'
 import { useGeometryEditor } from '../hooks/useGeometryEditor'
 import { errorCode } from '../lib/apiError'
+import { calibrationProblem } from '../lib/calibration'
 import {
   canRedo,
   canUndo,
@@ -16,32 +18,77 @@ import {
   newRegion,
   type CalibrationSpec,
   type Reference,
+  type Snapshot,
 } from '../lib/editorState'
-import { calibrationProblem } from '../lib/calibration'
-import { LABELS, distance, labelInfo, minPoints, type Point } from '../lib/geometry'
+import { distance, labelInfo, minPoints, type Point } from '../lib/geometry'
 import { showErrorToast } from '../lib/toastError'
+import { Button, EmptyState, Skeleton, Tabs, type SaveStateValue } from '../ui'
+import { SplitWorkspace, useReportSaveState, WorkspaceContext } from '../workspace'
 import { CalibrationPanel } from './CalibrationPanel'
-import { inputClass, primaryButtonClass, secondaryButtonClass } from './FormField'
 import { MeasurementsPanel } from './MeasurementsPanel'
+import { WallsTab } from './measure/WallsTab'
+import { AssistCard } from './outline/AssistCard'
+import { DrawCard } from './outline/DrawCard'
+import { EditorToolbar } from './outline/EditorToolbar'
+import { OutlineTips } from './outline/OutlineTips'
+import { PartCard } from './outline/PartCard'
+import { PhotoSwitcher } from './outline/PhotoSwitcher'
 import { PhotoCanvas, type Tool } from './PhotoCanvas'
 import { RegionPanel } from './RegionPanel'
 import { SidesPanel } from './SidesPanel'
 
-const SIDE_LABELS: Record<string, string> = { front: 'Front', left: 'Left side', right: 'Right side', rear: 'Back' }
 const CLOSE_PX = 6
 
+type MeasureTab = 'walls' | 'scale' | 'sides' | 'results'
+
+/** The shape of the editor, shown while the photos or the saved outlines load. */
+function EditorSkeleton({ label }: { label: string }) {
+  return (
+    <div aria-busy="true">
+      <p className="sr-only">{label}</p>
+      <SplitWorkspace
+        photo={
+          <div className="space-y-3">
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="aspect-[4/3] w-full" />
+          </div>
+        }
+        panel={
+          <>
+            <Skeleton className="h-36 w-full" />
+            <Skeleton className="h-56 w-full" />
+          </>
+        }
+        stickyPhoto={false}
+      />
+    </div>
+  )
+}
+
 export function GeometryEditor({ project, mode }: { project: Project; mode: 'regions' | 'measure' }) {
+  const workspace = useContext(WorkspaceContext)
   const images = useQuery({ queryKey: ['images', project.id], queryFn: () => listImages(project.id) })
   const usable = (images.data ?? []).filter((i) => i.status !== 'rejected')
   const [pickedId, setPickedId] = useState<string | null>(null)
   const image = usable.find((i) => i.id === pickedId) ?? usable[0] ?? null
 
-  if (images.isPending) return <p className="text-slate-600">Loading…</p>
+  if (images.isPending) return <EditorSkeleton label="Loading your photos…" />
   if (!image) {
     return (
-      <p className="rounded border border-slate-200 bg-white p-4 text-slate-700">
-        Add a photo first (step 2). Photos the automatic check refused cannot be used.
-      </p>
+      <EmptyState
+        as="h3"
+        icon={<ImageOff />}
+        title="There is no photo to work on yet"
+        action={
+          workspace && (
+            <Button variant="primary" onClick={() => workspace.goToStep('upload')}>
+              Go to Upload photos
+            </Button>
+          )
+        }
+      >
+        Add a photo of your house in step 2. Photos the automatic check refused cannot be used.
+      </EmptyState>
     )
   }
   // a different photo starts from a clean slate: the body remounts
@@ -71,7 +118,6 @@ function EditorBody({
   onPickPhoto: (id: string) => void
 }) {
   const queryClient = useQueryClient()
-  const usable = photos
 
   const refreshMeasurements = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ['measurements', project.id] }),
@@ -92,11 +138,23 @@ function EditorBody({
   const [fitSignal, setFitSignal] = useState(0)
   const [pendingAxis, setPendingAxis] = useState<Reference['axis'] | null>(null)
   const [referenceStart, setReferenceStart] = useState<Point | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  // A message about the work as it was when the save was tried; it goes away with the next edit.
+  const [problemAt, setProblemAt] = useState<{ at: Snapshot; text: string } | null>(null)
+  const [failedAt, setFailedAt] = useState<Snapshot | null>(null)
+  const [tab, setTab] = useState<MeasureTab>('walls')
   const assist = useAssist(image.id)
 
   const dirty = isDirty(state)
   const plane = planes.find((p) => p.id === state.selectedPlaneId) ?? null
+  const problem = problemAt?.at === state.present ? problemAt.text : null
+  const saveState: SaveStateValue = editor.saving
+    ? 'saving'
+    : !dirty
+      ? 'saved'
+      : failedAt === state.present
+        ? 'failed'
+        : 'unsaved'
+  useReportSaveState(saveState)
 
   useEffect(() => {
     if (!dirty) return
@@ -104,6 +162,18 @@ function EditorBody({
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+
+  // ---- tools
+  const chooseTool = (next: Tool) => {
+    if (next === tool) return
+    if (tool === 'draw') setDraft([])
+    if (tool === 'assist' || next === 'assist') assist.reset()
+    if (tool === 'reference') {
+      setPendingAxis(null)
+      setReferenceStart(null)
+    }
+    setTool(next)
+  }
 
   // ---- drawing
   const finishDraft = () => {
@@ -130,7 +200,7 @@ function EditorBody({
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') cancelDrawing()
-    else if (e.key === 'Enter' && tool === 'draw') finishDraft()
+    else if (e.key === 'Enter' && tool === 'draw' && !(e.target instanceof HTMLButtonElement)) finishDraft()
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
@@ -153,9 +223,9 @@ function EditorBody({
 
   // ---- walls and scale
   const addWall = () => {
-    if (!image) return
     dispatch({ type: 'addPlane', plane: newPlane(defaultCorners(image.width, image.height), image.side, planes.length + 1) })
     setTool('select')
+    setTab('walls')
   }
 
   const onReferencePoint = (point: Point) => {
@@ -199,368 +269,220 @@ function EditorBody({
   })
 
   const save = async () => {
-    const bad = planes.map(calibrationProblem).find(Boolean) ?? null
-    setProblem(bad)
-    if (bad) return
-    await editor.save(state)
+    if (mode === 'measure') {
+      // a half-finished scale would be refused by the server: say what is missing, where it is fixed
+      const unfinished = planes.find((p) => calibrationProblem(p))
+      if (unfinished) {
+        setProblemAt({ at: state.present, text: calibrationProblem(unfinished) ?? '' })
+        dispatch({ type: 'selectPlane', id: unfinished.id })
+        setTab('scale')
+        return
+      }
+    }
+    const saved = await editor.save(state)
+    setFailedAt(saved ? null : state.present)
   }
 
   // editing before the saved work has arrived would throw the edits away when it does
-  if (editor.loading) return <p className="text-slate-600">Loading your outlines…</p>
+  if (editor.loading) return <EditorSkeleton label="Loading your outlines…" />
 
   const nextLabel = labelInfo(drawLabel)
+  const assistAvailable = Boolean(assist.status?.available)
+  const assistReady = assistAvailable && nextLabel.kind === 'polygon'
 
-  return (
-    <div className="space-y-4" onKeyDown={onKeyDown}>
-      <div className="flex flex-wrap items-end gap-3">
-        {usable.length > 1 && (
-          <div>
-            <label htmlFor="photo-pick" className="block text-sm font-medium text-slate-800">
-              Photo
-            </label>
-            <select
-              id="photo-pick"
-              className={`${inputClass} py-1`}
-              value={image.id}
-              onChange={(e) => onPickPhoto(e.target.value)}
-            >
-              {usable.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.filename}
-                  {i.side ? ` (${SIDE_LABELS[i.side]})` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div role="toolbar" aria-label="Tools" className="flex flex-wrap items-center gap-2">
-          <button type="button" aria-pressed={tool === 'select'} className={tool === 'select' ? primaryButtonClass : secondaryButtonClass} onClick={() => setTool('select')}>
-            Select and edit
-          </button>
-          <button type="button" aria-pressed={tool === 'pan'} className={tool === 'pan' ? primaryButtonClass : secondaryButtonClass} onClick={() => setTool('pan')}>
-            Move the photo
-          </button>
-          <button type="button" className={secondaryButtonClass} onClick={() => setFitSignal((n) => n + 1)}>
-            Fit to screen
-          </button>
-          <button type="button" className={secondaryButtonClass} disabled={!canUndo(state)} onClick={() => dispatch({ type: 'undo' })}>
-            Undo
-          </button>
-          <button type="button" className={secondaryButtonClass} disabled={!canRedo(state)} onClick={() => dispatch({ type: 'redo' })}>
-            Redo
-          </button>
-        </div>
-
-        <div className="ml-auto flex items-center gap-3">
-          <span role="status" className="text-sm text-slate-700">
-            {editor.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
-          </span>
-          <button type="button" className={primaryButtonClass} disabled={!dirty || editor.saving} onClick={() => void save()}>
-            Save
-          </button>
-        </div>
-      </div>
-
-      {mode === 'regions' && (
-        <div className="flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-white p-3">
-          <div>
-            <label htmlFor="draw-label" className="block text-sm font-medium text-slate-800">
-              Part to outline
-            </label>
-            <select id="draw-label" className={`${inputClass} py-1`} value={drawLabel} onChange={(e) => setDrawLabel(e.target.value)}>
-              {LABELS.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          {tool === 'draw' ? (
-            <>
-              <button type="button" className={primaryButtonClass} disabled={draft.length < minPoints(nextLabel.kind)} onClick={finishDraft}>
-                Finish outline
-              </button>
-              <button type="button" className={secondaryButtonClass} onClick={cancelDrawing}>
-                Cancel
-              </button>
-              <p role="status" className="text-sm text-slate-700">
-                Click around the {nextLabel.name.toLowerCase()}. Double-click or press Enter to finish.
-              </p>
-            </>
-          ) : tool === 'assist' ? null : (
-            <>
-              <button type="button" className={primaryButtonClass} onClick={() => setTool('draw')}>
-                Draw
-              </button>
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                disabled={!assist.status?.available || nextLabel.kind !== 'polygon'}
-                onClick={() => {
-                  assist.reset()
-                  setTool('assist')
-                }}
-              >
-                Outline with help
-              </button>
-            </>
-          )}
-          <p className="text-xs text-slate-600">{nextLabel.help}</p>
-          {tool !== 'draw' && tool !== 'assist' && !assist.status?.available && (
-            <p className="w-full text-xs text-slate-600">
-              Outline with help is not available right now. Draw the parts by hand.
-            </p>
-          )}
-          {tool !== 'draw' && tool !== 'assist' && assist.status?.available && nextLabel.kind !== 'polygon' && (
-            <p className="w-full text-xs text-slate-600">Railings and roof edges are drawn by hand.</p>
-          )}
-        </div>
-      )}
-
-      {mode === 'regions' && tool === 'assist' && (
-        <section aria-label="Outline with help" className="space-y-3 rounded border border-blue-700 bg-white p-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <fieldset className="flex flex-wrap items-center gap-3">
-              <legend className="sr-only">How to point at the part</legend>
-              <label className="flex items-center gap-1 text-sm text-slate-800">
-                <input
-                  type="radio"
-                  name="assist-mode"
-                  checked={assist.mode === 'click'}
-                  onChange={() => assist.setMode('click')}
-                />
-                Click on the part
-              </label>
-              <label className="flex items-center gap-1 text-sm text-slate-800">
-                <input
-                  type="radio"
-                  name="assist-mode"
-                  checked={assist.mode === 'box'}
-                  onChange={() => assist.setMode('box')}
-                />
-                Draw a box around it
-              </label>
-            </fieldset>
-            <label className="flex items-center gap-1 text-sm text-slate-800">
-              <input
-                type="checkbox"
-                checked={assist.leaveOut}
-                disabled={assist.clicks.length === 0 && !assist.box}
-                onChange={(e) => assist.setLeaveOut(e.target.checked)}
-              />
-              The next click marks what to leave out
-            </label>
-          </div>
-          <p role="status" className="text-sm text-slate-700">
-            {assist.busy
-              ? 'Working out the outline…'
-              : assist.suggestion
-                ? 'Here is a suggested outline. Use it, or click again to improve it.'
-                : assist.mode === 'box'
-                  ? assist.corner
-                    ? 'Now click the opposite corner of the box.'
-                    : `Click one corner of a box around the ${nextLabel.name.toLowerCase()}.`
-                  : `Click on the ${nextLabel.name.toLowerCase()}.`}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={primaryButtonClass} disabled={!assist.suggestion || assist.busy} onClick={acceptSuggestion}>
-              Use this outline
-            </button>
-            <button type="button" className={secondaryButtonClass} onClick={assist.reset}>
-              Start again
-            </button>
-            <button type="button" className={secondaryButtonClass} onClick={cancelDrawing}>
-              Cancel
-            </button>
-          </div>
-          <p className="text-xs text-slate-600">
-            The outline is a suggestion. You can move its corners afterwards, like any other outline.
-          </p>
-        </section>
-      )}
-
-      {mode === 'measure' && (
-        <div className="flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-white p-3">
-          <span className="text-sm font-medium text-slate-900">Walls in this photo:</span>
-          {planes.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              aria-pressed={p.id === state.selectedPlaneId}
-              className={p.id === state.selectedPlaneId ? primaryButtonClass : secondaryButtonClass}
-              onClick={() => dispatch({ type: 'selectPlane', id: p.id })}
-            >
-              {p.name}
-            </button>
-          ))}
-          <button type="button" className={secondaryButtonClass} onClick={addWall}>
-            Add a wall
-          </button>
-          {planes.length === 0 && (
-            <p className="text-sm text-slate-600">
-              Add a wall, then drag its four corners onto the corners of the wall in the photo.
-            </p>
-          )}
-        </div>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="min-w-0 space-y-2">
-          <PhotoCanvas
-            key={fitSignal}
-            imageUrl={image.urls.working}
-            imageWidth={image.width}
-            imageHeight={image.height}
-            mode={mode}
-            regions={regions}
-            planes={planes}
-            hiddenLabels={hidden}
-            tool={tool}
-            drawLabel={drawLabel}
-            draft={draft}
-            referenceStart={referenceStart}
-            selectedRegionId={state.selectedRegionId}
-            selectedPlaneId={state.selectedPlaneId}
-            onSelectRegion={(id) => dispatch({ type: 'selectRegion', id })}
-            onSelectPlane={(id) => dispatch({ type: 'selectPlane', id })}
-            onDraftAdd={(point) => setDraft((d) => [...d, point])}
-            onDraftFinish={finishDraft}
-            onRegionPoints={(id, points) => dispatch({ type: 'setPoints', id, points })}
-            onInsertVertex={(id, index, point) => dispatch({ type: 'insertVertex', id, index, point })}
-            onRemoveVertex={(id, index) => dispatch({ type: 'removeVertex', id, index })}
-            onPlaneCorners={(id, corners) => dispatch({ type: 'setCorners', id, corners })}
-            onReferencePoint={(point) => {
-              if (pendingAxis) onReferencePoint(point)
-            }}
-            assist={
-              mode === 'regions' && tool === 'assist'
-                ? {
-                    clicks: assist.clicks,
-                    corner: assist.corner,
-                    box: assist.box,
-                    preview: assist.suggestion?.polygon ?? null,
-                    onPoint: assist.onPoint,
-                  }
-                : undefined
-            }
-          />
-          <p className="text-xs text-slate-600">
-            Scroll or pinch to zoom. Drag the white handles to change a shape; double-click (or press and hold) a
-            handle to remove it; click a small circle on a side to add a handle.
-          </p>
-        </div>
-
-        <div className="space-y-5">
-          {mode === 'regions' && (
-            <RegionPanel
-              regions={regions}
-              planes={planes}
-              selectedId={state.selectedRegionId}
-              hiddenLabels={hidden}
-              units={project.display_units}
-              onSelect={(id) => dispatch({ type: 'selectRegion', id })}
-              onPatch={(id, patch) => dispatch({ type: 'patchRegion', id, patch })}
-              onDelete={(id) => dispatch({ type: 'deleteRegion', id })}
-              onMoveZ={(id, delta) => dispatch({ type: 'moveZ', id, delta })}
-              onToggleLabel={(label) =>
-                setHidden((h) => {
-                  const next = new Set(h)
-                  if (next.has(label)) next.delete(label)
-                  else next.add(label)
-                  return next
-                })
+  const photo = (
+    <div className="space-y-3">
+      {photos.length > 1 && <PhotoSwitcher photos={photos} currentId={image.id} onPick={onPickPhoto} />}
+      <EditorToolbar
+        mode={mode}
+        tool={tool}
+        onTool={chooseTool}
+        assistReady={assistReady}
+        assistHint={assistAvailable ? 'Not for railings or roof edges' : 'Not available right now'}
+        canUndo={canUndo(state)}
+        canRedo={canRedo(state)}
+        onUndo={() => dispatch({ type: 'undo' })}
+        onRedo={() => dispatch({ type: 'redo' })}
+        onFit={() => setFitSignal((n) => n + 1)}
+        saveState={saveState}
+        onSave={() => void save()}
+      />
+      <PhotoCanvas
+        key={fitSignal}
+        imageUrl={image.urls.working}
+        imageWidth={image.width}
+        imageHeight={image.height}
+        mode={mode}
+        regions={regions}
+        planes={planes}
+        hiddenLabels={hidden}
+        tool={tool}
+        drawLabel={drawLabel}
+        draft={draft}
+        referenceStart={referenceStart}
+        selectedRegionId={state.selectedRegionId}
+        selectedPlaneId={state.selectedPlaneId}
+        onSelectRegion={(id) => dispatch({ type: 'selectRegion', id })}
+        onSelectPlane={(id) => dispatch({ type: 'selectPlane', id })}
+        onDraftAdd={(point) => setDraft((d) => [...d, point])}
+        onDraftFinish={finishDraft}
+        onRegionPoints={(id, points) => dispatch({ type: 'setPoints', id, points })}
+        onInsertVertex={(id, index, point) => dispatch({ type: 'insertVertex', id, index, point })}
+        onRemoveVertex={(id, index) => dispatch({ type: 'removeVertex', id, index })}
+        onPlaneCorners={(id, corners) => dispatch({ type: 'setCorners', id, corners })}
+        onReferencePoint={(point) => {
+          if (pendingAxis) onReferencePoint(point)
+        }}
+        assist={
+          mode === 'regions' && tool === 'assist'
+            ? {
+                clicks: assist.clicks,
+                corner: assist.corner,
+                box: assist.box,
+                preview: assist.suggestion?.polygon ?? null,
+                onPoint: assist.onPoint,
               }
+            : undefined
+        }
+      />
+      <p className="text-small text-ink-soft">
+        {mode === 'regions'
+          ? 'Scroll or pinch to zoom. Drag the white handles to change a shape; double-click (or press and hold) a handle to remove it; click a small circle on a side to add a handle.'
+          : 'Scroll or pinch to zoom. Drag the numbered corners of the wall onto the corners of the wall in the photo.'}
+      </p>
+    </div>
+  )
+
+  const regionsPanel = (
+    <>
+      <PartCard label={drawLabel} onLabel={setDrawLabel} tool={tool} assistAvailable={assistAvailable} />
+      {tool === 'draw' && (
+        <DrawCard label={drawLabel} points={draft.length} onFinish={finishDraft} onCancel={cancelDrawing} />
+      )}
+      {tool === 'assist' && (
+        <AssistCard
+          label={drawLabel}
+          mode={assist.mode}
+          onMode={assist.setMode}
+          leaveOut={assist.leaveOut}
+          onLeaveOut={assist.setLeaveOut}
+          canLeaveOut={assist.clicks.length > 0 || assist.box !== null}
+          busy={assist.busy}
+          hasSuggestion={assist.suggestion !== null}
+          cornerPlaced={assist.corner !== null}
+          usable={nextLabel.kind === 'polygon'}
+          onUse={acceptSuggestion}
+          onReset={assist.reset}
+          onCancel={cancelDrawing}
+        />
+      )}
+      <RegionPanel
+        regions={regions}
+        planes={planes}
+        selectedId={state.selectedRegionId}
+        hiddenLabels={hidden}
+        units={project.display_units}
+        onSelect={(id) => dispatch({ type: 'selectRegion', id })}
+        onPatch={(id, patch) => dispatch({ type: 'patchRegion', id, patch })}
+        onDelete={(id) => dispatch({ type: 'deleteRegion', id })}
+        onMoveZ={(id, delta) => dispatch({ type: 'moveZ', id, delta })}
+        onToggleLabel={(label) =>
+          setHidden((h) => {
+            const next = new Set(h)
+            if (next.has(label)) next.delete(label)
+            else next.add(label)
+            return next
+          })
+        }
+      />
+      <OutlineTips />
+    </>
+  )
+
+  const measurePanel = (
+    <Tabs<MeasureTab>
+      label="Measuring"
+      value={tab}
+      onChange={setTab}
+      items={[
+        {
+          value: 'walls',
+          label: 'Walls',
+          content: (
+            <WallsTab
+              planes={planes}
+              selectedId={state.selectedPlaneId}
+              onSelect={(id) => dispatch({ type: 'selectPlane', id })}
+              onAdd={addWall}
+              onPatch={(id, patch) => dispatch({ type: 'patchPlane', id, patch })}
+              onDelete={(id) => dispatch({ type: 'deletePlane', id })}
+              onGoToScale={() => setTab('scale')}
             />
-          )}
-
-          {mode === 'measure' && plane && (
-            <section aria-label="Selected wall" className="space-y-4 rounded border border-slate-200 bg-white p-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="plane-name" className="block text-sm font-medium text-slate-800">
-                    Name
-                  </label>
-                  <input
-                    id="plane-name"
-                    className={inputClass}
-                    value={plane.name}
-                    maxLength={60}
-                    onChange={(e) => dispatch({ type: 'patchPlane', id: plane.id, patch: { name: e.target.value } })}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="plane-side" className="block text-sm font-medium text-slate-800">
-                    Which side?
-                  </label>
-                  <select
-                    id="plane-side"
-                    className={inputClass}
-                    value={plane.side ?? ''}
-                    onChange={(e) =>
-                      dispatch({ type: 'patchPlane', id: plane.id, patch: { side: e.target.value || null } })
-                    }
-                  >
-                    <option value="">Same as the photo</option>
-                    {SIDE_NAMES.map((s) => (
-                      <option key={s} value={s}>
-                        {SIDE_LABELS[s]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <CalibrationPanel
-                plane={plane}
-                regions={regions}
-                units={project.display_units}
-                pendingAxis={pendingAxis}
-                onChange={(calibration) => dispatch({ type: 'patchPlane', id: plane.id, patch: { calibration } })}
-                onStartReference={(axis) => {
-                  setPendingAxis(axis)
-                  setReferenceStart(null)
-                  setTool('reference')
-                }}
-                onCancelReference={cancelDrawing}
-              />
-              {problem && (
-                <p role="alert" className="text-sm text-red-800">
-                  {problem}
-                </p>
-              )}
-              {plane.status === 'calibrated' && !dirty && plane.scale_x && (
-                <p className="text-sm text-green-900">
-                  Scale saved. Outlines on this wall are now measured.
-                </p>
-              )}
-              <button
-                type="button"
-                className="rounded border border-red-300 bg-white px-3 py-1.5 text-sm text-red-800 hover:bg-red-50"
-                onClick={() => dispatch({ type: 'deletePlane', id: plane.id })}
-              >
-                Delete this wall
-              </button>
-            </section>
-          )}
-
-          {mode === 'measure' && sides.data && (
+          ),
+        },
+        {
+          value: 'scale',
+          label: 'Scale',
+          content: plane ? (
+            <CalibrationPanel
+              plane={plane}
+              regions={regions}
+              units={project.display_units}
+              pendingAxis={pendingAxis}
+              problem={problem}
+              saved={plane.status === 'calibrated' && !dirty && Boolean(plane.scale_x)}
+              onChange={(calibration) => dispatch({ type: 'patchPlane', id: plane.id, patch: { calibration } })}
+              onStartReference={(axis) => {
+                setPendingAxis(axis)
+                setReferenceStart(null)
+                setTool('reference')
+              }}
+              onCancelReference={cancelDrawing}
+            />
+          ) : (
+            <EmptyState
+              as="h3"
+              title="Add a wall first"
+              action={<Button onClick={() => setTab('walls')}>Go to Walls</Button>}
+            >
+              The scale belongs to a wall. Add a wall and move its corners onto the wall in the photo.
+            </EmptyState>
+          ),
+        },
+        {
+          value: 'sides',
+          label: 'Sides',
+          content: sides.data ? (
             <SidesPanel
               sides={sides.data}
               units={project.display_units}
               busy={sideChange.isPending}
               onChange={(id, changes) => sideChange.mutate({ id, changes })}
             />
-          )}
-          {mode === 'measure' && (
-            <>
-              {dirty && (
-                <p className="text-xs text-amber-900">These figures are from your last save. Save to update them.</p>
-              )}
-              <MeasurementsPanel data={measurements.data} units={project.display_units} />
-            </>
-          )}
-        </div>
-      </div>
+          ) : (
+            <div aria-busy="true" className="space-y-3">
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          ),
+        },
+        {
+          value: 'results',
+          label: 'Results',
+          content: <MeasurementsPanel data={measurements.data} units={project.display_units} stale={dirty} />,
+        },
+      ]}
+    />
+  )
+
+  return (
+    <div onKeyDown={onKeyDown}>
+      <SplitWorkspace
+        photo={photo}
+        photoLabel="Photo"
+        panel={mode === 'regions' ? regionsPanel : measurePanel}
+        panelLabel={mode === 'regions' ? 'Outline tools' : 'Measuring tools'}
+      />
     </div>
   )
 }

@@ -198,7 +198,7 @@ export function PhotoCanvas(props: Props) {
   return (
     <div
       ref={wrapper}
-      className="w-full overflow-hidden rounded border border-slate-300 bg-slate-100"
+      className="w-full overflow-hidden rounded-card border border-line-strong bg-line"
       style={{ touchAction: 'none' }}
     >
       <Stage
@@ -278,7 +278,7 @@ export function PhotoCanvas(props: Props) {
                       x={m.at[0]}
                       y={m.at[1]}
                       radius={handle * 0.6}
-                      stroke="#334155"
+                      stroke="#1b1a17"
                       strokeWidth={1.5}
                       strokeScaleEnabled={false}
                       fill="#ffffff"

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Assignment, Material } from '../api/materials'
-import { applyMaterial, formatQty, partKey, warningText, withoutPart, type Part } from './materials'
+import { applyMaterial, countPacks, formatQty, partKey, shownColour, totalPacks, warningText, withoutPart, type Part } from './materials'
 
 const material = (over: Partial<Material> = {}): Material => ({
   id: 'm1',
@@ -74,5 +74,31 @@ describe('helpers', () => {
   it('names the warning and the material it is about', () => {
     expect(warningText({ code: 'HEAVY_MATERIAL_CHECK_STRUCTURE', material: 'Slate' })).toMatch(/^Slate is heavy/)
     expect(warningText({ code: 'SOMETHING_NEW' })).toBe('SOMETHING_NEW')
+  })
+})
+
+describe('packs and colours', () => {
+  it('counts the packs, boxes and sheets in a purchase line', () => {
+    expect(countPacks('1 × 10 L + 1 × 4 L + 1 × 1 L = 15 L')).toBe(3)
+    expect(countPacks('2 × 40 kg + 1 × 20 kg = 100 kg')).toBe(3)
+    expect(countPacks('17 boxes')).toBe(17)
+    expect(countPacks('1 box')).toBe(1)
+    expect(countPacks('18 sheets')).toBe(18)
+    expect(countPacks('7.6 m')).toBeNull()
+  })
+
+  it('adds up the lines that are counted in packs', () => {
+    expect(totalPacks([{ purchase_text: '2 × 4 L = 8 L' }, { purchase_text: '3 boxes' }, { purchase_text: '7.6 m' }])).toEqual({
+      packs: 5,
+      counted: 2,
+    })
+    expect(totalPacks([{ purchase_text: '7.6 m' }])).toEqual({ packs: 0, counted: 0 })
+  })
+
+  it('shows the colour picked, otherwise the material swatch', () => {
+    const m = material({ swatch_hex: '#111111' })
+    expect(shownColour({ options: { colour_hex: '#222222' } }, m)).toBe('#222222')
+    expect(shownColour({ options: {} }, m)).toBe('#111111')
+    expect(shownColour(undefined, undefined)).toBeNull()
   })
 })

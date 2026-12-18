@@ -1,4 +1,4 @@
-import type { DisplayUnits, Project, ProjectChanges, SurfaceCondition } from '../api/projects'
+import type { Climate, DisplayUnits, Project, ProjectChanges, SurfaceCondition } from '../api/projects'
 import { M2_TO_SQFT } from '../lib/geometry'
 import { fromMinor, toMinor } from '../lib/money'
 
@@ -9,6 +9,8 @@ export interface DetailsForm {
   name: string
   storeys: number
   surface: SurfaceCondition
+  /** The weather; 'none' is "not chosen". Feeds the material advice. */
+  climate: Climate
   units: DisplayUnits
   contingency: string
   taxMaterial: string
@@ -32,6 +34,8 @@ export function toForm(project: Project): DetailsForm {
     name: project.name,
     storeys: project.storeys,
     surface: project.surface_condition,
+    // an older answer without the field means "not chosen"
+    climate: project.climate ?? 'none',
     units: project.display_units,
     contingency: trimNumber(project.contingency_pct),
     taxMaterial: trimNumber(project.tax_pct_material),
@@ -85,8 +89,8 @@ function rateMinor(form: DetailsForm): number {
 }
 
 /**
- * What to send. The four basic fields always go (as they always have); the cost fields go only when
- * they changed, so saving the basics never touches the costs.
+ * What to send. The four basic fields always go (as they always have); the climate and the cost
+ * fields go only when they changed, so saving the basics never touches them.
  */
 export function toChanges(form: DetailsForm, project: Project): ProjectChanges {
   const changes: ProjectChanges = {
@@ -96,6 +100,7 @@ export function toChanges(form: DetailsForm, project: Project): ProjectChanges {
     display_units: form.units,
   }
   const base = toForm(project)
+  if (form.climate !== base.climate) changes.climate = form.climate
   if (form.contingency !== base.contingency) changes.contingency_pct = Number(form.contingency)
   if (form.taxMaterial !== base.taxMaterial) changes.tax_pct_material = Number(form.taxMaterial)
   if (form.taxLabour !== base.taxLabour) changes.tax_pct_labour = Number(form.taxLabour)

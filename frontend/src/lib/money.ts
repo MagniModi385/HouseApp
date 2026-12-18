@@ -23,3 +23,20 @@ export function toMinor(text: string): number | null {
 
 export const fromMinor = (minor: number | null): string =>
   minor == null ? '' : String(Math.round(minor) / 100)
+
+/** Whole rupees, no paise: for rough figures such as a share or a cost per square foot. */
+export const formatMoneyWhole = (minor: number, currency = 'INR'): string =>
+  formatMoney(Math.round(minor / 100) * 100, currency)
+
+/** `part` as a percentage of `whole`, 0 to 100. A whole of nothing gives 0. */
+export function shareOf(part: number, whole: number): number {
+  if (!(whole > 0) || !(part > 0)) return 0
+  return Math.min(100, (part / whole) * 100)
+}
+
+/** A share for the screen: "95%", and "<1%" for a sliver, so a small part is never shown as nothing. */
+export function formatShare(part: number, whole: number): string {
+  const share = shareOf(part, whole)
+  if (share === 0) return '0%'
+  return share < 1 ? '<1%' : `${Math.round(share)}%`
+}

@@ -224,7 +224,142 @@ describe('Outline step', () => {
     })
     renderApp('/projects/p1')
     await openStep(/3\. Outline the parts/)
-    expect(await screen.findByText(/add a photo first/i)).toBeInTheDocument()
+    expect(await screen.findByText(/there is no photo to work on yet/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Upload photos' }))
+    expect(await screen.findByRole('heading', { name: /what makes a good photo/i })).toBeInTheDocument()
+  })
+
+  it('has a toolbar with every tool, and says whether the work is saved', async () => {
+    setup({}, { regions: [region()] })
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+
+    const toolbar = await screen.findByRole('toolbar', { name: 'Tools' })
+    for (const name of ['Select and edit', 'Move the photo', 'Draw', 'Outline with help', 'Undo', 'Redo', 'Fit to screen', 'Save']) {
+      expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(within(toolbar).getByRole('button', { name: 'Select and edit' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(toolbar).getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(within(toolbar).getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(within(toolbar).getByText('Saved')).toBeInTheDocument()
+    expect(await screen.findByText('All changes saved')).toBeInTheDocument() // the header, via useReportSaveState
+
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Move the photo' }))
+    expect(within(toolbar).getByRole('button', { name: 'Move the photo' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(toolbar).getByRole('button', { name: 'Select and edit' })).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wall' }))
+    fireEvent.change(screen.getByLabelText('What is it?'), { target: { value: 'door' } })
+    expect(within(toolbar).getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument() // the header
+    expect(within(toolbar).getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('moves between the tools with the arrow keys', async () => {
+    setup()
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+    const select = within(await screen.findByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Select and edit' })
+    select.focus()
+    fireEvent.keyDown(select, { key: 'ArrowRight' })
+    expect(screen.getByRole('button', { name: 'Move the photo' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move the photo' }), { key: 'ArrowLeft' })
+    expect(select).toHaveFocus()
+  })
+
+  it('undoes and redoes with the keyboard', async () => {
+    setup({}, { regions: [region()] })
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Wall' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete outline' }))
+    expect(await screen.findByText(/none yet/i)).toBeInTheDocument()
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Tools' })
+    fireEvent.keyDown(toolbar, { key: 'z', ctrlKey: true })
+    expect(await screen.findByRole('button', { name: 'Wall' })).toBeInTheDocument()
+    fireEvent.keyDown(toolbar, { key: 'z', ctrlKey: true, shiftKey: true })
+    expect(await screen.findByText(/none yet/i)).toBeInTheDocument()
+  })
+
+  it('groups the outlines by part, with counts, and hides a kind of part from the photo', async () => {
+    setup(
+      {},
+      {
+        regions: [
+          region({ id: 'a', label: 'wall' }),
+          region({ id: 'b', label: 'window', z_order: 1 }),
+          region({ id: 'c', label: 'window', z_order: 2 }),
+        ],
+      },
+    )
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+
+    const list = await screen.findByRole('region', { name: 'Outlines' })
+    expect(within(list).getAllByRole('button', { name: 'Window' })).toHaveLength(2)
+    expect(within(list).getByRole('button', { name: 'Wall' })).toBeInTheDocument()
+
+    const lines = () => Konva.stages[Konva.stages.length - 1].find('Line').length
+    await waitFor(() => expect(lines()).toBe(3))
+    const toggle = within(list).getByRole('checkbox', { name: 'Show Window' })
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
+    expect(toggle).not.toBeChecked()
+    await waitFor(() => expect(lines()).toBe(1)) // only the wall is left on the photo
+    expect(within(list).getAllByText('Hidden')).toHaveLength(2)
+  })
+
+  it('shows the photo switcher only when there are several photos, and loads the one picked', async () => {
+    const { calls } = setup({
+      'GET /projects/p1/images': () => ({ body: [image(), image({ id: 'i2', filename: 'side.jpg', side: 'left' })] }),
+      'GET /images/i2/regions': () => ({ body: { project_version: 1, regions: [region({ id: 'r9', label: 'door', image_id: 'i2' })] } }),
+      'GET /images/i2/planes': () => ({ body: { project_version: 1, planes: [] } }),
+    })
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+
+    const group = await screen.findByRole('group', { name: 'Choose the photo' })
+    expect(within(group).getByRole('button', { name: 'Photo 1, Front' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(group).getByRole('button', { name: 'Photo 2, Left side' }))
+
+    expect(await screen.findByRole('button', { name: 'Door' })).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/images/i2/regions')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Photo 2, Left side' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('warns before the page is closed with changes that are not saved', async () => {
+    setup({}, { regions: [region()] })
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Wall' }))
+
+    const clean = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(clean)
+    expect(clean.defaultPrevented).toBe(false)
+
+    fireEvent.change(screen.getByLabelText('What is it?'), { target: { value: 'door' } })
+    const dirty = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(dirty)
+    expect(dirty.defaultPrevented).toBe(true)
+  })
+
+  it('says so when saving fails, and keeps the work', async () => {
+    setup(
+      { 'PUT /images/i1/regions': () => ({ status: 500, body: { error_code: 'INTERNAL_ERROR', message: 'x' } }) },
+      { regions: [region()] },
+    )
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Wall' }))
+    fireEvent.change(screen.getByLabelText('What is it?'), { target: { value: 'door' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // the toolbar and the header
+    await waitFor(() => expect(screen.getAllByText("Couldn't save")).toHaveLength(2))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('What is it?'), { target: { value: 'window' } })
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
   })
 })
 
@@ -238,6 +373,7 @@ describe('Measure step', () => {
     await openStep(/4\. Measure/)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add a wall' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Scale' }))
     fireEvent.click(await screen.findByLabelText(/I know the wall.s width and height/))
     fireEvent.change(screen.getByLabelText('Width (ft)'), { target: { value: '26.25' } })
     fireEvent.change(screen.getByLabelText('Height (ft)'), { target: { value: '19.69' } })
@@ -261,8 +397,59 @@ describe('Measure step', () => {
     await openStep(/4\. Measure/)
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Front' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    // the message is shown where it is fixed: the Scale tab opens by itself
     expect(await screen.findByRole('alert')).toHaveTextContent(/real width and height/)
+    expect(screen.getByRole('tab', { name: 'Scale' })).toHaveAttribute('aria-selected', 'true')
     expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+
+    // and goes away with the next edit
+    fireEvent.change(screen.getByLabelText('Width (ft)'), { target: { value: '20' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows what is on each wall, and goes to the scale from the walls tab', async () => {
+    setup({}, { planes: [plane(), plane({ id: 'pl2', name: 'Side wall', side: 'left', calibration: { method: 'A', width_m: 5, height_m: 3, references: [] } })] })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+
+    const walls = await screen.findByRole('list', { name: 'Walls in this photo' })
+    expect(within(walls).getByRole('button', { name: /Front wall/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(walls).getByText('No scale yet')).toBeInTheDocument()
+    expect(within(walls).getByText('Scale set')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Selected wall' })).toBeInTheDocument()
+
+    fireEvent.click(within(walls).getByRole('button', { name: /Side wall/ }))
+    expect(screen.queryByText('Next, say how big this wall is')).toBeNull()
+    fireEvent.click(within(walls).getByRole('button', { name: /Front wall/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Scale' }))
+    expect(screen.getByRole('tab', { name: 'Scale', selected: true })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Scale of this wall' })).toBeInTheDocument()
+  })
+
+  it('renames a wall and deletes it, and undo brings it back', async () => {
+    setup({}, { planes: [plane()] })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Main wall' } })
+    expect(screen.getByRole('button', { name: /Main wall/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Which side?'), { target: { value: 'left' } })
+    expect(within(screen.getByRole('list', { name: 'Walls in this photo' })).getByText('Left side')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this wall' }))
+    expect(await screen.findByText('No walls yet')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('button', { name: /Main wall/ })).toBeInTheDocument()
+  })
+
+  it('asks for a wall first on the scale tab when there is none', async () => {
+    setup()
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scale' }))
+    expect(screen.getByText('Add a wall first')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Walls' }))
+    expect(screen.getByRole('button', { name: 'Add a wall' })).toBeInTheDocument()
   })
 
   it('marks a known length on the photo and asks for its real length', async () => {
@@ -270,6 +457,7 @@ describe('Measure step', () => {
     renderApp('/projects/p1')
     await openStep(/4\. Measure/)
 
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scale' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Mark a length across' }))
     expect(screen.getByText(/click two points/i)).toBeInTheDocument()
     clickPhoto(200, 700)
@@ -292,6 +480,7 @@ describe('Measure step', () => {
     renderApp('/projects/p1')
     await openStep(/4\. Measure/)
 
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scale' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Use my door outline as the ruler' }))
     const across = await screen.findByLabelText(/real length of the across line/i)
     const up = screen.getByLabelText(/real length of the upward line/i)
@@ -299,12 +488,45 @@ describe('Measure step', () => {
     expect(Number(up.getAttribute('value'))).toBeCloseTo(6.99, 1)
   })
 
+  it('says honestly that a standard door is only as good as the door is standard', async () => {
+    setup({}, { planes: [plane({ calibration: { method: 'B-default', references: [] } })] })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scale' }))
+
+    const note = await screen.findByText(/the result is only as good as the door is standard/i)
+    expect(note).toBeInTheDocument()
+    const text = note.parentElement!.textContent ?? ''
+    expect(text).toMatch(/3 ft × 7 ft/)
+    expect(text).toMatch(/30%/)
+    expect(text).toMatch(/not for a wrongly typed length/)
+    expect(text).toMatch(/15% too low gave an area about 13% too small/)
+  })
+
+  it('does not show the door note for the other ways of giving the scale', async () => {
+    setup({}, { planes: [plane({ calibration: { method: 'A', width_m: 5, height_m: 3, references: [] } })] })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scale' }))
+    await screen.findByLabelText('Width (ft)')
+    expect(screen.queryByText(/only as good as the door is standard/i)).toBeNull()
+  })
+
   it('refuses a single length on a wall seen from a steep angle', async () => {
     setup({}, { planes: [plane({ oblique: true })] })
     renderApp('/projects/p1')
     await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scale' }))
     expect(await screen.findByText(/this wall is seen from a steep angle/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/I know just one length/)).toBeDisabled()
+  })
+
+  it('says the scale is saved once it is', async () => {
+    setup({}, { planes: [plane({ status: 'calibrated', scale_x: 0.008, calibration: { method: 'A', width_m: 8, height_m: 6, references: [] } })] })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scale' }))
+    expect(await screen.findByText('Scale saved. Outlines on this wall are now measured.')).toBeInTheDocument()
   })
 
   it('shows the measurements in square feet first, with the uncertainty', async () => {
@@ -326,12 +548,102 @@ describe('Measure step', () => {
     })
     renderApp('/projects/p1')
     await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }))
 
     const panel = await screen.findByRole('region', { name: 'Measurements' })
-    expect(await within(panel).findByText(/1,076 sq ft \(100 m²\)/)).toBeInTheDocument()
+    expect(await within(panel).findByText(/1,076 sq ft/)).toBeInTheDocument()
+    expect(within(panel).getByText('100 m²')).toBeInTheDocument()
     expect(within(panel).getByText('±6%')).toBeInTheDocument()
     expect(within(panel).getByText(/32.8 ft \(10 m\)/)).toBeInTheDocument()
     expect(within(panel).getByText(/left out of the estimate on purpose/i)).toBeInTheDocument()
+  })
+
+  it('shows walls, windows, doors and the other parts as separate figures', async () => {
+    setup({
+      'GET /projects/p1/measurements': () => ({
+        body: {
+          project_version: 3,
+          totals: {
+            wall: { count: 2, area_m2: 100, area_low_m2: 94, area_high_m2: 106, length_m: 0 },
+            window: { count: 4, area_m2: 8, area_low_m2: 7, area_high_m2: 9, length_m: 0 },
+            railing: { count: 1, area_m2: 6, area_low_m2: 5.6, area_high_m2: 6.4, length_m: 10 },
+            pillar: { count: 2, area_m2: 3, area_low_m2: 2.8, area_high_m2: 3.2, length_m: 0 },
+          },
+          sides: [],
+          warnings: [],
+        },
+      }),
+    })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }))
+
+    const panel = await screen.findByRole('region', { name: 'Whole house' })
+    expect(await within(panel).findByText('Walls (2)')).toBeInTheDocument()
+    expect(within(panel).getByText('Windows (4)')).toBeInTheDocument()
+    expect(within(panel).getByText('Doors')).toBeInTheDocument()
+    expect(within(panel).getByText('None')).toBeInTheDocument() // no door outlined
+    expect(within(panel).getByText('Other parts')).toBeInTheDocument()
+    expect(within(panel).getByText('3')).toBeInTheDocument() // a railing and two pillars
+    const table = within(panel).getByRole('table', { name: 'Other parts of the house' })
+    expect(within(table).getByText('Railing')).toBeInTheDocument()
+    expect(within(table).getByText('Pillar')).toBeInTheDocument()
+  })
+
+  it('puts every warning in one notice on top, with the side it is about', async () => {
+    setup({
+      'GET /projects/p1/measurements': () => ({
+        body: {
+          project_version: 3,
+          totals: { wall: { count: 1, area_m2: 100, area_low_m2: 94, area_high_m2: 106, length_m: 0 } },
+          sides: [
+            {
+              id: 's1', name: 'front', mode: 'photo', copy_of: null, planes: [], totals: {},
+              warnings: [{ code: 'PLANE_NOT_CALIBRATED' }, { code: 'WALL_TOO_TALL_FOR_STOREYS' }],
+            },
+            { id: 's2', name: 'left', mode: 'photo', copy_of: null, planes: [], totals: {}, warnings: [{ code: 'SIDE_HAS_NO_MEASUREMENT', side: 'left' }] },
+          ],
+          // the totals repeat what the sides said, and add what belongs to no side
+          warnings: [
+            { code: 'PLANE_NOT_CALIBRATED' },
+            { code: 'WALL_TOO_TALL_FOR_STOREYS' },
+            { code: 'SIDE_HAS_NO_MEASUREMENT', side: 'left' },
+            { code: 'REGION_NOT_ON_A_WALL' },
+          ],
+        },
+      }),
+    })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }))
+
+    const panel = await screen.findByRole('region', { name: 'Measurements' })
+    expect(await within(panel).findByText('4 things to check')).toBeInTheDocument()
+    expect(within(panel).getAllByText(/a wall has no scale yet/i)).toHaveLength(1)
+    expect(within(panel).getAllByText(/taller than the number of storeys/i)).toHaveLength(1)
+    expect(within(panel).getByText(/no measured wall yet for this side/i)).toBeInTheDocument()
+    expect(within(panel).getByText(/an outline is not on any wall/i)).toBeInTheDocument()
+    expect(within(panel).getAllByText('Left side:')).toHaveLength(1)
+    expect(within(panel).getAllByText('Needs a look')).toHaveLength(2) // the two sides that have something to check
+  })
+
+  it('shows no warning notice when there is nothing to check', async () => {
+    setup()
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }))
+    const panel = await screen.findByRole('region', { name: 'Measurements' })
+    expect(within(panel).getByText(/nothing is measured yet/i)).toBeInTheDocument()
+    expect(within(panel).queryByText(/things? to check/i)).toBeNull()
+  })
+
+  it('says the figures are from the last save while there are unsaved changes', async () => {
+    setup({}, { planes: [plane()] })
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Front' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }))
+    expect(await screen.findByText('These figures are from your last save. Save to update them.')).toBeInTheDocument()
   })
 
   it('changes what happens to a side and keeps the version in step', async () => {
@@ -340,6 +652,7 @@ describe('Measure step', () => {
     }, { version: 5 })
     renderApp('/projects/p1')
     await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Sides' }))
 
     fireEvent.change(await screen.findByLabelText(/what to do with the back/i), { target: { value: 'excluded' } })
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
@@ -352,10 +665,33 @@ describe('Measure step', () => {
     })
     renderApp('/projects/p1')
     await openStep(/4\. Measure/)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Sides' }))
 
     fireEvent.change(await screen.findByLabelText(/what to do with the left side/i), { target: { value: 'copy' } })
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
     expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ version: 1, mode: 'copy', copy_of_side_id: 's1' })
+  })
+
+  it('has the four tabs, and moves between them with the arrow keys', async () => {
+    setup()
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+
+    const tabs = await screen.findByRole('tablist', { name: 'Measuring' })
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Walls', 'Scale', 'Sides', 'Results'])
+    expect(within(tabs).getByRole('tab', { name: 'Walls' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Walls' }), { key: 'ArrowRight' })
+    expect(within(tabs).getByRole('tab', { name: 'Scale' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows the toolbar without the drawing tools', async () => {
+    setup()
+    renderApp('/projects/p1')
+    await openStep(/4\. Measure/)
+    const toolbar = await screen.findByRole('toolbar', { name: 'Tools' })
+    expect(within(toolbar).queryByRole('button', { name: 'Draw' })).toBeNull()
+    expect(within(toolbar).queryByRole('button', { name: 'Outline with help' })).toBeNull()
+    expect(within(toolbar).getByRole('button', { name: 'Fit to screen' })).toBeInTheDocument()
   })
 })
 
