@@ -2,13 +2,13 @@ import os
 from pathlib import Path
 
 import pytest
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from alembic import command
-from alembic.config import Config
 from app.config import Settings, get_settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]

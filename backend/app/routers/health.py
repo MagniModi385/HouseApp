@@ -2,13 +2,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from alembic.config import Config
-from alembic.script import ScriptDirectory
 from app.db.session import get_db
 from app.storage import Storage, get_storage
 
