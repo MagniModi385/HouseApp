@@ -45,6 +45,12 @@ set `AI_VISION_PROVIDER=openai_compat` plus `AI_VISION_BASE_URL`, `AI_VISION_MOD
 `AI_VISION_API_KEY` in your shell or a root `.env` before `make up` (examples in
 `backend/.env.example`).
 
+Your data: the database lives in the Docker volume `houseapp_postgres_data` and the photos in
+`houseapp_s3_data`. Export both to `backups/` with `make export-data` (or
+`./scripts/export-data.sh`), and put them back on any machine with
+`make import-data DB=backups/houseapp-db-....sql.gz FILES=backups/houseapp-files-....tgz`.
+The database export is plain SQL, so it also restores on a different Postgres version.
+
 Other commands:
 
 ```bash

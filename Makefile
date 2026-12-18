@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 COMPOSE := docker compose
 
-.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin
+.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin export-data import-data
 
 up: ## Start the local stack (api, worker, db, s3, web)
 	$(COMPOSE) up --build -d
@@ -42,3 +42,10 @@ smoke-ai: ## Real AI provider smoke test (arrives with providers; see spikes/)
 create-admin: ## Make an existing account an administrator: make create-admin EMAIL=you@example.com
 	@test -n "$(EMAIL)" || (echo "Usage: make create-admin EMAIL=you@example.com" && exit 1)
 	$(COMPOSE) run --rm api python -m app.cli create-admin $(EMAIL)
+
+export-data: ## Save the database (SQL) and the stored files to backups/
+	./scripts/export-data.sh
+
+import-data: ## Restore saved data: make import-data DB=backups/houseapp-db-....sql.gz [FILES=backups/houseapp-files-....tgz]
+	@test -n "$(DB)" || (echo "Usage: make import-data DB=<db .sql.gz> [FILES=<files .tgz>]" && exit 1)
+	./scripts/import-data.sh $(DB) $(FILES)

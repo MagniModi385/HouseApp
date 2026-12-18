@@ -7,8 +7,6 @@ how to build fails here, so it can't be added without an ownership check being e
 import re
 import uuid
 
-from fastapi.routing import APIRoute
-
 from app.models.job import Job
 
 from .helpers import make_jpeg
@@ -42,20 +40,21 @@ def test_other_users_get_404_on_every_route_with_an_id(client, db_session, regis
     ids = _resources_of(client, db_session, owner)
 
     checked = 0
-    for route in client.app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/v1"):
+    # The OpenAPI schema lists every route whatever way FastAPI stores them internally.
+    for path, operations in sorted(client.app.openapi()["paths"].items()):
+        if not path.startswith("/api/v1"):
             continue
-        params = PATH_PARAM.findall(route.path)
+        params = PATH_PARAM.findall(path)
         if not params:
             continue
         unknown = [p for p in params if p not in ids]
-        assert not unknown, f"{route.path}: add a resource for {unknown} to _resources_of()"
-        url = route.path.format(**ids)
-        for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+        assert not unknown, f"{path}: add a resource for {unknown} to _resources_of()"
+        url = path.format(**ids)
+        for method in sorted(m.upper() for m in operations):
             as_intruder = client.request(method, url, headers=intruder["headers"], json={})
-            assert as_intruder.status_code == 404, (method, route.path, as_intruder.text)
+            assert as_intruder.status_code == 404, (method, path, as_intruder.text)
             signed_out = client.request(method, url, json={})
-            assert signed_out.status_code == 401, (method, route.path, signed_out.text)
+            assert signed_out.status_code == 401, (method, path, signed_out.text)
             checked += 1
 
     # projects (get, patch, delete, duplicate), their photos and sides, photos (get, patch,

@@ -9,8 +9,8 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 |---|---|---|---|---|---|---|
 | P0 Spikes and decisions | In progress | commandcode-agent, claude-code | 2026-12-18 | | P0.1, P0.4 (synthetic only), P0.8 (ADR-004/005 accepted; others proposed) | Real-photo measurement (P0.4) still needs 3–5 tape-measured houses. P0.2/P0.3 partly covered by public facade datasets (see fixtures/README.md); P0.6 render spike needs no key; local models need no key |
 | P1 Bootstrap, local stack, CI | Done | commandcode-agent | 2026-12-18 | 2026-12-18 | P1.1–P1.9, plus hardening (see hand-off 2026-12-18, claude-code) | `make up` → `/ready` 200, web loads, `noop` job succeeds. Hardening branch not yet run in CI |
-| P2 Auth, projects, ownership | In progress | claude-code | 2026-12-18 | | P2.1–P2.6 written | Frontend: 24 tests pass locally (PowerShell), lint, typecheck and build clean. Backend: lint and the 10 database-free unit tests pass; the tests that need Postgres have NOT been run (no Docker here) |
-| P3 Upload and guardrails | In progress | claude-code | 2026-12-18 | | P3.1–P3.6 written | Frontend 40 tests pass; backend: Stage 1 checks, model adapter and rules covered by 80 database-free tests that pass; the Postgres-backed API tests are unrun |
+| P2 Auth, projects, ownership | Done | claude-code | 2026-12-18 | 2026-12-18 | P2.1–P2.6 | Frontend and backend tests pass (see the 2026-12-18 hand-off) |
+| P3 Upload and guardrails | Done (fake model) | claude-code | 2026-12-18 | 2026-12-18 | P3.1–P3.6 | 167 backend tests (with Postgres) and 40 frontend tests pass; smoke-tested on the Docker stack. The real vision model is still to be chosen (P0.7, ADR-003) |
 | P4 Detection and outlines | Not started | | | | | |
 | P5 Region editor and measurement | Not started | | | | | |
 | P6 Catalogue, variants, quantities | Not started | | | | | |
@@ -40,7 +40,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | ADR | Topic | Status | Summary |
 |---|---|---|---|
 | ADR-001 | Segmentation | Proposed | Blocked on P0.5. Candidates: SAM 3 / SAM 2.1 Tiny self-hosted on the Mac, hosted SAM, no-model baseline |
-| ADR-002 | Render approach (code render) | Proposed | Replaces the image-edit ADR (AI image edit dropped 2026-12-18). Blocked on the P0.6 render spike and owner review of the images |
+| ADR-002 | Render approach (code render) | Accepted | Server-side Python/OpenCV renderer; owner reviewed the P0.6 images on 2026-12-18: looks good. Phase 7 must fix: occluders, patchy broad light, rectification fill |
 | ADR-003 | Vision model + data terms | Proposed | Blocked on P0.7. Candidates: local Qwen3-VL (private), DeepSeek V4.1 Flash, Crux Alpha (free only to 2026-12-22, trains on prompts), Gemini/Groq/OpenRouter free tiers |
 | ADR-004 | Job queue | Accepted | Postgres `jobs` table, `FOR UPDATE SKIP LOCKED` |
 | ADR-005 | PDF library | Accepted | WeasyPrint, system deps in the Dockerfile |
@@ -52,7 +52,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 |---|---|---|---|
 | Wall IoU / window IoU (P4) | | | |
 | Measurement error, method B (P0.4/P5) | **synthetic:** 5/5 within ±15%, max 2.14% (A ~0%, B-default −14.09% on non-standard door, C max 24.23% within ±30% band). Real-photo run pending P0.2 | 2026-12-18 | `spikes/measure/synthetic_eval.py` |
-| Render review by the owner (P0.6 spike, P7 sign-off) | First run on 3 CMP images: 0.03–0.2 s per render, 100% of pixels outside the region unchanged, broad-light correlation 0.96–0.99. Owner review of the images pending | 2026-12-18 | `spikes/render/` |
+| Render review by the owner (P0.6 spike, P7 sign-off) | First run on 3 CMP images: 0.03–0.2 s per render, 100% of pixels outside the region unchanged, broad-light correlation 0.96–0.99. **Owner reviewed the images: looks good** (P0.6 done); the Phase 7 sign-off on real photos is still to do | 2026-12-18 | `spikes/render/` |
 
 ## Deviations from the plan
 
@@ -72,11 +72,16 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 3 | Font rule (one even sans-serif): Tailwind's default is the system font stack, which differs per device. Decide: bundle Inter (`@fontsource-variable/inter`) or accept the system font. The PDF image also needs the same font installed (P9) | P1 | Low | P2 / P9 |
 | 4 | `rustfs/rustfs:latest` is unpinned in compose and CI | P1 | Low | P2 |
 | 5 | Pre-commit covers only the backend | P1 | Low | P2 |
-| 6 | Phase 1 hardening, Phase 2 and Phase 3 backend tests were written without Docker or Postgres running here; the Postgres-backed tests have not been run | P1–P3 | Medium | next `make test` or CI run |
 | 7 | When the browser resizes a photo the 35 mm focal length in its metadata is lost (the server keeps it only for photos sent as they were). Matters only if the single-reference calibration (method C) ever uses it | P3 | Low | P5 |
 | 8 | Stage 2 quality is untested: no real model has looked at real photos yet (P0.7). Small models may be weak at high-rise vs low-rise and at the safety flag | P3 | Medium | P0.7 |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, claude-code, tests run on Docker; data export
+- Done: Docker is running, so the whole backend suite ran in the container: **167 passed** (it found three test problems, all fixed: the sign-in change broke an old test, the ownership walk must read routes from the OpenAPI schema because FastAPI 0.168 stores included routers lazily, and a test read the compose environment). Smoke test on the live stack: register, project, upload, background check (fake model), presigned links open from the host, a tiny photo is refused.
+- Data is exportable: volumes are named `houseapp_postgres_data`, `houseapp_s3_data`; `make export-data` writes `backups/houseapp-db-*.sql.gz` (plain SQL) and `backups/houseapp-files-*.tgz`; `make import-data DB=... FILES=...` restores. The dump was restored into a scratch database to prove it loads.
+- ADR-002 accepted (owner reviewed the render images).
+- Next step: Phase 5.
 
 ### 2026-12-18, claude-code, Phase 3 (upload, normalisation, guardrails)
 - Done (written; Postgres-backed tests not yet run):

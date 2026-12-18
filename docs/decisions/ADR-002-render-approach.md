@@ -1,5 +1,5 @@
 # ADR-002: Render approach (code render)
-Date: 2026-12-18 · Status: Proposed (blocked on the P0.6 render spike)
+Date: 2026-12-18 · Status: **Accepted** (the owner reviewed the P0.6 before/after images on 2026-12-18 and said they look good)
 
 Replaces the earlier "Photo-realistic image edit" ADR: on 2026-12-18 the owner
 decided that the redesigned view is made by code, not by an AI image model
@@ -24,11 +24,16 @@ The open question is how good it looks and where it runs.
 | Blender headless (full 3D) | best | server | $0 | GPL | heavy; not considered for the prototype |
 | AI image edit (FLUX Kontext etc.) | photo-realistic but can change the house | provider API / GPU | paid / GPU | non-commercial (FLUX dev) | **dropped** |
 
-## Decision (proposed)
+## Decision
 
-Server-side Python/OpenCV renderer. Level 1 in M1; Level 2 if P0.6 shows a
-clear gain. Three.js stays an optional later add-on. Not final until the owner
-has looked at the P0.6 before/after images.
+Server-side Python/OpenCV renderer (the one in `spikes/render/`, to be rebuilt as
+`backend/app/services/preview_renderer.py` in Phase 7). Level 1 and Level 2 were both in the
+images the owner reviewed; Level 2 relief and joint shading apply to tile, stone, brick and
+panels, and paint stays Level 1. A Three.js live preview stays an optional later add-on.
+
+The spike found faults that Phase 7 must fix (spikes/render/README.md): things in front of the
+wall (trees, signs) are repainted unless marked as occluders; the broad-light estimate can look
+patchy where the photo has soft or mixed shading; rectification fill must be excluded.
 
 ## Consequences
 

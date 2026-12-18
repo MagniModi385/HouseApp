@@ -114,6 +114,10 @@ services:
       - api
 
 volumes:
+  # Fixed names so the data can be found, exported and moved (see scripts/export-data.sh).
   postgres_data:
+    name: houseapp_postgres_data
   s3_data:
+    name: houseapp_s3_data
   web_node_modules:
+    name: houseapp_web_node_modules

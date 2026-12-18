@@ -20,5 +20,5 @@ def test_presigned_url_uses_the_public_address_when_set():
 
 
 def test_presigned_url_uses_the_endpoint_when_no_public_address():
-    storage = Storage(_settings())
+    storage = Storage(_settings(s3_public_endpoint_url=None))
     assert storage.presign_get("photos/a.jpg").startswith("http://s3:9000/houseapp/photos/a.jpg?")
