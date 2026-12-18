@@ -30,11 +30,13 @@ def main() -> None:
     ap.add_argument("photos", type=pathlib.Path)
     ap.add_argument("--limit", type=int, default=0, help="per kind")
     ap.add_argument("--kinds", default="")
+    ap.add_argument("--files", default="", help="only these files, comma separated")
     ap.add_argument("--out", type=pathlib.Path, default=None)
     args = ap.parse_args()
 
     manifest = json.loads((args.photos.parent / "manifest.json").read_text(encoding="utf-8"))
     wanted = set(filter(None, args.kinds.split(",")))
+    only = list(filter(None, args.files.split(",")))
     seen: collections.Counter = collections.Counter()
     provider = get_vision_provider()
     print(f"model: {provider.name} / {provider.model}\n")
@@ -42,6 +44,8 @@ def main() -> None:
     rows = []
     for item in manifest:
         kind = item["kind"]
+        if only and item["file"] not in only:
+            continue
         if wanted and kind not in wanted:
             continue
         if args.limit and seen[kind] >= args.limit:

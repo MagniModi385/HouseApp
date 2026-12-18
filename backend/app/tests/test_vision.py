@@ -135,6 +135,18 @@ def test_big_photos_are_shrunk_before_they_are_sent():
     assert max(sent.size) <= 1280
 
 
+def test_extra_headers_are_sent_with_the_key():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["headers"] = dict(request.headers)
+        return httpx.Response(200, json=_reply(json.dumps(GOOD)))
+
+    _provider(handler, extra_headers={"CommandCode-Session-Id": "abc"}).check_image(make_jpeg())
+    assert seen["headers"]["commandcode-session-id"] == "abc"
+    assert seen["headers"]["authorization"] == "Bearer secret-key"
+
+
 def test_the_size_sent_can_be_set_for_a_slow_local_model():
     seen = {}
 

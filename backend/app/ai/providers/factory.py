@@ -25,6 +25,18 @@ def get_vision_provider(settings: Settings | None = None) -> VisionProvider:
             ) from exc
         if not isinstance(extra, dict):
             raise ProviderUnavailable("AI_VISION_EXTRA_BODY must be a JSON object", retryable=False)
+        try:
+            headers = (
+                json.loads(s.ai_vision_extra_headers) if s.ai_vision_extra_headers.strip() else {}
+            )
+        except json.JSONDecodeError as exc:
+            raise ProviderUnavailable(
+                "AI_VISION_EXTRA_HEADERS is not valid JSON", retryable=False
+            ) from exc
+        if not isinstance(headers, dict):
+            raise ProviderUnavailable(
+                "AI_VISION_EXTRA_HEADERS must be a JSON object", retryable=False
+            )
         return OpenAICompatVision(
             base_url=s.ai_vision_base_url,
             model=s.ai_vision_model,
@@ -36,6 +48,7 @@ def get_vision_provider(settings: Settings | None = None) -> VisionProvider:
             image_first=s.ai_vision_image_first,
             extra_body=extra,
             send_long_side=s.ai_vision_send_long_side,
+            extra_headers={str(k): str(v) for k, v in headers.items()},
         )
     raise ProviderUnavailable(
         f"unknown AI_VISION_PROVIDER {s.ai_vision_provider!r} (use fake or openai_compat)",

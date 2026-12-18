@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     # Extra fields merged into every request, as JSON, for model-specific switches, e.g.
     # {"chat_template_kwargs": {"enable_thinking": false}} on a vLLM server.
     ai_vision_extra_body: str = ""
+    # Extra request headers as a JSON object, e.g. a provider's session id header
+    ai_vision_extra_headers: str = ""
     # For the spend limit: US dollars per million tokens (0 for free and local models)
     ai_vision_price_in_per_m: float = 0.0
     ai_vision_price_out_per_m: float = 0.0

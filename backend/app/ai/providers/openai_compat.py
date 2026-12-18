@@ -54,11 +54,13 @@ class OpenAICompatVision:
         image_first: bool = False,
         extra_body: dict | None = None,
         send_long_side: int = SEND_LONG_SIDE,
+        extra_headers: dict[str, str] | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.model = model
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        self._headers.update(extra_headers or {})
         self._json_mode = json_mode
         self._image_first = image_first
         self._extra_body = extra_body or {}
