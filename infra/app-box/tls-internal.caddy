@@ -1,0 +1,3 @@
+# A certificate made by Caddy itself (for a machine without a domain name, and for the local rehearsal).
+# The browser warns once because it does not know the maker.
+tls internal

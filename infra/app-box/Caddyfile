@@ -1,0 +1,49 @@
+# Caddy serves the web app, sends /api to the API and gets the HTTPS certificate by itself.
+#
+# SITE_ADDRESS is a domain name (a real certificate from Let's Encrypt, TLS_MODE=auto) or, with no
+# domain, ":443" together with TLS_MODE=internal (a self-made certificate: the browser warns once).
+# CSP_IMG_EXTRA is empty on the real machine; the local rehearsal sets it to its own storage address.
+{
+	# the admin endpoint stays inside the container (the health check uses it)
+	admin 127.0.0.1:2019
+}
+
+{$SITE_ADDRESS} {
+	# TLS_MODE=auto (default): a real certificate. TLS_MODE=internal: one made by Caddy itself.
+	import /etc/caddy/tls-{$TLS_MODE:auto}.caddy
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# photos and previews are loaded from private S3 links (signed, short-lived)
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://*.amazonaws.com {$CSP_IMG_EXTRA:}; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# the API, and the readiness check for an outside uptime monitor
+	@api path /api/* /ready /health
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	# the web app; any other address shows the app (it has its own routes)
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		# built files have a hash in their name: they may be kept for a year
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@index path /index.html /
+		header @index Cache-Control "no-cache"
+	}
+
+	request_body {
+		# photos are at most 15 MB; leave room for the form around them
+		max_size 20MB
+	}
+}

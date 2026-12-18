@@ -1,0 +1,34 @@
+# Only for the local rehearsal (infra/rehearse.sh): adds the storage the real machine gets from
+# Amazon S3. Used together with docker-compose.prod.yml; never on the EC2 machine.
+services:
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+    ports:
+      - "127.0.0.1:${REHEARSAL_S3_PORT:-9100}:9000"
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  worker:
+    depends_on:
+      s3:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  s3data:
+    name: ${VOLUME_PREFIX:-houseapp}_s3data

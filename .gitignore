@@ -26,3 +26,6 @@ backups/
 
 # Browser test output
 e2e/shots/
+
+# Local rehearsal of the production setup (secrets live here)
+.rehearsal/

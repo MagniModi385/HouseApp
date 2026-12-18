@@ -1,0 +1,113 @@
+# The app machine: Caddy (HTTPS, the web app, /api), the API, the worker, Postgres.
+# Images come from GitHub Container Registry. Nothing secret is in this file: the secrets are
+# written to /opt/houseapp/.env by scripts/fetch-secrets.sh from SSM Parameter Store.
+#
+#   TAG=<git sha> docker compose -f docker-compose.prod.yml --env-file .env up -d
+#
+name: houseapp
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE}:${TAG}
+  env_file: .env
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  caddy:
+    image: ${WEB_IMAGE}:${TAG}
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      # the defaults are the real ones; the local rehearsal moves them (HTTP_PORT, HTTPS_PORT)
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      TLS_MODE: ${TLS_MODE:-auto}
+      CSP_IMG_EXTRA: ${CSP_IMG_EXTRA:-}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    mem_limit: 128m
+
+  api:
+    <<: *backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips="*"
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4).status==200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 6
+      start_period: 40s
+    mem_limit: 768m
+    cpus: 1.0
+
+  worker:
+    <<: *backend
+    command: python -m app.worker
+    depends_on:
+      db:
+        condition: service_healthy
+    # a render or a PDF can use a lot of memory for a moment: cap it so it cannot starve the api
+    mem_limit: 1536m
+    cpus: 1.5
+
+  migrate:
+    # One-shot: `docker compose run --rm migrate` (deploy.sh does this before restarting the app).
+    image: ${BACKEND_IMAGE}:${TAG}
+    env_file: .env
+    command: alembic upgrade head
+    restart: "no"
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *logging
+    # no ports: only the compose network can reach it
+    environment:
+      POSTGRES_USER: houseapp
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: houseapp
+    command: >
+      postgres -c shared_buffers=256MB -c effective_cache_size=768MB -c max_connections=50
+      -c work_mem=8MB -c log_min_duration_statement=1000
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U houseapp -d houseapp"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+
+volumes:
+  # VOLUME_PREFIX lets a local rehearsal keep its own data apart from the development stack
+  pgdata:
+    name: ${VOLUME_PREFIX:-houseapp}_pgdata
+  caddy_data:
+    name: ${VOLUME_PREFIX:-houseapp}_caddy_data
+  caddy_config:
+    name: ${VOLUME_PREFIX:-houseapp}_caddy_config

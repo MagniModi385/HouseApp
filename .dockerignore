@@ -1,0 +1,19 @@
+# Used by the web image (infra/app-box/web.Dockerfile), whose build starts at the repository root.
+# Only frontend/ and infra/app-box/ are needed; the host's node_modules must never be copied in
+# (they hold this computer's binaries, not Linux ones).
+.git
+.rehearsal
+.github
+.ruff_cache
+backups
+backend
+segmenter
+spikes
+fixtures
+e2e
+docs
+scripts
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.env

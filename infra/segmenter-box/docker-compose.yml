@@ -1,0 +1,30 @@
+# The segmentation machine: SAM 2.1 Tiny behind a private port. No database, no files kept.
+#   TAG=<git sha> docker compose --env-file .env up -d
+name: houseapp-segmenter
+
+services:
+  segmenter:
+    image: ${SEGMENTER_IMAGE}:${TAG}
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # reachable from the app machine only: the security group allows 8800 from the app machine's group
+      - "8800:8800"
+    volumes:
+      # the model is downloaded once and kept here
+      - ${VOLUME_PREFIX:-houseapp}_segmenter_cache:/cache/hf
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8800/health', timeout=4).status==200 else 1)"]
+      interval: 20s
+      timeout: 6s
+      retries: 6
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  houseapp_segmenter_cache:
+    name: ${VOLUME_PREFIX:-houseapp}_segmenter_cache

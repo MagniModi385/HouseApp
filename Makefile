@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 COMPOSE := docker compose
 
-.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin export-data import-data local-vision segmenter
+.PHONY: up down build restart logs ps test lint migrate seed smoke-ai create-admin export-data import-data local-vision segmenter rehearse rehearse-test rehearse-down
 
 up: ## Start the local stack (api, worker, db, s3, web)
 	$(COMPOSE) up --build -d
@@ -60,3 +60,12 @@ export-data: ## Save the database (SQL) and the stored files to backups/
 import-data: ## Restore saved data: make import-data DB=backups/houseapp-db-....sql.gz [FILES=backups/houseapp-files-....tgz]
 	@test -n "$(DB)" || (echo "Usage: make import-data DB=<db .sql.gz> [FILES=<files .tgz>]" && exit 1)
 	./scripts/import-data.sh $(DB) $(FILES)
+
+rehearse: ## The production setup on this computer (http://localhost:8088); see docs/deployment.md
+	./infra/rehearse.sh up
+
+rehearse-test: ## Rehearsal checks: good release, broken release rolls back, manual rollback
+	./infra/rehearse.sh release-test
+
+rehearse-down: ## Stop the rehearsal (its data stays; delete it with infra/rehearse.sh purge)
+	./infra/rehearse.sh down
