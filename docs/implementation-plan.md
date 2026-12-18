@@ -48,7 +48,7 @@ Record the answers in `docs/PROGRESS.md`, under *Owner decisions*. Phases that d
 | D1 | Target country/region: sets the currency, door/window defaults, tax lines and sample rates | P5, P6, P8 | Configurable; samples labelled "sample values" |
 | D2 | Who supplies real material and labour rates, and how often they are updated | P6 | Seed file with sample values and an `updated_at` per rate |
 | D3 | Monthly AI spend limit | P3, P10 | Global daily budget variable; AI stops at the limit and the deterministic paths keep working |
-| D4 | Is commercial use planned? (Each model's licence must then allow it) | P0 | Assume yes: only commercially licensed models |
+| D4 | Is commercial use planned? (Each model's licence must then allow it) | P0 | **Answered 2026-12-18 (owner): no.** Development and demo only; it will not reach users. Non-commercial models and licences are acceptable; still record each model's licence in its ADR |
 | D5 | Is video upload required, or are photos enough? (Requirement 5.1 says "media" and "extract clear usable views") | P3 | Photos only in M1; video is a later option (§10) |
 | D6 | Do secondary users (contractors, suppliers) need their own access, or only the PDF? | P12 | PDF only in M1 |
 
@@ -655,7 +655,7 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 | AI realism changes the house | The deterministic preview is primary; structure check; clear labelling |
 | AI cost spikes | Per-user quotas, global budget, result reuse by hash, alarms |
 | Models or providers change | Adapters + ADRs; IDs only in configuration; `make smoke-ai` |
-| Model licences forbid commercial use (D4) | Licence column in every ADR |
+| Model licences restrict commercial use (D4) | Not a concern: the project is development/demo only (D4, answered 2026-12-18). The licence is still recorded in every ADR |
 | Sample rates mistaken for real prices | "Sample values" label until D2 is settled; date and source shown |
 | Non-technical users get lost in the editor | Wizard, good defaults, help tips, usability session (P12.5) |
 | One EC2 instance is a single point of failure, and the database shares its disk | Nightly dumps to S3, daily EBS snapshots, EC2 auto-recover, tested restore and rebuild drills (P13.5, acceptance) |
@@ -705,6 +705,9 @@ Everything runs on **one EC2 instance with Docker Compose**: Caddy, api, worker 
 - **Code:** Python `snake_case`, ruff-formatted; React components `PascalCase`, one per folder with its test.
 - **Configuration:** only through environment variables listed in `.env.example`; secrets never in git.
 - **Fixtures:** every photo has a licence line in `fixtures/README.md`.
+- **UI colours (owner, 2026-12-18):** solid colours only — **no gradients** anywhere (backgrounds, buttons, cards, charts). Plain flat fills and borders.
+- **UI typography (owner, 2026-12-18):** the font must be **even** — one sans-serif family throughout, with a consistent type scale and consistent weights; no decorative, mixed or inconsistent fonts.
+- **Scope (owner, 2026-12-18):** this project stays in development/demo only and will not reach real users; non-commercial models and libraries are allowed (see D4).
 
 ---
 

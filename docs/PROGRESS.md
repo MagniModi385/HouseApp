@@ -31,7 +31,7 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | D1 | Target country/region — pending. Default in use: configurable, samples labelled "sample values" | | |
 | D2 | Real material/labour rates — pending. Default in use: seeded sample values with `updated_at` per rate | | |
 | D3 | Monthly AI spend limit — pending. Default in use: global `AI_DAILY_BUDGET`, AI stops at limit, deterministic paths keep working | | |
-| D4 | Commercial use — pending. Default assumed: yes, only commercially licensed models | | |
+| D4 | **Answered:** No commercial use — development/demo only, will not reach real users. Non-commercial models are acceptable (licence still recorded per ADR) | 2026-12-18 | Owner |
 | D5 | Video upload — pending. Default: photos only in M1 | | |
 | D6 | Secondary user access — pending. Default: PDF only in M1 | | |
 
