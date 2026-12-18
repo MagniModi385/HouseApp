@@ -1,4 +1,7 @@
+/* eslint-disable react/only-export-components -- the class strings below are kept for screens that have not moved to `ui` yet */
 import type { ReactNode } from 'react'
+
+import { buttonClass, controlClass } from '../ui'
 
 interface FormFieldProps {
   id: string
@@ -7,23 +10,25 @@ interface FormFieldProps {
   children: ReactNode
 }
 
+/**
+ * The older label-plus-control wrapper. New screens use `Field` from `../ui`; this stays so the
+ * screens that have not moved yet keep working (and look like the rest).
+ */
 export function FormField({ id, label, hint, children }: FormFieldProps) {
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-label font-medium text-ink">
         {label}
       </label>
       {children}
-      {hint && <p className="text-xs text-slate-600">{hint}</p>}
+      {hint && <p className="text-small text-ink-soft">{hint}</p>}
     </div>
   )
 }
 
-export const inputClass =
-  'w-full rounded border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700'
+// Class strings of the old screens, now built from the same pieces as the `ui` components.
+export const inputClass = controlClass
 
-export const primaryButtonClass =
-  'rounded bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60'
+export const primaryButtonClass = buttonClass({ variant: 'primary', size: 'md' })
 
-export const secondaryButtonClass =
-  'rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-100 disabled:opacity-60'
+export const secondaryButtonClass = buttonClass({ variant: 'secondary', size: 'sm' })

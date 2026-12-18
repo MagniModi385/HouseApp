@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { login } from '../api/auth'
-import { FormField, inputClass, primaryButtonClass } from '../components/FormField'
 import { getErrorCopy } from '../i18n/errors'
 import { errorCode } from '../lib/apiError'
 import { useAuthStore } from '../store/authStore'
+import { Button, Field, Input, Notice } from '../ui'
+import { AuthLayout } from './AuthLayout'
+import { PasswordInput } from './PasswordInput'
 
 export function LoginPage() {
   const status = useAuthStore((state) => state.status)
@@ -36,46 +38,45 @@ export function LoginPage() {
   const copy = error ? getErrorCopy(error) : null
 
   return (
-    <section className="mx-auto max-w-sm space-y-4">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
+    <AuthLayout
+      title="Sign in"
+      subtitle="Welcome back. Pick up your house projects where you left them."
+      footer={
+        <>
+          New here?{' '}
+          <Link className="font-medium text-brand underline underline-offset-2" to="/register">
+            Create an account
+          </Link>
+        </>
+      }
+    >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormField id="email" label="E-mail">
-          <input
-            id="email"
+        <Field label="E-mail">
+          <Input
             type="email"
             autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className={inputClass}
           />
-        </FormField>
-        <FormField id="password" label="Password">
-          <input
-            id="password"
-            type="password"
+        </Field>
+        <Field label="Password">
+          <PasswordInput
             autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={inputClass}
           />
-        </FormField>
+        </Field>
         {copy && (
-          <p role="alert" className="text-sm text-red-700">
+          <Notice tone="bad" role="alert">
             {copy.message} {copy.fix}
-          </p>
+          </Notice>
         )}
-        <button type="submit" disabled={busy} className={primaryButtonClass}>
+        <Button type="submit" variant="primary" size="lg" fullWidth loading={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
-        </button>
+        </Button>
       </form>
-      <p className="text-sm text-slate-700">
-        New here?{' '}
-        <Link className="text-blue-700 underline" to="/register">
-          Create an account
-        </Link>
-      </p>
-    </section>
+    </AuthLayout>
   )
 }

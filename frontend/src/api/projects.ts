@@ -22,7 +22,18 @@ export interface Project {
 }
 
 export type ProjectChanges = Partial<
-  Pick<Project, 'name' | 'storeys' | 'display_units' | 'surface_condition'>
+  Pick<
+    Project,
+    | 'name'
+    | 'storeys'
+    | 'display_units'
+    | 'surface_condition'
+    | 'contingency_pct'
+    | 'tax_pct_material'
+    | 'tax_pct_labour'
+    | 'scaffolding_mode'
+    | 'scaffolding_rate_minor'
+  >
 >
 
 export const listProjects = () => apiFetch<Project[]>('/projects')

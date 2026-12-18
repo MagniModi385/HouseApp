@@ -103,7 +103,51 @@ describe('App shell', () => {
     })
     renderApp('/')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    // Sign out lives in the account menu, under the person's name.
+    fireEvent.click(await screen.findByRole('button', { name: 'Alice' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()
+  })
+
+  it('offers Settings in the account menu to administrators only', async () => {
+    signIn({ ...user, is_admin: true })
+    mockApi({ 'GET /projects': () => ({ body: [] }) })
+    renderApp('/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Alice' }))
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('does not offer Settings to everyone else', async () => {
+    signIn(user)
+    mockApi({ 'GET /projects': () => ({ body: [] }) })
+    renderApp('/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Alice' }))
+    expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull()
+  })
+
+  it('has a skip link, landmarks and a title for the page', async () => {
+    signIn(user)
+    mockApi({ 'GET /projects': () => ({ body: [] }) })
+    renderApp('/')
+
+    expect(await screen.findByRole('link', { name: /skip to the main content/i })).toHaveAttribute('href', '#main')
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(screen.getByRole('main')).toBeInTheDocument()
+    expect(document.title).toBe('Your projects · HouseApp')
+  })
+
+  it('shows and hides the password on the sign-in page', async () => {
+    mockApi({ 'POST /auth/refresh': () => noSession })
+    renderApp('/login')
+
+    const password = await screen.findByLabelText('Password')
+    expect(password).toHaveAttribute('type', 'password')
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
   })
 })

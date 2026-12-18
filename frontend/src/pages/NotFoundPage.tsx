@@ -1,13 +1,21 @@
+import { SearchX } from 'lucide-react'
 import { Link } from 'react-router-dom'
+
+import { buttonClass, EmptyState } from '../ui'
 
 export function NotFoundPage() {
   return (
-    <section className="space-y-3">
-      <h1 className="text-2xl font-semibold">Page not found</h1>
-      <p className="text-slate-600">That address does not exist.</p>
-      <Link className="text-blue-700 underline" to="/">
-        Go to the home page
-      </Link>
-    </section>
+    <EmptyState
+      as="h1"
+      icon={<SearchX />}
+      title="Page not found"
+      action={
+        <Link className={buttonClass({ variant: 'primary' })} to="/">
+          Go to your projects
+        </Link>
+      }
+    >
+      That address does not exist.
+    </EmptyState>
   )
 }

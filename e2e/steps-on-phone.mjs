@@ -47,7 +47,7 @@ const page = await context.newPage()
 const logs = []
 page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`))
 const noSideways = async (name) => {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - 390)
   if (wide > 1) throw new Error(`${name} scrolls sideways by ${wide}px`)
   step(`${name}: fits the screen`)
 }

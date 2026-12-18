@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
-import { Link, Route, Routes } from 'react-router-dom'
+import { ChevronDown, LogOut, Settings } from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
+import { Link, Route, Routes, useMatch, useNavigate } from 'react-router-dom'
 
 import { logout } from './api/auth'
 import { refreshSession } from './api/client'
@@ -11,40 +12,77 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { ProjectPage } from './pages/ProjectPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { useAuthStore } from './store/authStore'
+import { useAuthStore, type User } from './store/authStore'
+import { BrandMark, Container, Menu, useDocumentTitle } from './ui'
 
-function Header() {
-  const user = useAuthStore((state) => state.user)
+function AccountMenu({ user }: { user: User }) {
+  const navigate = useNavigate()
+  const items = [
+    ...(user.is_admin
+      ? [{ label: 'Settings', icon: <Settings />, onSelect: () => navigate('/settings') }]
+      : []),
+    { label: 'Sign out', icon: <LogOut />, onSelect: () => void logout() },
+  ]
 
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-        <Link to="/" className="text-lg font-semibold text-slate-900">
-          HouseApp
+    <Menu
+      label="Account"
+      items={items}
+      trigger={(props) => (
+        <button
+          type="button"
+          {...props}
+          className="flex min-h-11 items-center gap-2 rounded-control py-1 pr-2 pl-1 text-body font-medium text-ink hover:bg-canvas sm:min-h-10"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-flex size-8 items-center justify-center rounded-full bg-brand-tint text-small font-semibold text-brand-strong"
+          >
+            {user.name.trim().charAt(0).toUpperCase() || '?'}
+          </span>
+          <span className="max-w-32 truncate max-sm:sr-only sm:max-w-48">{user.name}</span>
+          <ChevronDown aria-hidden="true" className="size-4 text-ink-soft max-sm:hidden" />
+        </button>
+      )}
+    />
+  )
+}
+
+function TopBar() {
+  const user = useAuthStore((state) => state.user)
+  // The project workspace uses more of a wide screen, so the bar lines up with it.
+  const inProject = useMatch('/projects/:projectId')
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-surface">
+      <Container width={inProject ? 'wide' : 'default'} className="flex h-14 items-center gap-2 sm:gap-6">
+        <Link
+          to="/"
+          className="flex items-center gap-2 rounded-control text-heading font-semibold text-ink"
+        >
+          <BrandMark />
+          <span>HouseApp</span>
         </Link>
         {user && (
-          <nav className="flex items-center gap-4 text-sm">
-            <Link className="text-blue-700 underline" to="/">
+          <nav aria-label="Main" className="flex items-center">
+            <Link
+              to="/"
+              className="flex min-h-11 items-center rounded-control px-3 text-body font-medium text-ink-soft hover:bg-canvas hover:text-ink sm:min-h-10"
+            >
               Projects
             </Link>
-            {user.is_admin && (
-              <Link className="text-blue-700 underline" to="/settings">
-                Settings
-              </Link>
-            )}
-            <span className="text-slate-600">{user.name}</span>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="rounded border border-slate-300 px-2 py-1 text-slate-800 hover:bg-slate-100"
-            >
-              Sign out
-            </button>
           </nav>
         )}
-      </div>
+        <div className="ml-auto">{user && <AccountMenu user={user} />}</div>
+      </Container>
     </header>
   )
+}
+
+/** Gives the simple pages a width, padding and a browser tab title. */
+function Page({ title, children }: { title: string; children: ReactNode }) {
+  useDocumentTitle(title)
+  return <Container className="py-6 sm:py-8">{children}</Container>
 }
 
 export default function App() {
@@ -59,9 +97,19 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header />
+      <a
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById('main')?.focus()
+        }}
+        className="sr-only rounded-control bg-brand px-4 py-2 font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70]"
+      >
+        Skip to the main content
+      </a>
+      <TopBar />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8" data-auth={status}>
+      <main id="main" tabIndex={-1} className="flex-1 outline-none" data-auth={status}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -86,12 +134,21 @@ export default function App() {
             element={
               <RequireAuth>
                 <RequireAdmin>
-                  <SettingsPage />
+                  <Page title="Settings">
+                    <SettingsPage />
+                  </Page>
                 </RequireAdmin>
               </RequireAuth>
             }
           />
-          <Route path="*" element={<NotFoundPage />} />
+          <Route
+            path="*"
+            element={
+              <Page title="Page not found">
+                <NotFoundPage />
+              </Page>
+            }
+          />
         </Routes>
       </main>
 

@@ -171,3 +171,85 @@ All eight steps, the dashboard and auth use the design system; 142+ frontend tes
 or structure changed on purpose); `npm run build` is clean; `e2e/choose-materials.mjs`, `phone-steps` and
 `outline-with-help` still pass; screenshots of every screen on desktop and 390 px are in `docs/screens/`; open
 issue 3 (font) is closed.
+
+## F0/F1 notes (written 2026-12-18)
+
+Status: F0 (tokens, `ui/`, shell, auth, dashboard) and F1 (workspace, Details step) are done. Checks: `npx tsc -b`,
+`npx oxlint` (0 warnings), `npx vitest run` (309 tests in 52 files) and `npm run build` pass. Screenshots of the
+shell, dashboard, auth and every step inside the new workspace are in `docs/screens/` (desktop 1440 px and phone
+390 px). `e2e/choose-materials.mjs` passes up to the estimate; its last step (report) fails because of a backend
+template error, see "Open problems".
+
+### What exists
+
+- `frontend/src/index.css`: tokens from section 4.1 (plus `line-strong` and `bad-strong`), type scale utilities
+  (`text-display`, `text-title`, `text-heading`, `text-body`, `text-small`, `text-label`), `rounded-control` and
+  `rounded-card`, one focus ring, Inter Variable (imported in `main.tsx`).
+- `frontend/src/ui/` (each with a test): `Button`, `IconButton`, `Card` (+ `CardHeader`, `CardBody`, `CardFooter`),
+  `Badge`, `Notice`, `EmptyState`, `Skeleton`, `Spinner`, `PageHeader`, `Field`, `Input`, `Textarea`, `Select`, `Checkbox`,
+  `Switch`, `SegmentedControl`, `Tabs`, `Dialog`, `ConfirmDialog`, `Menu` (not in the plan: needed for the account
+  menu and the card actions), `Table`, `Stat`, `KeyValueList`, `Swatch`, `SaveState`, `BrandMark`, `Container`, and
+  the hooks `useDocumentTitle` and `useMediaQuery`. Everything is exported from `ui/index.ts`.
+- `components/FormField.tsx` keeps `FormField`, `inputClass`, `primaryButtonClass`, `secondaryButtonClass`; the strings
+  are now built from the `ui` styles, so screens that have not moved look like the rest.
+- `frontend/src/workspace/`: `steps.ts` (the eight steps), `stepStatus.ts` (status logic, pure and tested),
+  `useProjectOverview.ts` (the data behind the header, rail and project cards), `workspaceContext.ts`
+  (`useWorkspace`, `useSelectedDesign`), `useSaveState.ts` (+ `store/saveStateStore.ts`), `StepRail`, `WorkspaceHeader`,
+  `WorkspaceFooter` (desktop footer and phone bar), `SplitWorkspace`, `StepNotice`, `DetailsStep` (+ `detailsForm.ts`).
+
+### How the pieces behave (for the step-screen agents)
+
+- **Step buttons are named "N. Label"** exactly as before (`/5\. Choose materials/`), with the status added after a comma
+  ("3. Outline the parts, locked: Add a photo first"). Exactly one set exists: the rail on screens of 1024 px and more, the
+  dots in the phone bar below that (`useMediaQuery`), so tests and scripts never see duplicates. Locked steps stay
+  enabled.
+- **Step statuses** (`done`, `todo`, `attention`, `locked` with a reason and the step that fixes it) are computed in
+  `computeStepStatuses` from the same queries the steps use (`['images', id]`, `['measurements', id]`, `['variants', id]`,
+  `['estimate', designId, project.version]`, `['previews', designId, 'left', project.version]`, `['reports', id]`).
+  Invalidate those keys when you change that data and the header and rail follow. A request that fails is "unknown":
+  nothing is locked because of it.
+- **The step is in the address** (`?step=materials`), the design too (`?design=<id>`).
+- **Design in use**: call `useSelectedDesign(project.id)` -> `{ designs, design, designId, setDesignId, isPending }`. Inside the
+  workspace it is the header's switcher (the address); outside it (a step rendered alone in a test) it falls back to local
+  state and fetches the designs itself. Steps 5 to 8 still keep their own selection today: switch them over.
+- **Save indicator**: `useReportSaveState('unsaved' | 'saving' | 'saved' | 'stale' | 'failed', label?)` on every render of a
+  step that tracks changes; the header shows it and hides it again when the step unmounts. Until a step reports, the
+  header shows nothing (it never claims "saved" for a screen that does not track it). `Details` already reports.
+- **Layout**: `<SplitWorkspace photo={...} panel={...} header={...} photoLabel? panelLabel? stickyPhoto? />`. Photo left
+  (3fr) and panel right (2fr, at least 20 rem) when the area given to it is 56 rem or wider (a container query, so it is right
+  next to the rail), stacked below that. The photo column sticks under the header while the panel scrolls.
+- **Step title**: the workspace draws "Step N of 8", the step name as the `h2` and a one-line summary above every step,
+  and a warning `Notice` above a locked step. The existing screens still draw their own title under it: remove those.
+  Do not add your own page padding or max width: the workspace container does that.
+- **Things to avoid because tests and scripts look for them**: a second `role="status"` on the page, a `p.text-3xl`
+  (the estimate script reads the first one), the exact texts "Design" (label), "Out of date", "Saved", "Unsaved changes",
+  and "Most likely total" outside your own step. The header uses "Design in use", "Estimate out of date", "Not saved yet".
+- Sign out is now a menu item in the account menu (open it with the person's name), not a loose button.
+
+### Deviations from the plan
+
+- The project name cannot be renamed inline in the header strip (the plan says it could); rename stays in the Details step and
+  in the dashboard card menu.
+- The workspace and the top bar inside a project use a 1600 px container instead of 1280 px so the photo gets room next to
+  the 240 px rail. Other pages use 1280 px.
+- The header strip is sticky from 768 px up; on a phone it scrolls away and the step bar is fixed at the bottom.
+- The dashboard's "New project" dialog appears once there is at least one project; an empty dashboard shows the name field
+  and "Create project" inline (so the scripts that sign up and create a project in one go keep working).
+- The step rail has no collapsed (icons only) mode yet.
+- `ProjectChanges` in `api/projects.ts` was widened to the cost fields (a type only), outside the listed files.
+- `ToastHost` now dismisses non-error toasts after 6 seconds.
+- `#root` in `index.css` is `position: relative; overflow-x: clip`: an absolutely placed screen-reader label inside the
+  estimate's scrolling rates table was making the page 76 px wider than a phone, which makes mobile Chrome zoom out.
+
+### Open problems found on the way (not caused by F0/F1)
+
+- Report generation fails in the worker: `jinja2.exceptions.UndefinedError: 'notes' is undefined` at
+  `backend/app/templates/report.html` line 131 (`notes.climate`), raised from `render_pdf`. This stops
+  `e2e/choose-materials.mjs` and `steps-on-phone.mjs` at their report step. It looks like the Phase 11 backend work in progress.
+- `e2e/steps-on-phone.mjs` and `outline-on-phone.mjs` measure sideways scroll as `scrollWidth - innerWidth`. On a phone, mobile
+  Chrome widens the layout viewport to fit wide content, so that difference is 0 even when the page overflows. Measure against
+  `visualViewport.width` or a fixed 390.
+- `e2e/outline-with-help.mjs` needs the segmentation service (`make segmenter`); it was not running here.
+- The Docker `web` container keeps its own `node_modules` volume. The two new packages (`@fontsource-variable/inter`,
+  `lucide-react`) were installed there with `docker exec houseapp-web-1 npm install --include=dev` (lock file unchanged); a new
+  `docker compose up` does the same on start.
