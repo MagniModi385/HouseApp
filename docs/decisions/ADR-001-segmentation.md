@@ -1,5 +1,5 @@
 # ADR-001: Component segmentation
-Date: 2026-12-18 · Status: Proposed (blocked on P0.5 spike; labelled images now come from public datasets, see `fixtures/README.md`)
+Date: 2026-12-18 · Status: **Leaning (not final)**: SAM 2.1 Tiny as a click-to-outline assist on its own small EC2 (CPU); SAM 3 only if SAM 2.1 proves too weak. Needs more photos and per-label measurements before it is Accepted
 
 ## Context
 
@@ -20,14 +20,32 @@ Options to measure in `spikes/segment/` (development machine: MacBook Air M3,
 | No model: hand-drawn outlines with a flood-fill / GrabCut assist | n/a | instant | $0 | in-house | n/a | n/a |
 | VLM-only polygons | weak baseline | pending | pending | pending | no | yes (DeepSeek's vision guide documents no boxes or segmentation) |
 
-## Decision (proposed)
+## Decision (leaning)
 
-Not decided. Blocked on the P0.5 spike and the P0.3 labels. Whichever option
-wins must support point prompts if P5.2 is to stay in scope. Licence is
-recorded; non-commercial is acceptable (D4: development and demo only).
+**Where it runs (owner, 2026-12-18).** The app is development-only with one user. Two EC2 instances:
+the app box (2 vCPU, 4 GB: Caddy, api, worker, Postgres) and a separate small **segmentation box**
+that serves only the segmentation model as a private service. Reasons: SAM does not fit beside the
+app in 4 GB, the SAM box can be stopped when unused, a SAM crash cannot take the app down, and it
+can later be swapped for a GPU instance (SAM 3) without touching the app. While building, the Mac
+runs the same service. If the service is off or slow the app says "Automatic outlining is
+unavailable, draw the parts by hand" (`DETECTION_UNAVAILABLE`); hand drawing always works.
+Guardrails for the service: no public address, only the app box may call it, a shared secret on
+every request, a photo size limit, a time limit per request.
 
-If no model is good enough, Phase 4 becomes "assisted outlining" and the
-manual path (which Phase 5 already supports) carries the product.
+**Which model.** SAM 2.1 Tiny (`facebook/sam2.1-hiera-tiny`) is the first choice. Measured on 2 CPUs
+and 4 GB (`PROGRESS.md`): about 3 to 4 s to read a photo, 0.07 s per click after that, 2.25 GB peak
+memory. Quality on two real house photos, six clicks each (clicking once and taking the model's best mask):
+
+| Click on | Result |
+|---|---|
+| Large window (laterite house), arch opening, small window, steps, roof | **Good**: clean outlines, iou score 0.75 to 0.93 |
+| Barred window, door (white house) | **Partial**: only one pane or part of the door |
+| Wall | Takes the whole front including the roof (white house) or the gables and the arch openings (brick house). Openings inside a wall are cut out later by the measurement, so that part is fine; the roof must be trimmed |
+| Arch frame (thin decorative band), base of the wall | **Poor**: a sliver or a puddle, score 0.27 |
+
+So it works as an **assist** (a first outline the user then fixes), not as automatic detection of
+every part. Negative clicks (SAM supports them) and the editor's vertex tools cover the rest. Two photos
+is not a benchmark; mask quality still needs the per-label IoU the plan asks for (P0.5).
 
 ## Consequences
 
