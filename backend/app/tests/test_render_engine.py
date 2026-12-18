@@ -276,3 +276,42 @@ def test_golden_images(name):
     golden = cv2.imread(str(path))
     diff = np.abs(out.astype(int) - golden.astype(int))
     assert diff.mean() < 2.0 and np.percentile(diff, 99.5) < 25
+
+
+# ------------------------------------------------------------------ paint keeps the photo's shading
+def _wall_with_detail():
+    """A lit wall with a thin bright frame line and a big dark patch (a window nobody outlined)."""
+    img = photo()
+    img[100:380, 300:303] = (230, 235, 240)  # a 3 px bright line, like a moulding or frame
+    img[150:260, 420:540] = (40, 45, 50)  # a dark patch
+    return img
+
+
+def test_paint_keeps_fine_detail_and_dark_areas_of_the_photo():
+    img = _wall_with_detail()
+    out = render_scene(
+        img, Scene({"p1": plane_for(FRONT)}, [region("w", "wall", WALL, PAINT)])
+    ).image
+    before, after = lightness(img), lightness(out)
+
+    line_before = before[200:300, 300:303].mean() - before[200:300, 292:296].mean()
+    line_after = after[200:300, 300:303].mean() - after[200:300, 292:296].mean()
+    assert line_after > 0.4 * line_before > 0  # the frame line is still there, not smoothed away
+
+    patch_before = before[190:230, 450:510].mean() - before[190:230, 560:600].mean()
+    patch_after = after[190:230, 450:510].mean() - after[190:230, 560:600].mean()
+    assert patch_after < 0.4 * patch_before < 0  # a dark area is still clearly darker than the wall
+    # and it is a darker shade of the new colour, not black or grey
+    b, g, r = (float(v) for v in out[190:230, 450:510].reshape(-1, 3).mean(axis=0))
+    assert r > b
+
+
+def test_paint_changes_the_colour_but_not_the_drawing_of_light_and_shade():
+    img = photo()
+    out = render_scene(
+        img, Scene({"p1": plane_for(FRONT)}, [region("w", "wall", WALL, PAINT)])
+    ).image
+    corr = np.corrcoef(
+        lightness(img)[60:420, 60:580].ravel(), lightness(out)[60:420, 60:580].ravel()
+    )[0, 1]
+    assert corr > 0.9

@@ -31,6 +31,10 @@ FEATHER_PX = 1.0
 # including windows and ornament nobody outlined, which turns into blotches; a little less
 # keeps real shadows (a balcony's, a neighbour's) and calms the rest.
 LIGHT_STRENGTH = 0.7
+# Paint keeps the photo's own shading: this share from the pixels, the rest from the smooth light.
+PAINT_FINE_SHARE = 0.65
+PAINT_MIN_RATIO = 0.18  # the darkest shade a painted wall can have, relative to its lit colour
+PAINT_MAX_RATIO = 1.3  # highlights on mouldings may be brighter than the flat wall
 SURFACE_LABELS = ("wall", "custom_zone", "parapet", "compound_wall")
 OPENING_LABELS = ("window", "door", "gate")
 # Painted first to last: a zone sits on its wall, small parts on top of both.
@@ -215,9 +219,20 @@ def _paint_region(
 
     low = _broad_light(l_orig, m, diag)
     ref = float(np.percentile(low[inside], 90))
-    ratio = np.clip(
-        low / max(ref, 1e-3), 0.35, 1.08
-    )  # shade darkens, the brightest wall keeps its colour
+    if spec.kind == "flat":
+        # Paint is a recolour: every shadow, frame, moulding and plinth band of the photo stays,
+        # only the colour changes. Mostly the photo's own pixel lightness, with a little of the
+        # smooth broad light so that sensor noise and old grime do not show through.
+        outside_filled = np.where(m > 0.5, l_orig, low)  # nothing bleeds in from beyond the part
+        fine = cv2.GaussianBlur(outside_filled, (0, 0), 0.7)
+        ratio_fine = np.clip(fine / max(ref, 1e-3), PAINT_MIN_RATIO, PAINT_MAX_RATIO)
+        ratio_broad = np.clip(low / max(ref, 1e-3), PAINT_MIN_RATIO, 1.08)
+        ratio = PAINT_FINE_SHARE * ratio_fine + (1.0 - PAINT_FINE_SHARE) * ratio_broad
+    else:
+        # shade darkens, the brightest wall keeps its colour; a little less than the photo's full
+        # shading, because unoutlined windows and ornament would otherwise turn into dark blotches
+        ratio = np.clip(low / max(ref, 1e-3), 0.35, 1.08)
+        ratio = 1.0 - LIGHT_STRENGTH * (1.0 - ratio)
 
     tex_lab = _lab(tex_bgr[sl])
     tex_lab[..., 1:] += cast  # the new colour is lit by the same light as the photo
