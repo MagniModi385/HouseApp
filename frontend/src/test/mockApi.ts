@@ -69,3 +69,17 @@ export const project = (overrides: Record<string, unknown> = {}) => ({
   updated_at: '2026-12-18T10:00:00Z',
   ...overrides,
 })
+
+export const image = (overrides: Record<string, unknown> = {}) => ({
+  id: 'i1',
+  project_id: 'p1',
+  side: 'front',
+  filename: 'house.jpg',
+  status: 'accepted',
+  width: 1200,
+  height: 900,
+  check: { warnings: [], rejections: [], pending_reason: null },
+  created_at: '2026-12-18T10:00:00Z',
+  urls: { thumb: 'http://files/thumb.jpg', working: 'http://files/working.jpg', original: null },
+  ...overrides,
+})

@@ -10,13 +10,14 @@ import {
   type SurfaceCondition,
 } from '../api/projects'
 import { FormField, inputClass, primaryButtonClass } from '../components/FormField'
+import { UploadStep } from '../components/UploadStep'
 import { errorCode } from '../lib/apiError'
 import { showErrorToast } from '../lib/toastError'
 
 // The steps of the wizard (plan section 3). Later steps arrive in later phases.
 const STEPS = [
   { id: 'details', label: 'Project details', ready: true },
-  { id: 'upload', label: 'Upload photos', ready: false },
+  { id: 'upload', label: 'Upload photos', ready: true },
   { id: 'regions', label: 'Outline the parts', ready: false },
   { id: 'measure', label: 'Measure', ready: false },
   { id: 'materials', label: 'Choose materials', ready: false },
@@ -145,6 +146,7 @@ function DetailsForm({ project }: { project: Project }) {
 
 export function ProjectPage() {
   const { projectId = '' } = useParams()
+  const [step, setStep] = useState('details')
   const project = useQuery({
     queryKey: ['project', projectId],
     queryFn: () => getProject(projectId),
@@ -173,26 +175,33 @@ export function ProjectPage() {
       </div>
 
       <ol aria-label="Steps" className="flex flex-wrap gap-2">
-        {STEPS.map((step, index) => (
-          <li key={step.id}>
+        {STEPS.map((item, index) => (
+          <li key={item.id}>
             <button
               type="button"
-              disabled={!step.ready}
-              aria-current={step.ready ? 'step' : undefined}
+              disabled={!item.ready}
+              onClick={() => setStep(item.id)}
+              aria-current={step === item.id ? 'step' : undefined}
               className={
-                step.ready
-                  ? 'rounded bg-blue-700 px-3 py-1.5 text-sm text-white'
-                  : 'cursor-not-allowed rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-sm text-slate-500'
+                !item.ready
+                  ? 'cursor-not-allowed rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-sm text-slate-500'
+                  : step === item.id
+                    ? 'rounded bg-blue-700 px-3 py-1.5 text-sm text-white'
+                    : 'rounded border border-blue-700 bg-white px-3 py-1.5 text-sm text-blue-800 hover:bg-blue-50'
               }
             >
-              {index + 1}. {step.label}
+              {index + 1}. {item.label}
             </button>
           </li>
         ))}
       </ol>
       <p className="text-sm text-slate-600">The next steps open as they are built.</p>
 
-      <DetailsForm key={`${project.data.id}-${project.data.version}`} project={project.data} />
+      {step === 'upload' ? (
+        <UploadStep projectId={project.data.id} />
+      ) : (
+        <DetailsForm key={`${project.data.id}-${project.data.version}`} project={project.data} />
+      )}
     </section>
   )
 }

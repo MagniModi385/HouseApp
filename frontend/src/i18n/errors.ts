@@ -107,6 +107,42 @@ export const errorCopy: Record<string, ErrorCopy> = {
     fix: 'Wait a minute and try again.',
   },
   PROJECT_NOT_FOUND: { message: 'That project could not be found.' },
+  // Photo checks done by the model, and the checks being delayed
+  EXTREME_ANGLE: {
+    message: 'The photo was taken at a steep angle.',
+    fix: 'Stand further back and face the wall straight on if you can.',
+  },
+  HEAVY_OCCLUSION: {
+    message: 'Something large hides much of the house.',
+    fix: 'Take it from a spot where trees or vehicles are not in the way.',
+  },
+  NIGHT_PHOTO: {
+    message: 'The photo was taken in the dark.',
+    fix: 'Daylight works best, with the sun behind you.',
+  },
+  WATERMARK: {
+    message: 'The photo has a watermark.',
+    fix: 'It can still be used, but a plain photo is easier to outline.',
+  },
+  AI_DISABLED: {
+    message: 'Automatic checks are switched off for now.',
+    fix: 'You can carry on. An administrator can switch them on.',
+  },
+  PROVIDER_UNAVAILABLE: {
+    message: 'The automatic check service is not available right now.',
+    fix: 'You can carry on and check again later.',
+  },
+  VISION_BAD_ANSWER: {
+    message: 'The automatic check could not read this photo.',
+    fix: 'You can carry on, or check again later.',
+  },
+  PROJECT_IMAGE_LIMIT: {
+    message: 'This project already has the most photos it can hold.',
+    fix: 'Remove one you no longer need.',
+  },
+  IMAGE_NOT_FOUND: { message: 'That photo could not be found.' },
+  SIDE_NOT_FOUND: { message: 'That side of the house does not exist.' },
+  IMAGE_NOT_RECHECKABLE: { message: 'That photo does not need a new check.' },
   // API and transport errors
   JOB_NOT_FOUND: { message: 'That task could not be found.' },
   JOB_NOT_CANCELLABLE: { message: 'That task has already finished.' },
