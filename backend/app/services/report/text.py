@@ -54,6 +54,9 @@ ASSUMPTIONS = {
     "PLASTERING_EXCLUDED": "Bare brick needs plastering first. Plastering is not in this estimate.",
     "NO_SCAFFOLDING": "Scaffolding is not included.",
     "SCAFFOLDING_ABOVE_GROUND": "Scaffolding is priced for the finished area above the ground floor.",
+    "COST_PER_AREA_UNUSUAL": "The cost per square metre looks unusual. Check the rates and the quantities.",
+    "RATE_FAR_FROM_CATALOGUE": "The {what} rate you entered for {material} is far from the catalogue figure. Check it.",
+    "CHECK_MEASUREMENTS": "Some measurements look wrong (a wall or opening of an unusual size). The estimate follows them.",
     "REGION_NOT_MEASURED": "A part has no scale yet, so it is left out.",
     "REGION_NOT_ON_A_WALL": "A part is not on any wall, so it is left out.",
     "SIDE_NOT_MANUAL": "A side has a material but no typed-in size, so it is left out.",
@@ -102,4 +105,4 @@ def band(low: float | None, high: float | None, mid: float | None) -> str:
 def message(table: dict[str, str], item: dict) -> str:
     template = table.get(item["code"], item["code"])
     side = SIDE_NAMES.get(item.get("side", ""), item.get("side", "")).lower()
-    return template.format(side=side, material=item.get("material", ""))
+    return template.format(side=side, material=item.get("material", ""), what=item.get("what", ""))

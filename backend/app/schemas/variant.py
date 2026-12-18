@@ -1,16 +1,28 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.text import clean_name
 
 
 class VariantCreate(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     copy_from_id: uuid.UUID | None = None
 
+    @field_validator("name")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        return clean_name(value)
+
 
 class VariantPatch(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+
+    @field_validator("name")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        return clean_name(value)
 
 
 class VariantRead(BaseModel):

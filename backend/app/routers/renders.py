@@ -14,6 +14,7 @@ from app.models.render import Render
 from app.models.side import Side
 from app.models.variant import Variant
 from app.schemas.render import PhotoPreview, RenderRead, RenderRequest
+from app.services.job_limits import check_room
 from app.services.render import RENDERER_VERSION
 from app.services.render.scene import scene_and_hash
 from app.storage import Storage, get_storage
@@ -114,6 +115,7 @@ def request_previews(
         for s in db.execute(select(Side).where(Side.project_id == project.id)).scalars()
     }
     out = []
+    started = 0
     for image in _images(db, project):
         _scene, digest, drawable = scene_and_hash(db, variant, image, body.light)
         render = _latest(db, variant.id, image.id, body.light)
@@ -125,6 +127,8 @@ def request_previews(
                 and render.status in ("queued", "running", "succeeded")
             )
             if not reusable:
+                check_room(db, user.id, started + 1)
+                started += 1
                 if render is None or render.input_hash != digest or render.status != "failed":
                     render = Render(
                         variant_id=variant.id,

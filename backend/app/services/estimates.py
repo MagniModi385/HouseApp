@@ -18,10 +18,19 @@ from app.models.project import Project
 from app.models.variant import Variant
 from app.services import catalogue
 from app.services.cost import CostParams, cost_from_quantities
+from app.services.project_measurements import build_measurements
 from app.services.sides import ensure_sides
 from app.services.variant_quantities import build_quantities
 
 ESTIMATE_VERSION = "1.0.0"
+PLAUSIBILITY_CODES = {
+    "WALL_SIZE_IMPLAUSIBLE",
+    "WALL_TOO_TALL_FOR_STOREYS",
+    "OPENINGS_TAKE_MOST_OF_THE_WALL",
+    "WINDOW_SIZE_IMPLAUSIBLE",
+    "DOOR_HEIGHT_ODD",
+    "REGION_TINY",
+}
 
 
 def load_overrides(db: Session, project: Project) -> dict[uuid.UUID, catalogue.RateOverride]:
@@ -46,6 +55,35 @@ def params_of(project: Project) -> CostParams:
         storeys=project.storeys,
         currency=project.currency,
     )
+
+
+# Cost per square metre outside this range (in paise) is probably a mistake in a rate or a quantity.
+COST_PER_M2_RANGE = (10_000, 800_000)
+RATE_FACTOR_LIMIT = 5.0
+
+
+def _sanity(quantities: dict, totals: dict, rates: dict, catalogue_rates: dict) -> list[dict]:
+    """Warnings about figures that look wrong. They never stop an estimate being made."""
+    out: list[dict] = []
+    area = sum(
+        line["measure"]["area_m2"] for line in quantities["lines"] if line["kind"] == "material"
+    )
+    if area >= 5 and totals["grand_total"] > 0:
+        per_m2 = totals["grand_total"] / area
+        if not COST_PER_M2_RANGE[0] <= per_m2 <= COST_PER_M2_RANGE[1]:
+            out.append({"code": "COST_PER_AREA_UNUSUAL"})
+    for slug, info in rates.items():
+        base = catalogue_rates.get(slug)
+        if info["source"] != "project" or not base:
+            continue
+        for key, label in (("rate_per_unit_minor", "price"), ("labour_rate_minor", "labour")):
+            if base[key] and info[key]:
+                ratio = info[key] / base[key]
+                if ratio > RATE_FACTOR_LIMIT or ratio < 1 / RATE_FACTOR_LIMIT:
+                    out.append(
+                        {"code": "RATE_FAR_FROM_CATALOGUE", "material": base["name"], "what": label}
+                    )
+    return out
 
 
 def _assumptions(db: Session, project: Project, quantities: dict, rates: dict) -> list[dict]:
@@ -76,6 +114,9 @@ def _assumptions(db: Session, project: Project, quantities: dict, rates: dict) -
         out.append({"code": "NO_SCAFFOLDING"})
     elif project.scaffolding_mode == "per_m2":
         out.append({"code": "SCAFFOLDING_ABOVE_GROUND"})
+    measurement_warnings = build_measurements(db, project)["warnings"]
+    if any(w["code"] in PLAUSIBILITY_CODES for w in measurement_warnings):
+        out.append({"code": "CHECK_MEASUREMENTS"})
     for warning in quantities["warnings"]:
         if warning["code"] in ("REGION_NOT_MEASURED", "REGION_NOT_ON_A_WALL", "SIDE_NOT_MANUAL"):
             out.append({"code": warning["code"]})
@@ -132,6 +173,15 @@ def compute(db: Session, project: Project, variant: Variant) -> dict:
         }
     params = params_of(project)
     result = cost_from_quantities(quantities, params, rates)
+    catalogue_rates = {
+        slug: {
+            "name": materials[slug].name,
+            "rate_per_unit_minor": materials[slug].rate_per_unit_minor,
+            "labour_rate_minor": materials[slug].labour_rate_minor,
+        }
+        for slug in rates
+        if slug in materials
+    }
     snapshot = {
         "version": ESTIMATE_VERSION,
         "variant": {"id": str(variant.id), "name": variant.name},
@@ -154,7 +204,8 @@ def compute(db: Session, project: Project, variant: Variant) -> dict:
             "purchase_list": quantities["purchase_list"],
             "warnings": quantities["warnings"],
         },
-        "assumptions": _assumptions(db, project, quantities, rates),
+        "assumptions": _assumptions(db, project, quantities, rates)
+        + _sanity(quantities, result["totals"], rates, catalogue_rates),
     }
     digest = hash_of(snapshot)
     return {

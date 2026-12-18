@@ -12,6 +12,7 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
   const [quota, setQuota] = useState(String(settings.values.ai_user_daily_quota))
   const [concurrent, setConcurrent] = useState(String(settings.values.ai_max_concurrent_per_user))
   const [enabled, setEnabled] = useState(settings.values.ai_enabled)
+  const [refuseOther, setRefuseOther] = useState(settings.values.reject_other_buildings)
   const [saved, setSaved] = useState(false)
 
   const save = useMutation({
@@ -21,6 +22,7 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
         ai_user_daily_quota: Number(quota),
         ai_max_concurrent_per_user: Number(concurrent),
         ai_enabled: enabled,
+        reject_other_buildings: refuseOther,
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(['admin-settings'], updated)
@@ -93,6 +95,23 @@ function SettingsForm({ settings }: { settings: AdminSettings }) {
         <label htmlFor="enabled" className="text-sm font-medium text-slate-800">
           AI features are switched on
         </label>
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <input
+            id="refuse-other"
+            type="checkbox"
+            checked={refuseOther}
+            onChange={(e) => setRefuseOther(e.target.checked)}
+            className="h-4 w-4"
+          />
+          <label htmlFor="refuse-other" className="text-sm font-medium text-slate-800">
+            Refuse buildings the check cannot call a house (temple, school, factory)
+          </label>
+        </div>
+        <p className="text-xs text-slate-600">
+          Switch this off if the check turns away real houses it cannot name.
+        </p>
       </div>
       <div className="flex items-center gap-3">
         <button type="submit" className={primaryButtonClass} disabled={save.isPending}>

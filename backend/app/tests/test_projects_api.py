@@ -1,3 +1,5 @@
+import pytest
+
 from app.models.job import Job
 from app.worker import DEFAULT_HANDLERS, run_once
 
@@ -120,3 +122,49 @@ def test_delete_hides_the_project_and_queues_a_cleanup_job(
     db_session.refresh(job)
     assert job.status == "succeeded"
     assert job.result["files_deleted"] == 0
+
+
+# ------------------------------------------------------------------ hostile and odd text
+def test_names_lose_control_characters_and_extra_spaces(client, register):
+    me = register()
+    created = client.post(
+        URL, json={"name": "  My\x00 \x07house\u202e   one\n"}, headers=me["headers"]
+    )
+    assert created.status_code == 201
+    assert created.json()["name"] == "My house one"
+
+
+@pytest.mark.parametrize("name", ["\x00\x01", "   ", "\u200b\u200b"])
+def test_a_name_with_nothing_visible_is_refused(client, register, name):
+    me = register()
+    assert client.post(URL, json={"name": name}, headers=me["headers"]).status_code == 422
+
+
+def test_markup_in_a_name_is_kept_as_plain_text(client, register):
+    me = register()
+    name = '<img src=x onerror=alert(1)> & "quotes"'
+    assert client.post(URL, json={"name": name}, headers=me["headers"]).json()["name"] == name
+
+
+@pytest.mark.parametrize("currency", ["<b>", "inr", "INRR", "12$", ""])
+def test_a_currency_must_be_a_three_letter_code(client, register, currency):
+    me = register()
+    assert (
+        client.post(
+            URL, json={"name": "x", "currency": currency}, headers=me["headers"]
+        ).status_code
+        == 422
+    )
+
+
+def test_a_new_name_is_cleaned_on_update_too(client, register):
+    me = register()
+    project = client.post(URL, json={"name": "A"}, headers=me["headers"]).json()
+    renamed = client.patch(
+        f"{URL}/{project['id']}", json={"version": 1, "name": "B\x00\x00B"}, headers=me["headers"]
+    )
+    assert renamed.json()["name"] == "BB"
+    blank = client.patch(
+        f"{URL}/{project['id']}", json={"version": 2, "name": "\x00"}, headers=me["headers"]
+    )
+    assert blank.status_code == 422

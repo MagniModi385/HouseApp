@@ -220,3 +220,19 @@ def test_somebody_elses_design_cannot_be_rendered_or_read(client, register, scen
         client.get(f"/api/v1/renders/{render['id']}", headers=stranger["headers"]).status_code
         == 404
     )
+
+
+def test_too_many_open_jobs_are_refused(client, db_session, monkeypatch, scene):
+    from app.config import get_settings
+
+    _paint_the_wall(scene)
+    monkeypatch.setattr(get_settings(), "max_open_jobs_per_user", 1)
+    first = _request(client, scene)
+    assert first.status_code == 202  # one open job is the limit
+    _paint_the_wall(scene, "#2F4A6B")  # a change means a second picture would be needed
+    second = _request(client, scene)
+    assert (second.status_code, second.json()["error_code"]) == (429, "TOO_MANY_OPEN_JOBS")
+    # the refusal left nothing half-made behind
+    assert db_session.query(Render).count() == 1
+    reports = client.post(f"/api/v1/variants/{scene.variant}/report", headers=scene.headers)
+    assert reports.status_code == 429

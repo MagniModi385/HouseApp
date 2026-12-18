@@ -25,6 +25,7 @@ SETTING_KEYS = (
     "ai_user_daily_quota",
     "ai_max_concurrent_per_user",
     "ai_enabled",
+    "reject_other_buildings",
 )
 
 _lock = threading.Lock()
@@ -37,6 +38,7 @@ def defaults(settings: Settings) -> dict[str, float | int | bool]:
         "ai_user_daily_quota": settings.ai_user_daily_quota,
         "ai_max_concurrent_per_user": settings.ai_max_concurrent_per_user,
         "ai_enabled": settings.ai_enabled,
+        "reject_other_buildings": settings.reject_other_buildings,
     }
 
 

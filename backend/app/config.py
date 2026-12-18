@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     ai_user_daily_quota: int = 50
     ai_max_concurrent_per_user: int = 2
     ai_enabled: bool = True
+    # Most preview and report jobs one user may have waiting or running at once.
+    max_open_jobs_per_user: int = 12
+    # A photo of a building the model calls "other" (temple, school, factory) is refused.
+    reject_other_buildings: bool = True
 
     # Stage 2 photo check (plan section 6, ADR-003). "fake" is for development and tests only;
     # "openai_compat" talks to any OpenAI-style chat endpoint (DeepSeek, Gemini, Groq,

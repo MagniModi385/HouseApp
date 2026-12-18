@@ -20,7 +20,7 @@ from app.models.ai_call import AiCall
 from app.models.image import Image
 from app.models.job import Job
 from app.models.project import Project
-from app.services import guardrails
+from app.services import guardrails, settings_service
 from app.services.ai_limits import why_not_allowed
 from app.storage import get_storage
 
@@ -96,7 +96,10 @@ def guardrail_check_handler(session: Session, job: Job) -> dict:
         return _pending(session, image, exc.code)
 
     _record_call(session, job, owner_id, "ok", result.provider, result.model, result)
-    verdict = guardrails.evaluate(result.check)
+    limits, _saved = settings_service.get_effective(session, settings)
+    verdict = guardrails.evaluate(
+        result.check, reject_other=bool(limits.get("reject_other_buildings", True))
+    )
 
     check = dict(image.check_result or {})
     stage1 = list(check.get("stage1_warnings", []))

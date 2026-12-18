@@ -37,6 +37,7 @@ def test_admin_sees_the_defaults_first(client, db_session, register):
         "ai_user_daily_quota": 50,
         "ai_max_concurrent_per_user": 2,
         "ai_enabled": True,
+        "reject_other_buildings": True,
     }
     assert body["values"] == body["defaults"]
     assert body["saved"] == []

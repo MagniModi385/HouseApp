@@ -405,3 +405,18 @@ def test_png_uploads_work_too(client, register):
         headers=me["headers"],
     )
     assert response.status_code == 202
+
+
+def test_a_filename_is_cleaned_and_shortened(client, register):
+    me = register()
+    project = _project(client, me)
+    name = "..\\..\\evil   name" + "x" * 400 + ".jpg"
+    response = client.post(
+        f"/api/v1/projects/{project}/images",
+        files={"file": (name, make_jpeg(), "image/jpeg")},
+        headers=me["headers"],
+    )
+    assert response.status_code == 202, response.text
+    shown = response.json()["image"]["filename"]
+    assert "\\" not in shown and "/" not in shown
+    assert len(shown) <= 255 and shown.startswith("evil name")

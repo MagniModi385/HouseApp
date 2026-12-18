@@ -10,6 +10,7 @@ const values = {
   ai_user_daily_quota: 50,
   ai_max_concurrent_per_user: 2,
   ai_enabled: true,
+  reject_other_buildings: true,
 }
 
 resetAfterEachTest()
@@ -48,6 +49,23 @@ describe('Settings page', () => {
       ai_user_daily_quota: 50,
       ai_max_concurrent_per_user: 2,
       ai_enabled: false,
+      reject_other_buildings: true,
     })
+  })
+
+  it('lets an admin allow buildings the check cannot name', async () => {
+    signIn({ ...user, is_admin: true })
+    const { calls } = mockApi({
+      'GET /admin/settings': () => ({ body: { values, defaults: values, saved: [] } }),
+      'PUT /admin/settings': (call) => ({
+        body: { values: { ...values, ...(call.body as object) }, defaults: values, saved: [] },
+      }),
+    })
+    renderApp('/settings')
+    fireEvent.click(await screen.findByLabelText(/refuse buildings the check cannot call a house/i))
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved')
+    const sent = calls.find((c) => c.method === 'PUT')?.body as Record<string, unknown> | undefined
+    expect(sent?.reject_other_buildings).toBe(false)
   })
 })

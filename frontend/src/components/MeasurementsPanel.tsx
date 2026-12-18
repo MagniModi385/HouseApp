@@ -11,6 +11,12 @@ const WARNINGS: Record<string, string> = {
   COPY_SOURCE_MISSING: 'This side should copy another one, but no side to copy is chosen.',
   MANUAL_SIZE_MISSING: 'Type this side\u2019s width and height.',
   REGION_NOT_ON_A_WALL: 'An outline is not on any wall, so it is not measured.',
+  WALL_SIZE_IMPLAUSIBLE: 'A wall is shorter than 1 m or longer than 40 m. Check the width and height you typed.',
+  WALL_TOO_TALL_FOR_STOREYS: 'A wall is taller than the number of storeys allows. Check its height, or the storeys in the project details.',
+  OPENINGS_TAKE_MOST_OF_THE_WALL: 'Windows and doors take most of a wall. Check that they are outlined correctly.',
+  WINDOW_SIZE_IMPLAUSIBLE: 'A window looks unusually large. Check the scale of its wall.',
+  DOOR_HEIGHT_ODD: 'A door is much lower or taller than usual (1.5 to 3.6 m). Check the scale of its wall.',
+  REGION_TINY: 'An outline is tiny, maybe a stray click. Remove it if it is a mistake.',
 }
 
 const order = (label: string) => LABELS.findIndex((l) => l.id === label)

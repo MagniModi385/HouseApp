@@ -12,6 +12,7 @@ from app.models.job import Job
 from app.models.report import Report
 from app.models.variant import Variant
 from app.schemas.report import DownloadRead, ReportRead
+from app.services.job_limits import check_room
 from app.storage import Storage, get_storage
 
 router = APIRouter(tags=["reports"])
@@ -43,6 +44,7 @@ def make_report(variant: OwnedVariant, user: CurrentUser, db: DbSession) -> Repo
     ).scalar_one_or_none()
     if waiting is not None:
         return _read(waiting, variant.name)
+    check_room(db, user.id)
     report = Report(variant_id=variant.id)
     db.add(report)
     db.flush()

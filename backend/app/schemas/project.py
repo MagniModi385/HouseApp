@@ -2,7 +2,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.text import clean_name
 
 SurfaceCondition = Literal["new_plaster", "painted_good", "painted_peeling", "bare_brick"]
 DisplayUnits = Literal["imperial", "metric"]
@@ -13,8 +15,8 @@ class ProjectSettings(BaseModel):
     """The fields a user can set (plan §5.1)."""
 
     storeys: int = Field(default=1, ge=1, le=4)
-    region_code: str = Field(default="IN", min_length=2, max_length=16)
-    currency: str = Field(default="INR", min_length=3, max_length=3)
+    region_code: str = Field(default="IN", pattern=r"^[A-Za-z0-9_-]{2,16}$")
+    currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
     display_units: DisplayUnits = "imperial"
     surface_condition: SurfaceCondition = "painted_good"
     contingency_pct: float = Field(default=5.0, ge=0, le=50)
@@ -27,6 +29,11 @@ class ProjectSettings(BaseModel):
 class ProjectCreate(ProjectSettings):
     name: str = Field(min_length=1, max_length=120)
 
+    @field_validator("name")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        return clean_name(value)
+
 
 class ProjectUpdate(BaseModel):
     """Every field is optional; `version` must be the one the client last saw (§5.7)."""
@@ -34,8 +41,8 @@ class ProjectUpdate(BaseModel):
     version: int
     name: str | None = Field(default=None, min_length=1, max_length=120)
     storeys: int | None = Field(default=None, ge=1, le=4)
-    region_code: str | None = Field(default=None, min_length=2, max_length=16)
-    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    region_code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{2,16}$")
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     display_units: DisplayUnits | None = None
     surface_condition: SurfaceCondition | None = None
     contingency_pct: float | None = Field(default=None, ge=0, le=50)
@@ -43,6 +50,11 @@ class ProjectUpdate(BaseModel):
     tax_pct_labour: float | None = Field(default=None, ge=0, le=50)
     scaffolding_mode: ScaffoldingMode | None = None
     scaffolding_rate_minor: int | None = Field(default=None, ge=0)
+
+    @field_validator("name")
+    @classmethod
+    def _clean(cls, value: str | None) -> str | None:
+        return None if value is None else clean_name(value)
 
 
 class ProjectRead(ProjectSettings):

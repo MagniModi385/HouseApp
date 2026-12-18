@@ -40,7 +40,7 @@ export interface Estimate {
   stale: boolean
   lines: CostLine[]
   totals: Totals
-  assumptions: { code: string; side?: string }[]
+  assumptions: { code: string; side?: string; material?: string; what?: string }[]
   warnings: { code: string; material?: string }[]
   currency: string
 }

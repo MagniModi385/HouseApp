@@ -6,6 +6,7 @@ export interface AdminSettings {
     ai_user_daily_quota: number
     ai_max_concurrent_per_user: number
     ai_enabled: boolean
+    reject_other_buildings: boolean
   }
   defaults: AdminSettings['values']
   saved: string[]

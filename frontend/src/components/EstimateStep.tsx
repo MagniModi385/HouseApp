@@ -21,7 +21,9 @@ import { inputClass, primaryButtonClass, secondaryButtonClass } from './FormFiel
 
 const SIDE_NAMES: Record<string, string> = { front: 'front', left: 'left side', right: 'right side', rear: 'back' }
 
-const ASSUMPTIONS: Record<string, (side?: string) => string> = {
+type AssumptionText = (side?: string, material?: string, what?: string) => string
+
+const ASSUMPTIONS: Record<string, AssumptionText> = {
   SAMPLE_RATES: () => 'Some rates are sample values, not real prices. Replace them with your own below.',
   SIDE_EXCLUDED: (side) => `The ${SIDE_NAMES[side ?? ''] ?? side} of the house is left out.`,
   SIDE_TYPED_IN: (side) => `The ${SIDE_NAMES[side ?? ''] ?? side} uses the size you typed in.`,
@@ -30,6 +32,9 @@ const ASSUMPTIONS: Record<string, (side?: string) => string> = {
   PLASTERING_EXCLUDED: () => 'Bare brick needs plastering first. Plastering is not in this estimate.',
   NO_SCAFFOLDING: () => 'Scaffolding is not included. Add it in the project details if you need it.',
   SCAFFOLDING_ABOVE_GROUND: () => 'Scaffolding is priced for the part of the finished area above the ground floor.',
+  COST_PER_AREA_UNUSUAL: () => 'The cost per square metre looks unusual. Check the rates and the quantities.',
+  RATE_FAR_FROM_CATALOGUE: (_side, material, what) => `The ${what} rate you entered for ${material} is far from the catalogue figure. Check it.`,
+  CHECK_MEASUREMENTS: () => 'Some measurements look wrong (see the warnings in step 4). The estimate follows them.',
   REGION_NOT_MEASURED: () => 'A part has no scale yet, so it is left out.',
   REGION_NOT_ON_A_WALL: () => 'A part is not on any wall, so it is left out.',
   SIDE_NOT_MANUAL: () => 'A side has a material but no typed-in size, so it is left out.',
@@ -295,7 +300,7 @@ export function EstimateStep({ project }: { project: Project }) {
               <h3 className="mb-1 text-base font-semibold text-slate-900">What this estimate assumes</h3>
               <ul className="list-disc space-y-1 pl-5 text-sm text-slate-800">
                 {data.assumptions.map((a, i) => (
-                  <li key={`${a.code}-${a.side ?? ''}-${i}`}>{(ASSUMPTIONS[a.code] ?? (() => a.code))(a.side)}</li>
+                  <li key={`${a.code}-${a.side ?? ''}-${i}`}>{(ASSUMPTIONS[a.code] ?? (() => a.code))(a.side, a.material, a.what)}</li>
                 ))}
               </ul>
             </section>

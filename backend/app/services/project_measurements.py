@@ -58,7 +58,88 @@ def _merge(totals_list: list[dict]) -> dict:
     return out
 
 
-def _plane_block(plane: Plane, regions: list[Region]) -> tuple[dict, dict, list[dict]]:
+# Plausible sizes (metres). A wrong typed scale is the commonest error, so these catch it.
+WALL_WIDTH_RANGE = (1.0, 40.0)
+WALL_HEIGHT_RANGE = (1.0, 25.0)
+MAX_STOREY_HEIGHT = 6.0  # a storey plus a gable or parapet
+WINDOW_MAX = (4.5, 3.5)  # width, height
+DOOR_HEIGHT_RANGE = (1.5, 3.6)
+OPENING_SHARE_LIMIT = 0.7
+TINY_REGION_M2 = 0.02
+
+
+def plausibility(
+    plane: Plane,
+    geometry: m.PlaneGeometry,
+    regions: list[Region],
+    measures: list[m.RegionMeasure],
+    storeys: int,
+) -> list[dict]:
+    """Warnings for figures that are probably wrong. They never block: the user decides."""
+    cal = geometry.calibration
+    if cal is None:
+        return []
+    out: list[dict] = []
+    pid = str(plane.id)
+    width_m, height_m = geometry.rect_w * cal.scale_x, geometry.rect_h * cal.scale_y
+    if not WALL_WIDTH_RANGE[0] <= width_m <= WALL_WIDTH_RANGE[1] or not (
+        WALL_HEIGHT_RANGE[0] <= height_m <= WALL_HEIGHT_RANGE[1]
+    ):
+        out.append(
+            {
+                "code": "WALL_SIZE_IMPLAUSIBLE",
+                "plane_id": pid,
+                "width_m": width_m,
+                "height_m": height_m,
+            }
+        )
+    elif height_m > MAX_STOREY_HEIGHT * max(1, storeys):
+        out.append(
+            {
+                "code": "WALL_TOO_TALL_FOR_STOREYS",
+                "plane_id": pid,
+                "height_m": height_m,
+                "storeys": storeys,
+            }
+        )
+    wall_area = sum(
+        mm.net_m2 or 0.0 for r, mm in zip(regions, measures, strict=True) if r.label == "wall"
+    )
+    opening_area = sum(
+        mm.gross_m2 or 0.0
+        for r, mm in zip(regions, measures, strict=True)
+        if r.label in m.OPENING_LABELS and mm.measured
+    )
+    if wall_area > 0 and opening_area / (wall_area + opening_area) > OPENING_SHARE_LIMIT:
+        out.append({"code": "OPENINGS_TAKE_MOST_OF_THE_WALL", "plane_id": pid})
+    for r, mm in zip(regions, measures, strict=True):
+        if not mm.measured:
+            continue
+        if (
+            r.label == "window"
+            and mm.width_m
+            and mm.height_m
+            and (mm.width_m > WINDOW_MAX[0] or mm.height_m > WINDOW_MAX[1])
+        ):
+            out.append({"code": "WINDOW_SIZE_IMPLAUSIBLE", "region_id": str(r.id)})
+        if (
+            r.label == "door"
+            and mm.height_m
+            and not (DOOR_HEIGHT_RANGE[0] <= mm.height_m <= DOOR_HEIGHT_RANGE[1])
+        ):
+            out.append({"code": "DOOR_HEIGHT_ODD", "region_id": str(r.id), "height_m": mm.height_m})
+        if (
+            r.geometry_type == "polygon"
+            and (mm.gross_m2 or 0.0) < TINY_REGION_M2
+            and r.label != "occluder"
+        ):
+            out.append({"code": "REGION_TINY", "region_id": str(r.id)})
+    return out
+
+
+def _plane_block(
+    plane: Plane, regions: list[Region], storeys: int = 1
+) -> tuple[dict, dict, list[dict]]:
     """(plane json, totals by label, warnings) for one wall."""
     geometry = plane_geometry(plane)
     warnings: list[dict] = []
@@ -86,6 +167,15 @@ def _plane_block(plane: Plane, regions: list[Region]) -> tuple[dict, dict, list[
         measures.append(measure)
         region_json.append(_region_dict(region, measure))
     cal = geometry.calibration
+    warnings.extend(
+        plausibility(
+            plane,
+            geometry,
+            sorted(regions, key=lambda r: (r.z_order, str(r.id))),
+            measures,
+            storeys,
+        )
+    )
     block = {
         "id": str(plane.id),
         "image_id": str(plane.image_id),
@@ -144,7 +234,9 @@ def build_measurements(db: Session, project: Project) -> dict:
             continue
         totals_list = []
         for plane in [p for p in planes if p.side_id == side.id]:
-            plane_json, totals, plane_warnings = _plane_block(plane, by_plane.get(plane.id, []))
+            plane_json, totals, plane_warnings = _plane_block(
+                plane, by_plane.get(plane.id, []), project.storeys
+            )
             block["planes"].append(plane_json)
             block["warnings"].extend(plane_warnings)
             totals_list.append(totals)

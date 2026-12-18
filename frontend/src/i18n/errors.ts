@@ -146,6 +146,10 @@ export const errorCopy: Record<string, ErrorCopy> = {
     message: 'A project can hold 10 designs.',
     fix: 'Delete one you no longer need.',
   },
+  TOO_MANY_OPEN_JOBS: {
+    message: 'Too many previews or reports are being made.',
+    fix: 'Wait for them to finish, then try again.',
+  },
   REPORT_NOT_FOUND: { message: 'That report does not exist.' },
   REPORT_NOT_READY: { message: 'The report is not ready yet.', fix: 'Wait a moment and try again.' },
   RENDER_NOT_FOUND: { message: 'That preview does not exist.' },

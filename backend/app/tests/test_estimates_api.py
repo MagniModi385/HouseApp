@@ -360,3 +360,63 @@ def test_other_people_cannot_see_or_change_the_estimate_or_rates(client, registe
             ).status_code
             == 404
         )
+
+
+# ------------------------------------------------------------------ sanity warnings
+def _codes(estimate):
+    return {a["code"] for a in estimate["assumptions"]}
+
+
+def test_a_normal_estimate_has_no_sanity_warnings(client, scene):
+    _paint(scene)
+    codes = _codes(_estimate(client, scene))
+    assert not codes & {"COST_PER_AREA_UNUSUAL", "RATE_FAR_FROM_CATALOGUE", "CHECK_MEASUREMENTS"}
+
+
+def test_a_rate_far_from_the_catalogue_is_flagged(client, scene):
+    _paint(scene)
+    rates = f"{PROJECTS}/{scene.project}/rate-overrides"
+    paint_id = next(
+        r["material_id"]
+        for r in client.get(rates, headers=scene.headers).json()["rows"]
+        if r["slug"] == PAINT
+    )
+    client.put(
+        rates,
+        json={"overrides": [{"material_id": paint_id, "rate_per_unit_minor": 48000 * 200}]},
+        headers=scene.headers,
+    )
+    estimate = _estimate(client, scene)
+    flagged = [a for a in estimate["assumptions"] if a["code"] == "RATE_FAR_FROM_CATALOGUE"]
+    assert (
+        flagged and flagged[0]["what"] == "price" and "Exterior emulsion" in flagged[0]["material"]
+    )
+    assert "COST_PER_AREA_UNUSUAL" in _codes(estimate)  # 200 times the price: far too costly per m2
+
+
+def test_doubtful_measurements_are_mentioned_in_the_estimate(client, scene):
+    _paint(scene)
+    regions = [
+        {
+            "id": scene.region["wall"],
+            "label": "wall",
+            "points": [[100, 100], [1100, 100], [1100, 800], [100, 800]],
+        },
+        {
+            "id": scene.region["window"],
+            "label": "window",
+            "points": [[300, 300], [500, 300], [500, 500], [300, 500]],
+        },
+        {
+            "id": scene.region["custom_zone"],
+            "label": "custom_zone",
+            "points": [[100, 450], [1100, 450], [1100, 800], [100, 800]],
+        },
+        {"label": "window", "points": [[700, 300], [703, 300], [703, 303], [700, 303]]},
+    ]
+    client.put(
+        f"/api/v1/images/{scene.image}/regions",
+        json={"version": scene.version(), "regions": regions},
+        headers=scene.headers,
+    )
+    assert "CHECK_MEASUREMENTS" in _codes(_estimate(client, scene))

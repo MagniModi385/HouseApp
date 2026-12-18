@@ -491,3 +491,79 @@ def test_side_changes_use_the_version(client, register):
         headers=me["headers"],
     )
     assert response.status_code == 409
+
+
+# ------------------------------------------------------------------ plausibility warnings
+PLAUSIBILITY = {
+    "WALL_SIZE_IMPLAUSIBLE",
+    "WALL_TOO_TALL_FOR_STOREYS",
+    "OPENINGS_TAKE_MOST_OF_THE_WALL",
+    "WINDOW_SIZE_IMPLAUSIBLE",
+    "DOOR_HEIGHT_ODD",
+    "REGION_TINY",
+}
+
+
+def _measure_warnings(client, me, project):
+    """The "figures look wrong" warnings only (not the ones about sides with no photo)."""
+    body = client.get(f"{PROJECTS}/{project}/measurements", headers=me["headers"]).json()
+    return {w["code"] for w in body["warnings"]} & PLAUSIBILITY
+
+
+def _scene_with(client, register, regions, width_m=8.0, height_m=6.0, storeys=1):
+    me = register()
+    project, image = _setup(client, me)
+    if storeys != 1:
+        client.patch(
+            f"{PROJECTS}/{project}",
+            json={"version": _version(client, me, project), "storeys": storeys},
+            headers=me["headers"],
+        )
+    cal = {"method": "A", "width_m": width_m, "height_m": height_m}
+    _put_planes(client, me, project, image, [_wall_plane(calibration=cal)])
+    _put_regions(client, me, project, image, regions)
+    return me, project
+
+
+WALL_REGION = {"label": "wall", "points": _rect(100, 100, 1100, 800)}
+
+
+def test_a_sensible_house_gets_no_plausibility_warnings(client, register):
+    window = {"label": "window", "points": _rect(300, 300, 450, 480)}
+    door = {"label": "door", "points": _rect(600, 550, 700, 800)}  # 0.8 m x 2.1 m
+    me, project = _scene_with(client, register, [WALL_REGION, window, door])
+    assert _measure_warnings(client, me, project) == set()
+
+
+def test_a_wall_of_sixty_metres_is_probably_a_typing_mistake(client, register):
+    me, project = _scene_with(client, register, [WALL_REGION], width_m=60.0)
+    assert "WALL_SIZE_IMPLAUSIBLE" in _measure_warnings(client, me, project)
+    me, project = _scene_with(client, register, [WALL_REGION], width_m=0.6)
+    assert "WALL_SIZE_IMPLAUSIBLE" in _measure_warnings(client, me, project)
+
+
+def test_a_tall_wall_needs_enough_storeys(client, register):
+    me, project = _scene_with(client, register, [WALL_REGION], height_m=14.0, storeys=1)
+    assert "WALL_TOO_TALL_FOR_STOREYS" in _measure_warnings(client, me, project)
+    me, project = _scene_with(client, register, [WALL_REGION], height_m=14.0, storeys=3)
+    assert "WALL_TOO_TALL_FOR_STOREYS" not in _measure_warnings(client, me, project)
+
+
+def test_odd_windows_and_doors_are_flagged(client, register):
+    big_window = {"label": "window", "points": _rect(150, 150, 800, 400)}  # 5.2 m wide
+    low_door = {"label": "door", "points": _rect(900, 680, 1000, 800)}  # about 1 m high
+    me, project = _scene_with(client, register, [WALL_REGION, big_window, low_door])
+    codes = _measure_warnings(client, me, project)
+    assert {"WINDOW_SIZE_IMPLAUSIBLE", "DOOR_HEIGHT_ODD"} <= codes
+
+
+def test_openings_that_cover_the_wall_are_flagged(client, register):
+    cover = {"label": "window", "points": _rect(105, 105, 1095, 795)}
+    me, project = _scene_with(client, register, [WALL_REGION, cover])
+    assert "OPENINGS_TAKE_MOST_OF_THE_WALL" in _measure_warnings(client, me, project)
+
+
+def test_a_speck_of_an_outline_is_flagged(client, register):
+    speck = {"label": "window", "points": _rect(300, 300, 304, 304)}
+    me, project = _scene_with(client, register, [WALL_REGION, speck])
+    assert "REGION_TINY" in _measure_warnings(client, me, project)

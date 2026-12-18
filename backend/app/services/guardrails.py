@@ -30,7 +30,7 @@ class Verdict:
         return "accepted_with_warnings" if self.warnings else "accepted"
 
 
-def evaluate(check: VisionCheck) -> Verdict:
+def evaluate(check: VisionCheck, reject_other: bool = True) -> Verdict:
     verdict = Verdict()
     if not check.safe:
         verdict.rejections.append("CONTENT_NOT_ALLOWED")  # fails closed
@@ -38,7 +38,7 @@ def evaluate(check: VisionCheck) -> Verdict:
         verdict.rejections.append("NOT_EXTERIOR")
     if not check.is_real_photo:
         verdict.rejections.append("NOT_A_PHOTO")
-    if check.building_type in OUT_OF_SCOPE:
+    if check.building_type in OUT_OF_SCOPE or (reject_other and check.building_type == "other"):
         verdict.rejections.append("OUT_OF_SCOPE_BUILDING")
 
     if check.multiple_buildings:

@@ -44,10 +44,17 @@ def test_each_rejection_rule(changes, code):
 
 
 @pytest.mark.parametrize(
-    "building", ["independent_house", "bungalow", "low_rise_apartment", "row_house", "other"]
+    "building", ["independent_house", "bungalow", "low_rise_apartment", "row_house"]
 )
 def test_houses_and_small_apartment_buildings_are_in_scope(building):
     assert verdict(building_type=building).status == "accepted"
+
+
+def test_other_buildings_are_refused_unless_the_admin_allows_them():
+    # a temple, school or factory is not a house
+    assert verdict(building_type="other").rejections == ["OUT_OF_SCOPE_BUILDING"]
+    allowed = evaluate(VisionCheck(**{**GOOD, "building_type": "other"}), reject_other=False)
+    assert allowed.status == "accepted"
 
 
 @pytest.mark.parametrize(

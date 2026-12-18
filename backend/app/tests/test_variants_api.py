@@ -626,3 +626,16 @@ def test_a_copied_side_buys_the_same_materials_again(client, scene):
 def test_the_quantities_of_an_empty_variant_are_empty(scene):
     result = scene.quantities()
     assert result["lines"] == [] and result["purchase_list"] == [] and result["warnings"] == []
+
+
+def test_a_design_name_is_cleaned_and_cannot_be_blank(client, scene):
+    base = f"{PROJECTS}/{scene.project}/variants"
+    ok = client.post(base, json={"name": " Blue\x00 \x07 house "}, headers=scene.headers)
+    assert ok.json()["name"] == "Blue house"
+    assert client.post(base, json={"name": "\x00"}, headers=scene.headers).status_code == 422
+    assert (
+        client.patch(
+            f"/api/v1/variants/{scene.variant}", json={"name": "   "}, headers=scene.headers
+        ).status_code
+        == 422
+    )

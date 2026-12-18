@@ -15,6 +15,7 @@ from app.models.image import Image
 from app.models.job import Job
 from app.models.side import SIDE_NAMES, Side
 from app.schemas.image import ImageRead, ImageUpdate, ImageUrls, SideRead, UploadResponse
+from app.schemas.text import clean_text
 from app.services import image_checks
 from app.services.image_checks import ImageRejected
 from app.services.messages import message_for
@@ -55,7 +56,7 @@ def _read(db: DbSession, storage: Storage, image: Image, with_original: bool = F
 
 
 def _clean_filename(name: str | None) -> str:
-    base = re.split(r"[\\/]", name or "photo")[-1].strip() or "photo"
+    base = clean_text(re.split(r"[\\/]", name or "photo")[-1]) or "photo"
     return base[:255]
 
 

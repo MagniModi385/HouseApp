@@ -10,6 +10,7 @@ class AdminSettingsUpdate(BaseModel):
     ai_user_daily_quota: int | None = Field(default=None, ge=0, le=100000)
     ai_max_concurrent_per_user: int | None = Field(default=None, ge=0, le=50)
     ai_enabled: bool | None = None
+    reject_other_buildings: bool | None = None
 
 
 class AdminSettingsRead(BaseModel):

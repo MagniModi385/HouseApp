@@ -219,3 +219,27 @@ def test_deleting_a_project_removes_its_photos_previews_and_reports(
     _work(session_factory)
     assert not [k for k in storage.objects if k.startswith(("reports/", "renders/"))]
     assert len(storage.objects) < len(stored)
+
+
+def test_hostile_names_cannot_break_or_inject_into_the_pdf(client, session_factory, storage, scene):
+    nasty = '<script>alert(1)</script></style><h1>BIG</h1> & "q" {{ 7*7 }}'
+    client.patch(
+        f"{PROJECTS}/{scene.project}",
+        json={"version": scene.version(), "name": nasty},
+        headers=scene.headers,
+    )
+    client.patch(
+        f"/api/v1/variants/{scene.variant}",
+        json={"name": "<b>Design</b> {% raw %}"},
+        headers=scene.headers,
+    )
+    _paint(scene)
+    report_id = _make(client, scene).json()["id"]
+    _work(session_factory)
+    reader, _ = _pdf(client, storage, report_id, scene.headers)
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    assert "<script>alert(1)</script>" in text  # shown as plain text, not run or hidden
+    assert "{{ 7*7 }}" in text and "49" not in text.split("{{ 7*7 }}")[0][-20:]  # not evaluated
+    assert "<b>Design</b>" in text
+    link = client.get(f"/api/v1/reports/{report_id}/download", headers=scene.headers).json()
+    assert link["filename"].startswith("houseapp-report-") and "<" not in link["filename"]
