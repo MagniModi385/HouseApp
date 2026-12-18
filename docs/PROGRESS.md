@@ -14,10 +14,10 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | P4 Detection and outlines | Not started | | | | | |
 | P5 Region editor and measurement | Done except P5.2 and the real-photo check | claude-code | 2026-12-18 | 2026-12-18 | P5.1, P5.3–P5.8 | 231 backend tests (Postgres), 97 frontend tests; checked by hand in a real browser on desktop and on a 390 px touch screen. P5.2 Deferred (needs ADR-001). Accuracy on real houses (P0.4) still open |
 | P6 Catalogue, variants, quantities | Done | claude-code | 2026-12-18 | 2026-12-18 | P6.1–P6.6 | 297 backend tests (Postgres) and 111 frontend tests pass; checked in a real browser (`e2e/choose-materials.mjs`). Rates are sample values (D2); money is shown in P8 |
-| P7 Code render (the redesigned view) | Not started | | | | | |
-| P8 Cost estimate | Not started | | | | | |
-| P9 Report | Not started | | | | | |
-| M1 Prototype complete | Not started | | | | | |
+| P7 Code render (the redesigned view) | Done except P7.2, P7.10 and owner sign-off | claude-code | 2026-12-18 | 2026-12-18 | P7.1, P7.3–P7.9 | Golden images, speed (a 2048 px photo with three parts takes about 2 s; the target is under 5 s), no-halo, shadow and occluder tests pass. P7.2 edge snapping Deferred; P7.10 optional. Owner review of three sample renders pending |
+| P8 Cost estimate | Done | claude-code | 2026-12-18 | 2026-12-18 | P8.1–P8.4 | Worked example matches to the paisa; a stored estimate does not change when the catalogue does |
+| P9 Report | Done | claude-code | 2026-12-18 | 2026-12-18 | P9.1–P9.4 | PDF of 8 pages, about 0.4 MB for one photo; checked in a PDF reader library and by eye |
+| M1 Prototype complete | In progress | claude-code | 2026-12-18 | | demo script, phone check, §9 checklist | Not finished: automatic structure detection (P4) and the choice of vision and segmentation models are open, and the owner has not signed off the renders. See the §9 checklist below |
 | P10 AI image editing | Dropped | | 2026-12-18 | 2026-12-18 | | Owner decision: the redesign is the code render in P7 |
 | P11 Material guidance | Not started | | | | | |
 | P12 Hardening | Not started | | | | | |
@@ -56,6 +56,23 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 
 | Local vision model trial (P0.7) | Qwen3-VL 4B **instruct**, CPU in Docker, 36 of 40 labelled Wikimedia photos run (stopped by the owner; the last 4 commercial photos were not run): **32/36 correct.** Houses accepted 10/10; interiors refused 6/6; high-rises 6/6; drawings 6/6; cars 4/6 (2 let through); commercial 0/2 (both called "low_rise_apartment", so the rules did not refuse them). No good house was turned away. 90–150 s per photo; ~1,300 prompt tokens whatever the size; ~85 output tokens. The default `qwen3-vl:4b` is a **thinking** model and returned nothing within the token limit: use `-instruct`. Labels come from Commons categories and were not checked by eye, so the 4 misses may be label noise (e.g. a car with a house behind it). No unsafe or prompt-injection photos were tested | 2026-12-18 | `spikes/vision/trial.py` |
 
+## M1: problem statement §9, point by point
+
+| §9 deliverable | Evidence | State |
+|---|---|---|
+| 1. System architecture | `docs/architecture.md`, plan §4 | Done |
+| 2. User workflow | `docs/user-workflow.md`, `docs/demo-script.md` | Done for steps 1 to 8; step 3 detection is manual (below) |
+| 3a. Image upload | Step 2; checks for size, blur, light, duplicates; the model check ran on a local 4B model (32 of 36 photos right) | Works; the vision model is not chosen |
+| 3b. Material application | Step 5: 20 sample materials, colours, tile sizes, designs | Done |
+| 3c. Redesigned output | Step 6: code render with slider, side by side, light flip | Done; owner sign-off pending; unoutlined windows read as shade |
+| 3d. Area estimation | Steps 3 and 4 with ± bands; synthetic walls within 0.5%; real-photo accuracy **not yet measured** (P0.4) | Works; accuracy on real houses unproven |
+| 3e. Cost estimation | Step 7: totals, range, editable rates, comparison | Done; every rate is a sample value |
+| 4a. Documentation: how estimation works | `docs/estimation-method.md` | Done |
+| 4b. Documentation: limitations | Plan §9.3, the report's limits page, the on-screen notes. A standalone `docs/limitations.md` is not written (P14) | Partly |
+| §5.2 "identify structure automatically" | **Not done** (Phase 4): users outline parts by hand | Open, needs a model |
+| §5.1 "extract clear usable views" | Not done; photos are used as given | Open |
+| §6 multiple users, saving and re-editing | Per-user ownership and tests; projects are saved and editable | Done; no load test (P12) |
+
 ## Deviations from the plan
 
 | Date | Phase / task | Deviation | Reason | ADR |
@@ -80,9 +97,26 @@ Status values: Not started · In progress · Blocked · Done · Deferred
 | 8 | Stage 2 quality is only partly tested: a local 4B model has seen a few public photos (P0.7 interim). Small models may be weak at high-rise vs low-rise and at the safety flag (no unsafe test photos were used) | P3 | Medium | P0.7 |
 | 11 | A local CPU vision model takes about 100 to 150 s per photo, so a background check is slow but works (the photo is accepted first, the check follows). Hosted models answer in seconds | P0.7 | Low | P0.7 |
 | 12 | The seed catalogue's `prep_rules` are in a file, not the database; an admin cannot edit them yet | P6 | Low | P8 |
+| 14 | The renderer takes the photo's shading at 70% strength; windows or ornament that are not outlined still show as dark patches | P7 | Medium | P7 sign-off |
+| 15 | Photos are not checked for being rectified or for lens distortion; only the user's four corners define a wall | P5/P7 | Low | P12 |
 | 13 | Colour, tile pattern and texture are stored on the assignment but only affect the render once Phase 7 exists; the `pattern` option has no screen yet | P6 | Low | P7 |
 
 ## Hand-off log (newest first)
+
+### 2026-12-18, claude-code, Phases 7, 8, 9 (render, cost, report) and the M1 pieces
+- Done:
+  - **P7:** the renderer (procedural surfaces at real size, warped through each wall's homography; the photo's sun and shade kept; relief, joints, edge shading and matched grain for stone, tile, panels and texture; metal and glass railings; trees and cars put back in front). The job `render` stores one picture per design, photo and light direction and reuses it by hash. Step 6: slider, side by side, design switcher, light flip, **Out of date**.
+  - **P8:** cost formulas in paise with a low to high range, category totals, GST, contingency and scaffolding; stored estimates that never change; editable project rates (saved after a pause, estimate made again); comparison of designs. Step 7.
+  - **P9:** the PDF report (8 pages for one photo), made by a job that first refreshes a stale preview and estimate. Step 8 lists and downloads reports. Deleting a project now removes its files.
+  - **M1 pieces:** `docs/demo-script.md`; `cd e2e && npm run materials` (desktop, steps 5 to 8 end to end) and `npm run phone-steps` (390 px wide, nothing scrolls sideways); the §9 checklist above.
+  - **Checks:** 357 backend tests (Postgres, in Docker), 135 frontend tests, ruff and oxlint clean, build fine. The renderer has golden images, a 2048 px speed test, no-halo, shadow, occluder, real-tile-size and perspective tests.
+- Half-done: owner sign-off of the render; P7.2 edge snapping (Deferred); Phase 4 (automatic outlines); M1 is not complete (see its row).
+- How to verify: follow `docs/demo-script.md`. Sample renders: `D:\Quickflow\temp\render-work\p7`; a sample PDF is written to `e2e/shots/report.pdf` by the browser script.
+- Next step: the model layer (P0.7 vision model, P0.5 segmentation, then Phase 4), measuring 3 to 5 real houses (P0.4), and the owner's review of the renders. Then Phase 11 (guidance), 12 (hardening), 13 (EC2 deployment), 14 (docs).
+- Watch out for:
+  - New dependencies in the backend image: OpenCV, WeasyPrint, Jinja2 and DejaVu fonts. Rebuild the images (`docker compose build`) and run `alembic upgrade head` (migrations 0005 to 0008). The api adds missing catalogue entries on start.
+  - The report embeds pictures at about 1,100 px; a project with many photos can pass the 5 MB target. Not yet measured.
+  - A PDF is made by the worker, so the worker must be running.
 
 ### 2026-12-18, claude-code, Phase 6 (catalogue, designs, quantities) and a local vision model
 - Done:

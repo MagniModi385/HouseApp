@@ -190,7 +190,13 @@ def _line(
     }
 
 
-def build_quantities(db: Session, project: Project, variant: Variant) -> dict:
+def build_quantities(
+    db: Session,
+    project: Project,
+    variant: Variant,
+    overrides: dict[uuid.UUID, catalogue.RateOverride] | None = None,
+) -> dict:
+    overrides = overrides or {}
     sides = ensure_sides(db, project)
     side_by_id = {s.id: s for s in sides}
     assignments = list(
@@ -239,7 +245,7 @@ def build_quantities(db: Session, project: Project, variant: Variant) -> dict:
         target = targets.get(a.region_id or a.side_id)
         if material is None or target is None:
             continue
-        spec = catalogue.spec_of(material)
+        spec = catalogue.spec_of(material, overrides.get(material.id))
         options = a.options or {}
         try:
             required = q.required_quantity(
@@ -254,9 +260,13 @@ def build_quantities(db: Session, project: Project, variant: Variant) -> dict:
         main_id = f"{a.id}:main"
         labour = None
         if spec.labour_rate_minor:
+            labour_qty = q.labour_quantity(spec, target.measure, required)
+            low_ratio, high_ratio = _band_ratios(spec, target.measure, required)
             labour = {
                 "unit": spec.labour_unit,
-                "qty": q.labour_quantity(spec, target.measure, required),
+                "qty": labour_qty,
+                "qty_low": labour_qty * low_ratio,
+                "qty_high": labour_qty * high_ratio,
                 "rate_minor": spec.labour_rate_minor,
                 "description": f"Fixing {material.name}",
             }
@@ -283,7 +293,7 @@ def build_quantities(db: Session, project: Project, variant: Variant) -> dict:
             if acc is None or not acc.active:
                 warnings.append({"code": "ACCESSORY_MISSING", "slug": slug})
                 continue
-            acc_spec = catalogue.spec_of(acc)
+            acc_spec = catalogue.spec_of(acc, overrides.get(acc.id))
             acc_required = q.required_quantity(acc_spec, target.measure)
             present.add(slug)
             add(
@@ -314,7 +324,7 @@ def build_quantities(db: Session, project: Project, variant: Variant) -> dict:
                     acc = by_slug.get(slug)
                     if slug in present or acc is None or not acc.active:
                         continue  # already bought as an accessory, or not in the catalogue
-                    acc_spec = catalogue.spec_of(acc)
+                    acc_spec = catalogue.spec_of(acc, overrides.get(acc.id))
                     acc_required = q.required_quantity(
                         acc_spec, target.measure, coats=item.get("coats")
                     )
@@ -364,6 +374,8 @@ def build_quantities(db: Session, project: Project, variant: Variant) -> dict:
                                 "labour": {
                                     "unit": "m2",
                                     "qty": area,
+                                    "qty_low": target.measure.area_low_m2,
+                                    "qty_high": target.measure.area_high_m2,
                                     "rate_minor": rate,
                                     "description": item["labour"]["description"],
                                 },
@@ -417,6 +429,21 @@ def build_quantities(db: Session, project: Project, variant: Variant) -> dict:
     }
 
 
+def _band_ratios(
+    spec: q.MaterialSpec, measure: q.Measure, required: q.Required
+) -> tuple[float, float]:
+    """How much the labour quantity moves when the measurement is at its low or high end."""
+    if spec.labour_unit == "m":
+        base, low, high = measure.length_m or 0.0, measure.length_low_m, measure.length_high_m
+    elif spec.labour_unit == "piece":
+        base, low, high = required.qty, required.low, required.high
+    else:
+        base, low, high = measure.area_m2, measure.area_low_m2, measure.area_high_m2
+    if not base or low is None or high is None:
+        return 1.0, 1.0
+    return low / base, high / base
+
+
 def _purchase_list(
     records: list[tuple[dict, q.MaterialSpec | None, q.Required | None]],
 ) -> list[dict]:
@@ -453,8 +480,12 @@ def _purchase_list(
         spec = g["spec"]
         required = q.Required(g["qty"], g["low"], g["high"], g["unit"], "", g["tile"])
         purchase = q.purchase_for(spec, required)
+        low_required = q.Required(g["low"], g["low"], g["low"], g["unit"], "", g["tile"])
+        high_required = q.Required(g["high"], g["high"], g["high"], g["unit"], "", g["tile"])
         rows.append(
             {
+                "purchase_low": q.purchase_for(spec, low_required),
+                "purchase_high": q.purchase_for(spec, high_required),
                 "material": g["material"],
                 "colour_hex": g["colour_hex"],
                 "colour_name": g["colour_name"],

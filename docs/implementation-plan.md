@@ -496,6 +496,8 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 - Golden-image tests on 3 fixtures pass with a tolerance.
 - **Owner sign-off:** the owner reviews renders of three cases (a painted wall, tile or stone, a railing), and records "acceptable" or a list of faults in `docs/PROGRESS.md`. Faults become tasks.
 
+**As built (2026-12-18):** `app/services/render/` (`textures.py`, `engine.py`, `scene.py`, `job.py`), table `renders` (migration 0006), `POST/GET /variants/{id}/renders`, `GET /renders/{id}`, job type `render`. One picture per design, photo and light direction; the input hash covers the photo, walls, outlines, materials and options, the light and `renderer_version`, so an unchanged request reuses the picture and an edit shows **Out of date** (the old picture stays). Surfaces (paint, texture, stone, tile, brick bond, panels, wood planks) are drawn procedurally at real size on the straightened wall and warped into the photo; railings are drawn along their line (glass as a faint band, metal as uprights and rails). Step 6 has the slider, side by side, design switcher, out-of-date badge and the light control. Deviations: (1) **P7.2 edge snapping is Deferred**: the user's outline is used with a 1 px feather, and the "no halo" test passes on it; (2) **P7.8** textures are procedural, so there are no assets and no licences to track; (3) **P7.10** (Three.js) not started, as planned; (4) the photo's shading is applied at 70% strength (`LIGHT_STRENGTH`) because full strength turned unoutlined windows and ornament into dark blotches. Known fault: windows that are not outlined still read as shade. **Owner sign-off still to do**: sample renders of a painted wall, tile and stone, and a railing are in `D:\Quickflow\temp\render-work\p7`.
+
 ### Phase 8: Cost estimate and editable rates
 
 **Depends on:** Phase 6 (Phase 7 not required).
@@ -514,6 +516,8 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 
 **Docs:** `docs/estimation-method.md` (quantities and costs, with the worked example).
 
+**As built (2026-12-18):** `services/cost.py` (pure formulas), `services/estimates.py` (rates, snapshot, hash), tables `rate_overrides` and `estimates` (migration 0007), `POST/GET /variants/{id}/estimate`, `GET/PUT /projects/{id}/rate-overrides`, `GET /projects/{id}/estimates/compare`. Step 7 shows the total with its range, lines that open to show their formula, assumptions, editable rates (saved after typing pauses, then the estimate is made again) and a comparison of designs. A rate per unit replaces pack prices (a pack costs its size times the rate). The same inputs return the stored estimate. `docs/estimation-method.md` section 4 holds the worked example, which is a test to the paisa.
+
 ### Phase 9: Report
 
 **Depends on:** Phases 7 and 8; ADR-005.
@@ -528,6 +532,8 @@ Each phase delivers backend **and** UI, so every phase ends with something that 
 **Acceptance**
 - The PDF opens in common viewers; every section is present and images are embedded.
 - Regenerating after a change creates a new report and keeps the old one.
+
+**As built (2026-12-18):** `services/report/` (`builder.py`, `overlay.py`, `text.py`, `job.py`), `templates/report.html`, table `reports` (migration 0008), `POST /variants/{id}/report`, `GET /projects/{id}/reports`, `GET /reports/{id}/download` (a presigned link), job type `report`. The job makes any missing or out-of-date preview and estimate first, reads every picture from storage and embeds it (shrunk), and writes the PDF with WeasyPrint in DejaVu Sans (it has the rupee sign). Sections: cover with the total and the disclaimer, photos and preview, numbered parts and materials, measurements, what to buy with the working, cost with rates used, assumptions and limits, a blank contractor page. A new report never replaces an old one. Deleting a project now removes its photos, previews and reports from storage. Step 8 lists reports and downloads them.
 
 ### Milestone M1: prototype complete
 

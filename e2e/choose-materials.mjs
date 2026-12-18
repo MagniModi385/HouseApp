@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 mkdirSync('shots', { recursive: true })
@@ -123,6 +123,53 @@ await page.getByRole('tab', { name: 'Design 1 copy' }).waitFor()
 step('design copied and selected')
 await page.getByRole('tab', { name: 'Design 1 copy', selected: true }).waitFor()
 await page.getByRole('region', { name: 'What to buy' }).waitFor()
+
+
+// ---- step 6: make the preview, look at it, flip the light
+await page.getByRole('tab', { name: 'Design 1', exact: true }).click()
+await page.getByRole('button', { name: /6\. Preview/ }).click()
+await page.getByRole('button', { name: 'Make preview' }).click()
+const after = page.getByAltText('Preview').first()
+await after.waitFor({ timeout: 60000 })
+step('preview made')
+await page.waitForTimeout(500)
+const src = await after.getAttribute('src')
+const bytes = await (await page.request.get(src)).body()
+writeFileSync('shots/preview.jpg', bytes)
+console.log('preview bytes', bytes.length)
+await page.screenshot({ path: 'shots/shot-preview.png', fullPage: true })
+await page.getByRole('button', { name: 'Side by side' }).click()
+await page.getByText('Your photo', { exact: true }).first().waitFor()
+await page.getByLabel('Light comes from').selectOption('right')
+await page.getByRole('button', { name: 'Make preview' }).click()
+await page.getByAltText('Preview').first().waitFor({ timeout: 60000 })
+step('preview with the light from the right')
+await page.screenshot({ path: 'shots/shot-preview-right.png', fullPage: true })
+
+// ---- step 7: the estimate, an edited rate, the comparison
+await page.getByRole('button', { name: /7\. Estimate/ }).click()
+await page.getByRole('button', { name: 'Work out the estimate' }).click()
+await page.getByText('Most likely total').waitFor({ timeout: 30000 })
+step('estimate made')
+const totalBefore = await page.getByText('Most likely total').locator('xpath=following-sibling::p[1]').innerText()
+await page.getByLabel(/^Price per L for Exterior emulsion/).fill('600')
+await page.waitForFunction((b) => document.querySelector('p.text-3xl')?.textContent !== b, totalBefore, { timeout: 30000 })
+const totalAfter = await page.locator('p.text-3xl').innerText()
+step(`edited a rate: ${totalBefore} -> ${totalAfter}`)
+await page.screenshot({ path: 'shots/shot-estimate.png', fullPage: true })
+
+// ---- step 8: the report
+await page.getByRole('button', { name: /8\. Report/ }).click()
+await page.getByRole('button', { name: 'Make a report' }).click()
+const download = page.getByRole('button', { name: /^Download the report/ }).first()
+await download.waitFor({ timeout: 120000 })
+step('report made')
+const [popup] = await Promise.all([page.context().waitForEvent('page'), download.click()])
+const pdfUrl = popup.url() !== 'about:blank' ? popup.url() : await (async () => { await popup.waitForURL(/^http/); return popup.url() })()
+const pdf = await (await page.request.get(pdfUrl)).body()
+writeFileSync('shots/report.pdf', pdf)
+console.log('report bytes', pdf.length, pdf.subarray(0, 5).toString())
+await popup.close()
 
 console.log('browser messages:', logs.length ? logs : 'none')
 await browser.close()

@@ -10,8 +10,11 @@ import {
   type SurfaceCondition,
 } from '../api/projects'
 import { FormField, inputClass, primaryButtonClass } from '../components/FormField'
+import { EstimateStep } from '../components/EstimateStep'
 import { GeometryEditor } from '../components/GeometryEditor'
 import { MaterialsStep } from '../components/MaterialsStep'
+import { PreviewStep } from '../components/PreviewStep'
+import { ReportStep } from '../components/ReportStep'
 import { UploadStep } from '../components/UploadStep'
 import { errorCode } from '../lib/apiError'
 import { showErrorToast } from '../lib/toastError'
@@ -23,9 +26,9 @@ const STEPS = [
   { id: 'regions', label: 'Outline the parts', ready: true },
   { id: 'measure', label: 'Measure', ready: true },
   { id: 'materials', label: 'Choose materials', ready: true },
-  { id: 'preview', label: 'Preview', ready: false },
-  { id: 'estimate', label: 'Estimate', ready: false },
-  { id: 'report', label: 'Report', ready: false },
+  { id: 'preview', label: 'Preview', ready: true },
+  { id: 'estimate', label: 'Estimate', ready: true },
+  { id: 'report', label: 'Report', ready: true },
 ]
 
 const SURFACES: { value: SurfaceCondition; label: string }[] = [
@@ -197,7 +200,6 @@ export function ProjectPage() {
           </li>
         ))}
       </ol>
-      <p className="text-sm text-slate-600">The next steps open as they are built.</p>
 
       {step === 'upload' ? (
         <UploadStep projectId={project.data.id} />
@@ -205,6 +207,12 @@ export function ProjectPage() {
         <GeometryEditor key={step} project={project.data} mode={step} />
       ) : step === 'materials' ? (
         <MaterialsStep project={project.data} />
+      ) : step === 'preview' ? (
+        <PreviewStep project={project.data} />
+      ) : step === 'estimate' ? (
+        <EstimateStep project={project.data} />
+      ) : step === 'report' ? (
+        <ReportStep project={project.data} />
       ) : (
         <DetailsForm key={`${project.data.id}-${project.data.version}`} project={project.data} />
       )}

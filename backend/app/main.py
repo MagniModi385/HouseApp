@@ -16,12 +16,15 @@ from app.models.user import User
 from app.routers import (
     admin,
     auth,
+    estimates,
     geometry,
     health,
     images,
     jobs,
     materials,
     projects,
+    renders,
+    reports,
     users,
     variants,
 )
@@ -137,6 +140,9 @@ def create_app() -> FastAPI:
         admin.router,
         materials.router,
         variants.router,
+        renders.router,
+        estimates.router,
+        reports.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

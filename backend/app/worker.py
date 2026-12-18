@@ -26,6 +26,8 @@ from app.logging import configure_logging
 from app.models.job import Job
 from app.services.cleanup import cleanup_project_handler
 from app.services.guardrail_job import guardrail_check_handler
+from app.services.render.job import render_job_handler
+from app.services.report.job import report_job_handler
 
 logger = logging.getLogger("houseapp.worker")
 
@@ -114,6 +116,8 @@ DEFAULT_HANDLERS: dict[str, JobHandler] = {
     "noop": noop_handler,
     "cleanup_project": cleanup_project_handler,
     "guardrail_check": guardrail_check_handler,
+    "render": render_job_handler,
+    "report": report_job_handler,
 }
 
 

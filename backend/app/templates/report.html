@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ project.name }}: renovation estimate</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 14mm 18mm 14mm;
+    @bottom-left { content: "{{ project.name }} · {{ project.design }}"; font: 8pt "DejaVu Sans", sans-serif; color: #475569; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #475569; }
+  }
+  * { box-sizing: border-box; }
+  body { font: 9.5pt/1.4 "DejaVu Sans", sans-serif; color: #0f172a; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4pt; }
+  h2 { font-size: 14pt; margin: 0 0 8pt; padding-bottom: 3pt; border-bottom: 1.5pt solid #1d4ed8; }
+  h3 { font-size: 10.5pt; margin: 12pt 0 4pt; }
+  p { margin: 0 0 6pt; }
+  .page { page-break-before: always; }
+  .muted { color: #475569; }
+  .small { font-size: 8pt; }
+  .banner { border: 1.5pt solid #b45309; background: #fffbeb; padding: 6pt 8pt; margin: 10pt 0; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; }
+  th { text-align: left; font-size: 8pt; color: #475569; border-bottom: 1pt solid #94a3b8; padding: 3pt 4pt; }
+  td { padding: 3pt 4pt; border-bottom: 0.5pt solid #e2e8f0; vertical-align: top; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr { page-break-inside: avoid; }
+  .swatch { display: inline-block; width: 9pt; height: 9pt; border: 0.5pt solid #64748b; vertical-align: middle; margin-right: 3pt; }
+  .photo { page-break-inside: avoid; margin-bottom: 12pt; }
+  .pair { display: table; width: 100%; table-layout: fixed; border-spacing: 6pt 0; }
+  .pair > div { display: table-cell; width: 50%; vertical-align: top; }
+  img { width: 100%; border: 0.5pt solid #94a3b8; }
+  .tag { display: inline-block; font-size: 7.5pt; color: #fff; background: #1d4ed8; padding: 1pt 5pt; margin-bottom: 2pt; }
+  .tag.dark { background: #0f172a; }
+  .total { font-size: 20pt; font-weight: bold; }
+  .legend span { display: inline-block; margin-right: 8pt; font-size: 8pt; }
+  .dot { display: inline-block; width: 8pt; height: 8pt; margin-right: 2pt; vertical-align: middle; }
+  .formula { color: #334155; font-size: 8pt; }
+  .rule { border-bottom: 0.5pt solid #94a3b8; height: 17pt; }
+  ul { margin: 0 0 6pt; padding-left: 14pt; }
+</style>
+</head>
+<body>
+
+<section>
+  <h1>Exterior renovation estimate</h1>
+  <p class="muted">{{ project.name }}</p>
+  <table>
+    <tr><td class="muted">Design</td><td>{{ project.design }}</td></tr>
+    <tr><td class="muted">Date</td><td>{{ project.date }}</td></tr>
+    <tr><td class="muted">Project version</td><td>{{ project.version }}</td></tr>
+    <tr><td class="muted">Storeys</td><td>{{ project.storeys }}</td></tr>
+    <tr><td class="muted">Wall condition today</td><td>{{ project.surface }}</td></tr>
+  </table>
+  <div class="banner">{{ disclaimer }}</div>
+  <p class="muted">Most likely total</p>
+  <p class="total">{{ totals.grand_total }}</p>
+  <p>Could be {{ totals.low }} to {{ totals.high }}, depending on how exact the measurements are.</p>
+  {% if cost_summary %}
+  <table>
+    {% for label, amount in cost_summary %}<tr><td>{{ label }}</td><td class="num">{{ amount }}</td></tr>{% endfor %}
+    <tr><td><b>Subtotal</b></td><td class="num"><b>{{ totals.subtotal }}</b></td></tr>
+    <tr><td>Extra for surprises ({{ contingency_pct }}%)</td><td class="num">{{ totals.contingency }}</td></tr>
+    <tr><td>GST</td><td class="num">{{ totals.tax }}</td></tr>
+    <tr><td><b>Total</b></td><td class="num"><b>{{ totals.grand_total }}</b></td></tr>
+  </table>
+  {% endif %}
+</section>
+
+<section class="page">
+  <h2>1. Photos and the new design</h2>
+  {% for photo in photos %}
+  <div class="photo">
+    <h3>{{ photo.title }}</h3>
+    <div class="pair">
+      <div><span class="tag dark">Your photo</span><img src="{{ photo.original }}" alt="Your photo"></div>
+      {% if photo.preview %}
+      <div><span class="tag">Preview</span><img src="{{ photo.preview }}" alt="Preview"></div>
+      {% endif %}
+    </div>
+    {% if photo.preview %}<p class="small muted">The preview is a drawing made from your photo with the chosen materials applied. It is not a photograph.</p>{% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No photos have outlined parts or materials yet.</p>
+  {% endfor %}
+</section>
+
+<section class="page">
+  <h2>2. Parts of the house and their materials</h2>
+  {% for photo in photos if photo.overlay %}
+  <div class="photo">
+    <h3>{{ photo.title }}: numbered parts</h3>
+    <img src="{{ photo.overlay }}" alt="Outlines">
+    <p class="legend">{% for item in photo.legend %}<span><i class="dot" style="background: {{ item.colour }}"></i>{{ item.n }} {{ item.label }}</span>{% endfor %}</p>
+  </div>
+  {% endfor %}
+  <table>
+    <thead><tr><th>No.</th><th>Part</th><th>Material</th><th>Lasts about</th><th>Looking after it</th><th class="num">Area</th></tr></thead>
+    <tbody>
+    {% for row in parts %}
+      <tr>
+        <td>{{ row.n or "" }}</td>
+        <td>{{ row.name }}</td>
+        <td>{% if row.material %}{% if row.colour %}<i class="swatch" style="background: {{ row.colour }}"></i>{% endif %}{{ row.material }}{% if row.colour_name %} <span class="muted">({{ row.colour_name }})</span>{% endif %}{% else %}<span class="muted">No material</span>{% endif %}</td>
+        <td>{% if row.durability %}{{ row.durability }} years{% endif %}</td>
+        <td class="small">{{ row.maintenance or "" }}</td>
+        <td class="num">{{ row.area }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="page">
+  <h2>3. Measurements</h2>
+  <p class="small muted">Measured from your photos. The ± shows how far off a figure could be because of the way the scale was set. Windows and doors are cut out of walls.</p>
+  {% for side in measurements %}
+  <h3>{{ side.side }}{% if side.note %} <span class="muted">· {{ side.note }}</span>{% endif %}</h3>
+  {% for plane in side.planes %}
+  <p class="small"><b>{{ plane.name }}</b>: scale from {{ plane.method }}{% if plane.band %}, {{ plane.band }}{% endif %}{% if plane.oblique %}. Seen at a steep angle{% endif %}</p>
+  <table>
+    <thead><tr><th>No.</th><th>Part</th><th class="num">Whole</th><th class="num">Cut out</th><th class="num">Net</th><th class="num">Counted as</th></tr></thead>
+    <tbody>
+    {% for r in plane.rows %}
+      <tr><td>{{ r.n }}</td><td>{{ r.label }}</td><td class="num">{{ r.gross }}</td><td class="num">{{ r.openings }}</td><td class="num">{{ r.net }}</td><td class="num">{{ r.length or r.result }} {{ r.band }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+  {% endfor %}
+</section>
+
+<section class="page">
+  <h2>4. What to buy</h2>
+  <p class="small muted">Includes the usual waste. Packs are rounded up once for the whole house, in the cheapest mix of sizes.</p>
+  <table>
+    <thead><tr><th>Material</th><th>You need</th><th>Buy</th></tr></thead>
+    <tbody>
+    {% for row in purchase %}
+      <tr><td>{% if row.colour %}<i class="swatch" style="background: {{ row.colour }}"></i>{% endif %}{{ row.name }}</td><td>{{ row.need }}</td><td><b>{{ row.buy }}</b></td></tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">No materials chosen yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h3>How each figure was worked out</h3>
+  <table>
+    <tbody>
+    {% for line in quantity_lines if line.kind != "prep_labour" %}
+      <tr><td class="small"><b>{{ line.where }}</b>{% if line.material %}, {{ line.material }}{% endif %}{% if line.copied_from %} <span class="muted">(same as {{ line.copied_from }})</span>{% endif %}<br><span class="formula">{{ line.working }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for w in warnings %}<p class="small" style="color:#92400e">{{ w }}</p>{% endfor %}
+</section>
+
+<section class="page">
+  <h2>5. Cost</h2>
+  <p class="total">{{ totals.grand_total }}</p>
+  <p>Range {{ totals.low }} to {{ totals.high }}.</p>
+  {% for group in cost_groups %}
+  <h3>{{ group.name }} <span class="muted">· {{ group.total }}</span></h3>
+  <table>
+    <tbody>
+    {% for line in group.lines %}
+      <tr><td>{{ line.description }}{% if line.buy %} <span class="muted small">{{ line.buy }}</span>{% endif %}<br><span class="formula">{{ line.formula }}</span></td><td class="num"><b>{{ line.amount }}</b><br><span class="small muted">{{ line.range }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+  <h3>Rates used</h3>
+  <table>
+    <thead><tr><th>Material</th><th class="num">Price</th><th class="num">Labour</th><th class="num">Waste</th><th>Source</th><th>Updated</th></tr></thead>
+    <tbody>
+    {% for r in rates %}
+      <tr><td>{{ r.name }}</td><td class="num">{{ r.rate }}</td><td class="num">{{ r.labour }}</td><td class="num">{{ r.waste }}</td><td class="small">{{ r.source }}</td><td class="small">{{ r.updated }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="page">
+  <h2>6. Assumptions and limits</h2>
+  <h3>What this estimate assumes</h3>
+  <ul>{% for a in assumptions %}<li>{{ a }}</li>{% endfor %}</ul>
+  <h3>Limits</h3>
+  <ul>{% for l in limitations %}<li>{{ l }}</li>{% endfor %}</ul>
+  <div class="banner">{{ disclaimer }}</div>
+</section>
+
+<section class="page">
+  <h2>Contractor notes</h2>
+  <p class="small muted">Space for the contractor's own measurements, remarks and quote.</p>
+  {% for n in note_lines %}<div class="rule"></div>{% endfor %}
+</section>
+
+</body>
+</html>

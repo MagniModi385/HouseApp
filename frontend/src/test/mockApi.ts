@@ -33,7 +33,7 @@ export function mockApi(handlers: Record<string, Handler>) {
       ? handler(call)
       : { status: 404, body: { error_code: 'HTTP_ERROR', message: 'not mocked' } }
     const status = result.status ?? 200
-    return new Response(status === 204 ? null : JSON.stringify(result.body ?? {}), {
+    return new Response(status === 204 ? null : JSON.stringify(result.body === undefined ? {} : result.body), {
       status,
       headers: { 'Content-Type': 'application/json' },
     })

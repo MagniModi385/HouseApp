@@ -12,6 +12,8 @@ from app.db.session import get_db
 from app.errors import AppError
 from app.models.image import Image
 from app.models.project import Project
+from app.models.render import Render
+from app.models.report import Report
 from app.models.user import User
 from app.models.variant import Variant
 from app.services.auth_service import decode_access_token
@@ -81,3 +83,31 @@ def owned_variant(variant_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Va
 
 
 OwnedVariant = Annotated[Variant, Depends(owned_variant)]
+
+
+def owned_render(render_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Render:
+    """The render, or 404 when its project is someone else's."""
+    render = db.get(Render, render_id)
+    if render is not None:
+        variant = db.get(Variant, render.variant_id)
+        project = db.get(Project, variant.project_id) if variant else None
+        if project is not None and project.owner_id == user.id and project.deleted_at is None:
+            return render
+    raise AppError(404, "RENDER_NOT_FOUND", "Preview not found")
+
+
+OwnedRender = Annotated[Render, Depends(owned_render)]
+
+
+def owned_report(report_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Report:
+    """The report, or 404 when its project is someone else's."""
+    report = db.get(Report, report_id)
+    if report is not None:
+        variant = db.get(Variant, report.variant_id)
+        project = db.get(Project, variant.project_id) if variant else None
+        if project is not None and project.owner_id == user.id and project.deleted_at is None:
+            return report
+    raise AppError(404, "REPORT_NOT_FOUND", "Report not found")
+
+
+OwnedReport = Annotated[Report, Depends(owned_report)]

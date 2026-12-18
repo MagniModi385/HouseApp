@@ -119,7 +119,7 @@ def _clean_state(request):
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE TABLE ai_calls, jobs, assignments, variants, materials, regions, "
+                    "TRUNCATE TABLE ai_calls, jobs, reports, estimates, rate_overrides, renders, assignments, variants, materials, regions, "
                     "planes, images, sides, refresh_tokens, projects, app_settings, users CASCADE"
                 )
             )
@@ -194,3 +194,6 @@ def catalogue(db_session):
 
     seed_materials(db_session)
     return {m.slug: str(m.id) for m in db_session.query(Material).all()}
+
+
+from .scene import scene  # noqa: E402, F401  (a shared fixture)

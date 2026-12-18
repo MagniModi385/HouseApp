@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -60,7 +61,37 @@ def seed_materials(db: Session) -> int:
     return added
 
 
-def spec_of(material: Material) -> MaterialSpec:
+@dataclass(frozen=True)
+class RateOverride:
+    """A project's own figures for one material. None means "as in the catalogue"."""
+
+    rate_per_unit_minor: int | None = None
+    labour_rate_minor: int | None = None
+    wastage_pct: float | None = None
+
+
+def spec_of(material: Material, override: RateOverride | None = None) -> MaterialSpec:
+    spec = _spec_of(material)
+    if override is None:
+        return spec
+    changes: dict = {}
+    if override.rate_per_unit_minor is not None:
+        changes["rate_per_unit_minor"] = override.rate_per_unit_minor
+        if (
+            spec.pack_sizes
+        ):  # a unit rate replaces the pack prices: a pack costs its size times the rate
+            changes["pack_sizes"] = tuple(
+                (size, round(size * override.rate_per_unit_minor))
+                for size, _price in spec.pack_sizes
+            )
+    if override.labour_rate_minor is not None:
+        changes["labour_rate_minor"] = override.labour_rate_minor
+    if override.wastage_pct is not None:
+        changes["wastage_pct"] = override.wastage_pct
+    return replace(spec, **changes)
+
+
+def _spec_of(material: Material) -> MaterialSpec:
     return MaterialSpec(
         slug=material.slug,
         name=material.name,

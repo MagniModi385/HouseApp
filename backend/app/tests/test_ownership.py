@@ -8,6 +8,8 @@ import re
 import uuid
 
 from app.models.job import Job
+from app.models.render import Render
+from app.models.report import Report
 
 from .helpers import make_jpeg
 
@@ -39,7 +41,19 @@ def _resources_of(client, db_session, account) -> dict[str, str]:
         json={"name": "Design 1"},
         headers=account["headers"],
     ).json()
+    image_id = upload.json()["image"]["id"]
+    render = Render(
+        variant_id=uuid.UUID(variant["id"]),
+        image_id=uuid.UUID(image_id),
+        input_hash="0" * 64,
+        renderer_version="1.0.0",
+    )
+    report = Report(variant_id=uuid.UUID(variant["id"]))
+    db_session.add_all([render, report])
+    db_session.commit()
     return {
+        "report_id": str(report.id),
+        "render_id": str(render.id),
         "variant_id": variant["id"],
         "material_id": str(uuid.uuid4()),
         "project_id": project["id"],
@@ -75,7 +89,7 @@ def test_other_users_get_404_on_every_route_with_an_id(client, db_session, regis
     # projects (get, patch, delete, duplicate), their photos, sides and measurements, photos
     # (get, patch, delete, recheck), their walls and outlines (get, put each), designs
     # (rename, delete, assignments get and put, quantities) and jobs
-    assert checked >= 25
+    assert checked >= 31
 
     # Nothing happened to the owner's data
     assert (

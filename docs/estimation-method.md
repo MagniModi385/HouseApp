@@ -2,7 +2,7 @@
 
 Plain description of the measurement and quantity calculations, with a worked example.
 Code: `backend/app/services/measurement.py` (areas), `quantity.py` (how much to buy),
-`variant_quantities.py` (one design's whole list). Costs come in Phase 8 and will be added here.
+`variant_quantities.py` (one design's whole list), `cost.py` and `estimates.py` (what it costs).
 
 ## 1. From a photo to an area
 
@@ -82,8 +82,50 @@ Add a stone zone over the lower half (8 m × 3 m = 24 m²): the zone takes 23.31
 the part the window overlaps) and the wall's paint area drops by exactly the same amount,
 to 21.94 m².
 
-## 4. Rates
+## 4. From quantities to cost
+
+Money is in paise (whole numbers); every amount is rounded half up once, where it is made.
+
+```
+material    = what the shopping list costs (packs, boxes, sheets, metres)
+labour      = labour quantity x labour rate, per kind of work
+preparation = surface preparation labour (its putty and primer are in "material")
+scaffolding = none | rate x finished area above the ground floor | rate x storeys x sides
+subtotal    = material + labour + preparation + scaffolding
+contingency = contingency % x subtotal                       (default 5%)
+tax         = material tax % x material
+              + labour tax % x (labour + preparation + scaffolding)   (GST, default 18% and 18%)
+total       = subtotal + contingency + tax
+low / high  = the whole estimate again with every area and length at its low or high end
+```
+
+- **Rates.** A project's own rate beats the catalogue's. A rate per unit replaces the pack
+  prices (a pack costs its size times the rate). A project's waste figure changes the
+  quantities too. The catalogue is never touched.
+- **Frozen.** A stored estimate keeps a snapshot of every input (quantities, rates and their
+  dates, project settings). Changing the catalogue later does not change it; it shows **Out of
+  date** and a new one can be made. The same inputs give the estimate already stored.
+- **Scaffolding by area** counts only the share of the finished area above the ground floor,
+  (storeys − 1) ÷ storeys. With one storey it is nothing.
+
+### Worked example, continued (a test: `test_estimates_api.py`)
+
+Same wall as section 3, project defaults, premium paint, wall in good condition:
+
+| Line | Working | Amount |
+|---|---|---|
+| Paint | 2 × ₹1,900 + 1 × ₹520 | ₹4,320.00 |
+| Fixing the paint | 45.26 m² × ₹150 | ₹6,788.57 |
+| Washing the wall | 45.26 m² × ₹12 | ₹543.09 |
+| Subtotal | | ₹11,651.66 |
+| Contingency | 5% of the subtotal | ₹582.58 |
+| GST | 18% of ₹4,320 + 18% of ₹7,331.66 | ₹2,097.30 |
+| **Total** | | **₹14,331.54** |
+
+The test recomputes every figure from the wall's exact area and checks each one to the paisa.
+
+## 5. Rates
 
 Every rate in the seed catalogue is a **sample value** for development (decision D2) and says
-so in `rates_source`. An administrator can edit a rate; the edit is dated. The catalogue
-rates are replaced by real ones before any cost is shown to a customer (Phase 8).
+so in `rates_source`. An administrator can edit a rate; the edit is dated. Replace
+them with real ones before any cost is shown to a customer.

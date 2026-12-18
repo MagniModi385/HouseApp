@@ -4,10 +4,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-# Pango/Cairo are needed by WeasyPrint for PDF reports (ADR-005).
+# Pango/Cairo are needed by WeasyPrint for PDF reports (ADR-005). DejaVu Sans is the one
+# even sans-serif of the report (it has the rupee sign).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libpango-1.0-0 libpangoft2-1.0-0 libcairo2 \
+        libpango-1.0-0 libpangoft2-1.0-0 libcairo2 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
