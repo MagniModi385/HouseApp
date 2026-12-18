@@ -1,0 +1,335 @@
+# Testing guide: does it do what the problem statement asks?
+
+Written for the owner, who will test the application by hand. Follow it from top to bottom. About
+90 minutes the first time, plus the tape-measure test (part 5) if you want to check the numbers
+against a real house.
+
+Each test says **Do**, **You should see** and which part of the problem statement it checks
+(`PS 5.1` and so on are the section numbers in `docs/AI-Based Exterior House Renovation & Cost
+Estimation System.md`). Tick the box, or write what happened. Part 8 says what to send back.
+
+---
+
+## 1. Before you start
+
+### 1.1 Start the application
+
+```bash
+make up                # the application, at http://localhost:5173 (first start takes a few minutes)
+make segmenter         # optional: turns on "Outline with help" (click or box a part and it outlines it)
+```
+
+`make segmenter` downloads a model the first time (a few minutes); after that the first click on a
+photo takes about 4 seconds and later ones under a second. Without it the "Outline with help" button
+says it is not available, and you draw outlines by clicking the corners yourself.
+
+Stop it with `make down` (your data stays). `docker compose down -v` deletes all data: only use it
+for a fresh start.
+
+### 1.2 The automatic photo check: fake or real
+
+Out of the box the check is a **stand-in that accepts every photo**. The size, sharpness and file-type
+checks still work, but a photo of a living room or a skyscraper will *not* be refused. To test refusing
+those (test 2.4) switch on the real check:
+
+1. Create a file called `.env` in the repository root (it is ignored by git) with these lines, and put
+   your Groq key after the `=`:
+
+   ```
+   AI_VISION_PROVIDER=openai_compat
+   AI_VISION_BASE_URL=https://api.groq.com/openai/v1
+   AI_VISION_MODEL=qwen/qwen3.8-27b
+   AI_VISION_IMAGE_FIRST=true
+   AI_VISION_TIMEOUT_SECONDS=120
+   AI_VISION_API_KEY=
+   ```
+2. `make up` again.
+
+The free Groq plan allows about 95 photos a day and wants about 20 seconds between photos. If the app
+says **"Automatic check delayed"**, that is this limit: wait a minute and press **Check again**. Use test
+photos only; photos of real customers should not go to a free hosted service.
+
+### 1.3 Become an administrator (only for test 9.3, the AI limits)
+
+Register first (test 1.1), then `make create-admin EMAIL=you@example.com`. A **Settings** link appears.
+
+### 1.4 What to have ready
+
+- **3 to 5 photos of houses**, at least 720 x 1000 pixels (portrait or landscape), taken from across
+  the road, in daylight, the whole house in the picture. Include: one plain front view of a bungalow or
+  small house, one two-storey house, one with a balcony or railing, one with a tree or a car in front.
+- **Photos that should be refused:** a very blurry one, a very small one (under 720 pixels), a very dark
+  one, a living-room photo, a photo of a tall apartment block or a shop, a screenshot, a PDF renamed to `.jpg`.
+- A **second browser** (or a private window) and, if you can, a **phone** on the same network
+  (open `http://<this computer's address>:5173`).
+- For the accuracy test (part 5): a tape measure and a house you can stand in front of.
+
+### 1.5 What is known not to be there (do not count these as bugs)
+
+| What | Why |
+|---|---|
+| The app does not find walls, windows and doors by itself | Deferred (SAM 2.1 cannot name parts). You outline each part yourself; "Outline with help" speeds this up once you click or box a part. Planned later with a bigger model on a GPU machine |
+| The preview is drawn by code, it is not an AI-generated picture | Decision ADR-002: it keeps the building exactly as it is. It recolours and re-textures the outlined parts and keeps the photo's own light and shade. An optional AI "polish" is a possible later addition |
+| Prices are sample prices, GST is a sample too | Marked "sample value" everywhere. You can type your own rates |
+| Areas depend on the numbers you type | The app cannot read the real size from a photo alone; it needs the wall's width and height, or a known door or length. A wrong number gives a wrong area |
+| Only low-rise houses | Tall buildings, shops, temples and interiors are refused (real check on) |
+| Built for one tester | It has not been load-tested, by decision |
+
+---
+
+## 2. Photos in (PS 5.1)
+
+### 2.1 Create an account and a project  `[ ]`
+**Do** open http://localhost:5173, **Register** (name, e-mail, password), create a project with a name.
+**You should see** the project's page with eight steps on the left: Project details, Upload photos,
+Outline the parts, Measure, Choose materials, Preview, Estimate, Report. Locked steps say what to do first.
+
+### 2.2 Project details  `[ ]`
+**Do** step 1: storeys (try 2), how the walls are today, square feet or metres, the climate (try "Near the sea").
+**You should see** it saves ("All changes saved" at the top). Areas follow your unit choice.
+
+### 2.3 A good photo  `[ ]`
+**Do** step 2: add a good front photo; set its side to **Front**.
+**You should see** a progress state, then **Looks good** (or **Usable, with notes** with a reason).
+The tips box explains how to take a good photo. Reload the page: the photo is still there.
+
+### 2.4 Photos that must be refused or flagged  `[ ]` *(the interior and apartment ones need the real check, 1.2)*
+**Do** add, one at a time: the tiny photo, the blurry photo, the dark photo, the living room, the tall
+apartment block, the screenshot, the renamed PDF.
+**You should see** the tiny, blurry and renamed-PDF files refused **at once** with a reason and a tip. The
+dark one kept with a note. The living room, apartment block and screenshot **can't be used**, with advice
+about what to upload instead. A refused photo never blocks you from continuing with a good one.
+
+### 2.5 Guidance and removal  `[ ]`
+**Do** remove a photo with the **Remove** button.
+**You should see** a question first ("Remove photo" / "Keep it"); nothing is deleted before you confirm.
+
+---
+
+## 3. The building's parts (PS 5.2)
+
+### 3.1 Outline a wall and a window by hand  `[ ]`
+**Do** step 3. Choose **Wall**, press **Draw**, click the four corners of the wall, press Enter (or
+double-click). Choose **Window**, outline one window. Press **Save**.
+**You should see** coloured outlines, each listed under "Outlines on this photo". The header says
+"All changes saved" after you save.
+
+### 3.2 Review and correct  `[ ]`  *(PS 5.2: "review the detected regions, adjust or correct")*
+**Do** select an outline; drag a white handle; drag a small circle on an edge to add a handle; double-click a handle to
+remove it; drag the whole outline; use **Undo** and **Redo**; **Bring forward / Send back** on overlapping parts; the **eye**
+to hide a kind of part.
+**You should see** every change at once and Undo bringing the old shape back.
+
+### 3.3 Outline with help  `[ ]`  *(needs `make segmenter`)*
+**Do** press **Outline with help**, click once on a window or door, wait for the suggestion, accept it. Then try a box drawn
+around a window.
+**You should see** a suggested outline in about a second (4 seconds the very first time). A **box** is more accurate than a
+click. A suggestion is only a suggestion: you accept or reject it, and you can still edit it afterwards.
+
+### 3.4 Every part type  `[ ]`
+**Do** try the other kinds in the "Part to outline" list: balcony, parapet, compound wall, pillar, railing, roof edge,
+and the "in front" things (tree, car, pole).
+**You should see** each one asks for its own details (railing height, whether a parapet counts both sides, pillar faces).
+Things in front (tree, car) are not measured but they stay in front in the preview.
+
+---
+
+## 4. Area estimation (PS 5.5)
+
+### 4.1 Give a wall its size  `[ ]`
+**Do** step 4. On the **Walls** tab press **Add a wall** and move its four numbered corners onto the corners of the wall in
+the photo. On the **Scale** tab choose **I know the wall's width and height** and type them. Save.
+**You should see** the result on the **Results** tab: wall, window and door areas with a **± percentage** next to each, and
+a "Whole house" total. Windows and doors are cut out of the wall around them.
+
+### 4.2 The other ways to give the scale  `[ ]`
+**Do** try **Mark a length across** (drag a line over something you know the length of), then **Use my door outline as the ruler**
+(it assumes a standard 3 x 7 ft door and says so).
+**You should see** a wider ± for these methods than for typed width and height, and a note on the door method that a wider
+or taller door than standard gives a wrong area.
+
+### 4.3 Sanity warnings  `[ ]`
+**Do** type an impossible height (for example 40 ft on a one-storey house).
+**You should see** a warning ("a wall is taller than the number of storeys allows", or similar). It warns, it does not stop you.
+
+### 4.4 The sides  `[ ]`
+**Do** on the **Sides** tab choose, for a side with no photo, **Same as another side** or **I will type its size**.
+**You should see** the whole-house total grow, and each unmeasured side explained. Nothing is dropped silently.
+
+---
+
+## 5. Does it measure a real house correctly? (the accuracy test)
+
+This is the test that matters most for costing. It has so far been checked on one public-domain photo of an American
+bungalow (areas within about 5 to 7 percent when the typed numbers were right), never on an Indian house.
+
+1. At a house, tape-measure: the width and height of one flat wall, the width and height of one window, and the height of the
+   door. Write them down.
+2. Photograph that wall from across the road, straight on, not at a steep angle, the whole wall in the frame.
+3. In the app: upload, outline the wall, one window and the door, add the wall, choose **I know the wall's width and height**
+   and type the tape-measured numbers.
+4. Compare on the **Results** tab: the window area against width x height from your tape.
+
+| | Tape measure | App | Difference |
+|---|---|---|---|
+| Wall area | | | |
+| Window area | | | |
+| Door area | | | |
+
+**You should see** the window and door areas within the ± the app shows (about 6 percent with typed width and height). If you
+type a wrong height, or use the standard-door ruler on a door that is not standard, expect a larger error: the ± covers the
+method, not a wrong number you typed. Send me the table, especially if the difference is larger than the ±.
+
+---
+
+## 6. Materials and designs (PS 5.3, PS 2B)
+
+### 6.1 Apply materials to parts  `[ ]`
+**Do** step 5. The photo shows your parts; click the wall and choose a **paint** and a **colour**. Click another part (the lower
+part, a railing, a pillar) and give it stone cladding, tiles, texture finish, a metal or glass railing, or panels.
+**You should see** the part tinted on the photo, and a "What to buy" card.
+
+### 6.2 Advice on the choices  `[ ]`  *(PS 2B: "which material suits their structure")*
+**Do** with the climate set to "Near the sea" and 3 storeys (step 1), choose a mild-steel railing, an aluminium composite panel,
+and heavy stone cladding.
+**You should see** short plain warnings ("Mild steel rusts near the sea... stainless steel is the better choice", "needs a
+fire-rated core", "heavy: make sure the wall can carry it"), and suggestions for better choices on each part. The picker lists
+materials best-suited first and says why.
+
+### 6.3 Several designs  `[ ]`  *(PS 5.3: "previewing multiple combinations, switching between designs")*
+**Do** **Copy this design**, rename it, change two materials. Switch with the **Design in use** list at the top.
+**You should see** two designs, each with its own materials, preview and cost.
+
+---
+
+## 7. The redesigned picture (PS 5.4)
+
+### 7.1 Make the preview  `[ ]`
+**Do** step 6, press **Make preview**.
+**You should see** your own photo with the new materials on the outlined parts. Windows, doors, trees and cars are not painted.
+The building's shape is unchanged.
+
+### 7.2 Compare with the original  `[ ]`
+**Do** drag the slider; switch to **Side by side**; change **Light comes from**.
+**You should see** the original and the new one in the same frame. Judge honestly: does the paint look like paint on *this*
+wall, with its shading and its marks kept? Does the stone or tile look believable? Tell me what looks wrong; this is the part
+where "realistic" is a matter of your eye.
+
+### 7.3 Out of date  `[ ]`
+**Do** change a colour in step 5, then look at steps 6 and 7.
+**You should see** "Preview needs updating" / "Out of date". **Update preview** makes a fresh one.
+
+---
+
+## 8. Quantities, costs and the report (PS 5.6, 5.7, 5.8)
+
+### 8.1 Quantities  `[ ]`
+**Do** step 5 "What to buy", and the lines on step 7.
+**You should see** for paint: litres and packs (for example "2 x 4 L + 1 x 1 L = 9 L"), including the waste. Tiles in whole
+boxes, cladding in square metres, railings in running length. **How this was worked out** shows the sum.
+Check one by hand: wall area x coats / coverage per litre x (1 + waste).
+
+### 8.2 The estimate  `[ ]`
+**Do** step 7, **Work out the estimate**.
+**You should see** the most likely total, a **low to high** range, "Advisory estimate, not a quotation", a split by category
+(material, labour per category, extras, GST), a **cost per sq ft**, and a line for every material you can open to see its formula.
+
+### 8.3 Change a rate  `[ ]`  *(PS 5.7: "modify material rates, view recalculated costs")*
+**Do** in **Rates you can change**, change the paint price per litre. Wait a moment.
+**You should see** the total change and the line say "Your own rate". **Reset** puts the catalogue rate back.
+
+### 8.4 Compare designs  `[ ]`
+**Do** scroll to **Compare designs**.
+**You should see** both designs side by side by category, the cheapest marked.
+
+### 8.5 The report  `[ ]`
+**Do** step 8, **Make a report**, then **Download PDF** and open it.
+**You should see** a PDF with: your original photo, the redesigned picture, numbered parts, measurements with their ±, the
+materials chosen, the quantities, the cost breakdown, the rates used (which are yours, which are sample), the assumptions, the
+advice notes ("Notes on your choices"), and a blank notes page. Read it as a contractor would: could you discuss a job from it?
+A second report keeps the first in the list.
+
+---
+
+## 9. The rest of the problem statement
+
+### 9.1 Re-editing and saving (PS 6)  `[ ]`
+**Do** close the browser, open the app again, sign in, open the project; change something in an early step.
+**You should see** all your work as you left it. Later steps say they are out of date instead of silently showing old numbers.
+
+### 9.2 More than one user (PS 6)  `[ ]`
+**Do** in a second browser, register another account and make a project. Try to open the first account's project by pasting
+its address.
+**You should see** the second account has its own empty list and cannot see or open the first one's projects.
+
+### 9.3 The AI limits (administrator only)  `[ ]`
+**Do** open **Settings** and lower the daily limit for photo checks.
+**You should see** it save ("Saved. Changes apply within 30 seconds"), and photos over the limit become "Automatic check
+delayed" with **Check again** available later. Someone who is not an administrator sees "Administrators only" instead.
+
+### 9.4 Usable by non-technical people (PS 6)  `[ ]`
+**Do** ask someone who has never seen it to make a preview and an estimate of their own house with no help from you. Watch,
+do not explain.
+**You should see** where they hesitate: that is where the wording or layout is wrong. Note it.
+
+### 9.5 On a phone  `[ ]`
+**Do** open the app on a phone; upload a photo taken with the phone's camera ("Take a photo"), outline a part with your finger,
+and go through to the preview.
+**You should see** no sideways scrolling, the steps usable with a thumb, and outlining with touch working (pinch to zoom, drag
+handles, press and hold a handle to remove it).
+
+### 9.6 Speed (PS 6)  `[ ]`
+**You should see** upload, preview and report each finish in well under a minute on your computer. Note any that take longer.
+
+### 9.7 Rough handling  `[ ]`
+**Do** try: an empty project name; a very long name; a name with strange characters; two tabs open on one project and saving in
+both; pressing the browser Back button in the middle of drawing; losing the connection (switch off Wi-Fi) and saving.
+**You should see** a clear message each time and no lost work or blank white page. The app should say what to do, never show
+a code or a technical error.
+
+---
+
+## 10. Problem statement checklist
+
+| Problem statement | Where tested | Built? |
+|---|---|---|
+| 5.1 Upload exterior photos; reject poor input; guide the user | 2.3, 2.4, 2.5 | Yes. Rejecting non-house photos needs the real check (1.2) |
+| 5.2 Identify walls, windows, balconies, pillars, parapets, gates, roof edges; review and adjust | 3.1 to 3.4 | **Partly**: you outline them (with click-and-box help); no automatic detection of everything yet |
+| 5.3 Material catalogue; different materials on different parts; several designs | 6.1 to 6.3 | Yes (sample catalogue) |
+| 5.4 Redesigned view of the user's own house; original structure kept; compare | 7.1 to 7.3 | Yes, drawn by code (not generated by an AI image model) |
+| 5.5 Area estimation | 4.1 to 4.4, part 5 | Yes, with ± bands; accuracy checked on one US house so far |
+| 5.6 Quantities, waste, coverage | 8.1 | Yes |
+| 5.7 Cost: material, labour, category totals, grand total; edit rates | 8.2 to 8.4 | Yes, with sample rates and GST |
+| 5.8 Downloadable report | 8.5 | Yes (PDF) |
+| 6 Non-technical users, reasonable speed, re-editing, several users | 9.1, 9.2, 9.4 to 9.6 | Yes; not load-tested |
+| 7 Residential low-rise, exterior only, advisory estimates | 2.4, 8.2 | Yes |
+| 8 No drawings, no special equipment, photos as the main input | part 5 | Yes: a tape is only needed to check it |
+| 9 Architecture, workflow, prototype, how estimation works, limitations | `docs/architecture.md`, `docs/user-workflow.md`, `docs/estimation-method.md` | Written; `docs/limitations.md` is still to write |
+
+---
+
+## 11. What to send back
+
+For each test, tick it or write what happened. For anything that went wrong, send me:
+
+- the test number and what you did,
+- what you expected and what you saw (a screenshot helps),
+- the time, so I can find it in the logs (`make logs` shows them).
+
+Also send: the accuracy table from part 5, your honest verdict on the preview (7.2), and the places where your
+non-technical tester hesitated (9.4). When you are satisfied, the next step is the Mac hosting set-up (docker compose
+files and a setup guide), which has not been started.
+
+## 12. If something goes wrong
+
+| Problem | Try |
+|---|---|
+| The page does not open | `docker compose ps` should list `web`, `api`, `worker`, `db`, `s3` as running; `make up` again |
+| A photo stays "being checked" | `docker compose restart worker`, then **Check again** |
+| "Outline with help" is unavailable | `make segmenter`, wait for it to finish starting |
+| "Automatic check delayed" | The daily limit or the 20-second spacing: wait and press **Check again** |
+| A preview or report never finishes | `docker compose logs worker`; then `docker compose restart worker` |
+| You want a clean start | `docker compose down -v` (this deletes all accounts, projects and photos), then `make up` |
+
+An optional extra: `infra/rehearse.sh up` starts the same application the way it would run on a server (behind Caddy, at
+http://localhost:8088, with its own empty data). It is useful if you want to be sure that version behaves like the one above.
