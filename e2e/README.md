@@ -11,6 +11,7 @@ E2E_PHOTO=/path/to/house.jpg npm run desktop
 E2E_PHOTO=/path/to/house.jpg npm run phone     # 390 px wide screen with touch
 E2E_PHOTO=/path/to/house.jpg npm run materials # steps 5 to 8 end to end: material, preview, estimate, report
 E2E_PHOTO=/path/to/house.jpg npm run phone-steps # steps 5 to 8 on a phone
+E2E_PHOTOS="a.jpg=accept,b.jpg=reject" npm run real-vision # what the screen says for each photo, with the configured check model
 ```
 
 - `E2E_PHOTO`: a house photo of at least 720 x 1000 pixels (not kept in the repo).

@@ -29,7 +29,16 @@ step('project open')
 
 await page.getByRole('button', { name: /2\. Upload photos/ }).click()
 await page.getByLabel('Choose photos').setInputFiles(photo)
-await page.getByText('Looks good').waitFor({ timeout: 30000 })
+const usable = page.getByText(/^(Looks good|Usable, with notes)$/)
+const delayed = page.getByText('Automatic check delayed')
+await usable.or(delayed).first().waitFor({ timeout: 60000 })
+for (let tries = 0; tries < 3 && (await delayed.count()) > 0; tries++) {
+  step('the automatic check was delayed (rate limit): using "Check again"')
+  await page.waitForTimeout(30000)
+  await page.getByRole('button', { name: 'Check again' }).click()
+  await usable.or(delayed).first().waitFor({ timeout: 60000 })
+}
+await usable.first().waitFor({ timeout: 5000 })
 step('photo uploaded and accepted')
 await page.screenshot({ path: 'shots/shot-upload.png' })
 
