@@ -5,10 +5,12 @@ import {
   boundingBox,
   doorOnWall,
   frameCorners,
+  frameIsGuess,
   isValidFrame,
   newFramesForWalls,
   orderCorners,
   pointInPolygon,
+  wallBody,
   wallsWithoutFrame,
 } from './frames'
 import type { Point } from './geometry'
@@ -29,16 +31,34 @@ describe('frameCorners', () => {
     expect(frameCorners(counterClockwise)).toEqual([[150, 200], [850, 190], [860, 900], [140, 910]])
   })
 
-  it('takes the extreme points of an outline with more than four points', () => {
-    // a wall with a notch in the top edge and a rounded bottom right: the four extremes make the frame
-    const outline: Point[] = [[100, 100], [300, 100], [320, 140], [500, 100], [520, 700], [480, 760], [90, 720]]
-    const corners = frameCorners(outline)
-    expect(corners).toHaveLength(4)
-    expect(corners[0]).toEqual([100, 100]) // top left: the smallest x + y
-    expect(corners[1]).toEqual([500, 100]) // top right: the largest x - y
-    expect(corners[2]).toEqual([480, 760]) // bottom right: the largest x + y
-    expect(corners[3]).toEqual([90, 720]) // bottom left: the smallest x - y
+  // a wall with a roof peak above it and steps below it, as a person (or the finder) outlines it
+  const withRoofAndSteps: Point[] = [[100, 300], [500, 100], [900, 300], [900, 800], [600, 800], [500, 900], [400, 800], [100, 800]]
+
+  it('leaves the roof peak and the steps out of the frame of an outline that includes them', () => {
+    const corners = frameCorners(withRoofAndSteps)
     expect(isValidFrame(corners)).toBe(true)
+    const [tl, tr, br, bl] = corners
+    // the top is where the roof has widened to the eaves, not the peak at y = 100
+    expect(tl[1]).toBeGreaterThan(260)
+    expect(tl[1]).toBeLessThan(320)
+    // the bottom is the wall's base, not the point of the steps at y = 900
+    expect(bl[1]).toBeGreaterThan(780)
+    expect(bl[1]).toBeLessThan(820)
+    // the sides are the wall's sides
+    expect(tl[0]).toBeLessThan(150)
+    expect(tr[0]).toBeGreaterThan(850)
+    expect(bl[0]).toBeCloseTo(100, -1)
+    expect(br[0]).toBeCloseTo(900, -1)
+  })
+
+  it('finds the body of the wall, and nothing in a shape that is all point', () => {
+    expect(wallBody(withRoofAndSteps)).not.toBeNull()
+    expect(wallBody([[0, 0], [100, 0], [50, 100]])).toBeNull() // a triangle has no body
+  })
+
+  it('knows when a frame is only a guess', () => {
+    expect(frameIsGuess([[0, 0], [1, 0], [1, 1], [0, 1]])).toBe(false)
+    expect(frameIsGuess(withRoofAndSteps)).toBe(true)
   })
 
   it('falls back to the box around the outline when the extremes do not make a proper shape', () => {

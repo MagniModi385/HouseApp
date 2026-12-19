@@ -1,0 +1,28 @@
+// Finds the parts on a photo, saves, and opens Measure: a picture of where the wall corners were put.
+import { chromium } from 'playwright-core'
+const base = process.env.E2E_BASE ?? 'http://localhost:5173'
+const photo = process.env.E2E_PHOTO
+const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? 'chrome', headless: true })
+const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } })
+await page.goto(`${base}/register`)
+await page.getByLabel('Your name').fill('Frame Check')
+await page.getByLabel('E-mail').fill(`frame${Date.now()}@example.com`)
+await page.getByLabel('Password').fill('correct horse battery')
+await page.getByRole('button', { name: 'Create account' }).click()
+await page.getByLabel('New project name').fill('Frame check')
+await page.getByRole('button', { name: 'Create project' }).click()
+await page.getByRole('link', { name: 'Frame check' }).click()
+await page.getByRole('button', { name: /Next: Upload photos/ }).click()
+await page.getByLabel('Choose photos').setInputFiles(photo)
+await page.getByText(/^(Looks good|Usable, with notes)$/).first().waitFor({ timeout: 60000 })
+await page.getByRole('button', { name: /Next: Outline the parts/ }).click()
+await page.getByRole('button', { name: 'Find the parts for me' }).click()
+await page.getByText(/We found \d+ parts?/).waitFor({ timeout: 180000 })
+await page.getByRole('button', { name: 'Add the ticked parts' }).click()
+await page.getByRole('button', { name: 'Save', exact: true }).click()
+await page.getByText('Your wall is saved').waitFor()
+await page.getByRole('button', { name: /Next: Measure/ }).click()
+await page.getByText('Check the four corners').waitFor()
+await page.waitForTimeout(800)
+await page.screenshot({ path: process.argv[2] ?? 'measure-frame.png' })
+await browser.close()

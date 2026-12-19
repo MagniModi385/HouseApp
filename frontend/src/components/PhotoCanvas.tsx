@@ -244,7 +244,10 @@ export function PhotoCanvas(props: Props) {
           {image && <KImage image={image} width={imageWidth} height={imageHeight} name="photo" />}
 
           {/* outlines */}
-          {ordered.map((region) => {
+          {ordered
+            // measuring is about the wall frame: the wall's own outline would be a second shape for the same wall
+            .filter((region) => !(mode === 'measure' && region.label === 'wall'))
+            .map((region) => {
             const info = labelInfo(region.label)
             const selected = region.id === selectedRegionId
             const closed = region.geometry_type === 'polygon'

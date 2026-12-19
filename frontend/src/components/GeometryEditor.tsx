@@ -22,7 +22,7 @@ import {
 import { newFramesForWalls } from '../lib/frames'
 import { regionsToAdd, shapeOf } from '../lib/foundParts'
 import { distance, labelInfo, minPoints, type Point } from '../lib/geometry'
-import { Button, EmptyState, Skeleton, type SaveStateValue } from '../ui'
+import { Button, EmptyState, Notice, Skeleton, type SaveStateValue } from '../ui'
 import { SplitWorkspace, useReportSaveState, WorkspaceContext } from '../workspace'
 import { MeasurePanel } from './measure/MeasurePanel'
 import { AssistCard } from './outline/AssistCard'
@@ -400,8 +400,8 @@ function EditorBody({
             ? 'The dashed outlines are suggestions. Nothing is added until you press Add the ticked parts.'
             : 'Choose a part, then click around it on the photo. Drag the white dots to fine-tune a shape.'
           : plane
-            ? 'Drag the corners if they are not on the corners of the wall.'
-            : 'Outline a wall in step 3 and its frame appears here.'}
+            ? 'Wall corners: drag the four dots to the four corners of the wall, where it meets the ground and the roof line.'
+            : 'Outline a wall in step 3 and its corners appear here.'}
       </p>
     </div>
   )
@@ -475,6 +475,21 @@ function EditorBody({
   )
 
   const measurePanel = (
+    <>
+      {editor.framesGuessed && planes.length > 0 && (
+        <Notice
+          tone="warn"
+          title="Check the four corners"
+          action={
+            <Button size="sm" onClick={editor.confirmFrames}>
+              The corners look right
+            </Button>
+          }
+        >
+          We placed the corners from the shape of your wall, which also holds the roof or the steps. Make sure each dot sits on
+          a real corner of the wall, then type its size.
+        </Notice>
+      )}
     <MeasurePanel
       project={project}
       planes={planes}
@@ -493,6 +508,7 @@ function EditorBody({
       onVersion={(version) => dispatch({ type: 'setVersion', version })}
       onReload={() => void editor.reload()}
     />
+    </>
   )
 
   return (

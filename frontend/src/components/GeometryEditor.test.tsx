@@ -575,7 +575,7 @@ describe('Measure step', () => {
     expect(screen.queryByRole('button', { name: 'Add a wall' })).toBeNull()
     expect(screen.getByText('How big is the wall?')).toBeInTheDocument()
     expect(screen.getByLabelText('Height (ft)')).toBeInTheDocument()
-    expect(screen.getByText('Drag the corners if they are not on the corners of the wall.')).toBeInTheDocument()
+    expect(screen.getByText('Wall corners: drag the four dots to the four corners of the wall, where it meets the ground and the roof line.')).toBeInTheDocument()
     expect(await screen.findByText('All changes saved')).toBeInTheDocument()
     const stage = Konva.stages[Konva.stages.length - 1]
     await waitFor(() => expect(stage.find('Circle').filter((c) => c.draggable())).toHaveLength(4)) // the four corner handles
@@ -597,17 +597,34 @@ describe('Measure step', () => {
     expect(body.planes[0].calibration.height_m).toBeCloseTo(6.0, 1)
   })
 
-  it('makes the frame of an outline with more than four points from its extreme corners', async () => {
-    const outline = [[100, 100], [300, 100], [320, 140], [500, 100], [520, 700], [480, 760], [90, 720]]
+  it('makes the frame of an outline that also holds a roof and steps from the wall body, and says it is a guess', async () => {
+    // a wall with a roof peak above it (y 100) and steps below it (y 900): the wall itself is y 300 to 800
+    const outline = [[100, 300], [500, 100], [900, 300], [900, 800], [600, 800], [500, 900], [400, 800], [100, 800]]
     const { calls } = setup({ ...planesPut, ...regionsPut }, { regions: [region({ points: outline })] })
     fireEvent.change(await open(), { target: { value: '20' } })
+    expect(screen.getByText('Check the four corners')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Height (ft)'), { target: { value: '15' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(calls.some((c) => c.path === '/images/i1/planes' && c.method === 'PUT')).toBe(true))
     const planes = (calls.find((c) => c.path === '/images/i1/planes' && c.method === 'PUT')!.body as { planes: { corners: number[][] }[] }).planes
     expect(planes).toHaveLength(1)
-    expect(planes[0].corners).toEqual([[100, 100], [500, 100], [480, 760], [90, 720]])
+    const [tl, tr, br, bl] = planes[0].corners
+    expect(tl[1]).toBeGreaterThan(260) // the eaves, not the peak
+    expect(tl[1]).toBeLessThan(320)
+    expect(bl[1]).toBeGreaterThan(780) // the wall's base, not the point of the steps
+    expect(bl[1]).toBeLessThan(820)
+    expect(tl[0]).toBeLessThan(150)
+    expect(tr[0]).toBeGreaterThan(850)
+    expect(br[0]).toBeCloseTo(900, -1)
+    fireEvent.click(screen.getByRole('button', { name: 'The corners look right' }))
+    expect(screen.queryByText('Check the four corners')).toBeNull()
+  })
+
+  it('does not call a frame a guess when the wall was outlined with four corners', async () => {
+    setup({ ...planesPut, ...regionsPut }, { regions: [region({ points: [[100, 100], [500, 100], [500, 400], [100, 400]] })] })
+    await open()
+    expect(screen.queryByText('Check the four corners')).toBeNull()
   })
 
   it('makes one frame for each wall outline, named Wall 1 and Wall 2, and leaves a frame the person already has alone', async () => {

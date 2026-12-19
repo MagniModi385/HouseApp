@@ -179,8 +179,9 @@ faces). Things in front are not measured but stay in front in the preview.
 ## 4. Area estimation (PS 5.5)
 
 ### 4.1 Give the wall its size  `[ ]`
-**Do** step 4. The wall you outlined already has its frame on the photo (the app makes it from your outline: you do not place anything).
-Check that the four corner dots sit on the corners of the wall; drag them if not. Type the wall's **Width** and **Height**.
+**Do** step 4. The app has already put the **wall corners** on the photo (four dots joined by a dashed line, made from the wall you outlined, with the roof
+and steps left out; the wall outline itself is hidden here so you only see one shape). If the wall also held a roof or steps, a yellow note says the
+corners are a guess: check that each dot sits on a real corner of the wall, drag any that does not, then press **The corners look right**. Type the wall's **Width** and **Height**.
 Press **Save**.
 **You should see** "What we measured": wall, window and door areas, square feet first, each with "about 6% either way", and
 "Windows and doors are taken off the walls". **Next** opens.

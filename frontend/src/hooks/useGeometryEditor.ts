@@ -10,7 +10,7 @@ import {
   type EditorRegion,
   type EditorState,
 } from '../lib/editorState'
-import { newFramesForWalls } from '../lib/frames'
+import { frameIsGuess, newFramesForWalls, wallsWithoutFrame } from '../lib/frames'
 import { showErrorToast } from '../lib/toastError'
 
 /**
@@ -25,6 +25,8 @@ export function useGeometryEditor(imageId: string | null, onSaved?: () => void, 
   const [loading, setLoading] = useState(imageId !== null)
   const [saving, setSaving] = useState(false)
   const [reloads, setReloads] = useState(0)
+  // the wall frames were placed from the shape of an outline with more than four corners: a guess
+  const [framesGuessed, setFramesGuessed] = useState(false)
 
   useEffect(() => {
     if (!imageId) return
@@ -41,7 +43,10 @@ export function useGeometryEditor(imageId: string | null, onSaved?: () => void, 
           })
           // a wall frame for every wall outline that has none (the Measure step), as how the work starts
           const made = frameSide === false ? [] : newFramesForWalls(regions.regions, planes.planes, frameSide)
-          if (made.length > 0) dispatch({ type: 'adoptFrames', planes: made })
+          if (made.length > 0) {
+            dispatch({ type: 'adoptFrames', planes: made })
+            setFramesGuessed(wallsWithoutFrame(regions.regions, planes.planes).some((wall) => frameIsGuess(wall.points)))
+          }
         }
       } catch (error) {
         if (current) showErrorToast(errorCode(error))
@@ -94,5 +99,7 @@ export function useGeometryEditor(imageId: string | null, onSaved?: () => void, 
     [imageId, onSaved, reload],
   )
 
-  return { state, dispatch, loading, saving, save, reload }
+  const confirmFrames = useCallback(() => setFramesGuessed(false), [])
+
+  return { state, dispatch, loading, saving, save, reload, framesGuessed, confirmFrames }
 }
