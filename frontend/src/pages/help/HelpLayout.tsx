@@ -8,12 +8,12 @@ const TABS = [
   { to: '/help/limitations', label: 'Limitations', end: false },
 ]
 
-/** The frame of the three Help pages: a short title and links between them. Open to everyone, signed in or not. */
+/** The frame of the three Read me pages (Guide, Sample photos, Limitations): a short title and links between them. Open to everyone, signed in or not. */
 export function HelpLayout() {
-  useDocumentTitle('Help')
+  useDocumentTitle('Read me')
   return (
     <Container className="py-6 sm:py-8">
-      <nav aria-label="Help" className="mb-6 flex flex-wrap gap-2 border-b border-line pb-3">
+      <nav aria-label="Read me" className="mb-6 flex flex-wrap gap-2 border-b border-line pb-3">
         {TABS.map((tab) => (
           <NavLink
             key={tab.to}

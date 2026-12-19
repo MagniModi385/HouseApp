@@ -9,6 +9,8 @@
 #   infra/mac/setup.sh public       make the site reachable from the internet through ngrok and print the link
 #                                   (needs ngrok signed in on this Mac; `start --public` does it after starting)
 #   infra/mac/setup.sh unpublic     close the ngrok tunnel
+#   infra/mac/setup.sh autostart on|off|status
+#                                   on: a login item that runs start-houseapp.sh --public every time this Mac user logs in
 #   infra/mac/setup.sh status       what is running and where to open it
 #   infra/mac/setup.sh update       rebuild from the files in this folder and switch to the new build
 #   infra/mac/setup.sh rollback     go back to the build before this one
@@ -176,22 +178,75 @@ open_tunnel() {
   [ -n "$ngrok" ] || die "ngrok is not installed on this Mac (download it from ngrok.com into ~/houseproject/bin)"
   local url; url="$(tunnel_url)"
   if [ -z "$url" ]; then
-    local domain args port
+    local domain args port attempt
     port="$(grep '^HTTP_PORT=' "$APP_DIR/.env" | cut -d= -f2)"
     domain="$(grep '^NGROK_DOMAIN=' "$APP_DIR/.env" 2>/dev/null | cut -d= -f2 || true)"
     args=(http "127.0.0.1:$port" --log=stdout)
     [ -n "$domain" ] && args+=("--url=$domain")
     mkdir -p "$run"
-    nohup "$ngrok" "${args[@]}" > "$run/ngrok.log" 2>&1 &
-    for _ in $(seq 1 30); do sleep 1; url="$(tunnel_url)"; [ -n "$url" ] && break; done
+    # right after a login the network may not be up yet: try a few times before giving up
+    for attempt in 1 2 3 4 5 6; do
+      pkill -x ngrok 2>/dev/null || true
+      nohup "$ngrok" "${args[@]}" > "$run/ngrok.log" 2>&1 &
+      for _ in $(seq 1 30); do sleep 1; url="$(tunnel_url)"; [ -n "$url" ] && break; done
+      [ -n "$url" ] && break
+      echo "the tunnel did not open (attempt $attempt of 6), trying again ..."
+      sleep 10
+    done
   fi
   [ -n "$url" ] || die "the ngrok tunnel did not open: see $run/ngrok.log"
+  # the link changes every time (unless a domain is reserved): keep the latest where it is easy to find
+  printf '%s\n' "$url" > "$run/public-link.txt"
   echo
   echo "PUBLIC LINK (anyone with it can open the site): $url"
 }
 
+# a login item (a user LaunchAgent) that starts everything, and the public link, when this Mac user logs in
+AUTOSTART_LABEL="com.houseapp.autostart"
+AUTOSTART_PLIST="$HOME/Library/LaunchAgents/$AUTOSTART_LABEL.plist"
+
+autostart() {
+  local action="${1:-status}"
+  local starter; starter="$(cd "$repo/.." && pwd)/start-houseapp.sh"
+  case "$action" in
+    on)
+      [ -x "$starter" ] || cp "$repo/infra/mac/start-houseapp.sh" "$starter" && chmod +x "$starter"
+      mkdir -p "$HOME/Library/LaunchAgents" "$run"
+      cat > "$AUTOSTART_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$AUTOSTART_LABEL</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/bash</string><string>$starter</string><string>--public</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <!-- the tunnel is started by this job and must go on running after the job ends -->
+  <key>AbandonProcessGroup</key><true/>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin</string>
+  </dict>
+  <key>StandardOutPath</key><string>$run/autostart.log</string>
+  <key>StandardErrorPath</key><string>$run/autostart.log</string>
+</dict></plist>
+PLIST
+      launchctl bootout "gui/$(id -u)/$AUTOSTART_LABEL" 2>/dev/null || true
+      launchctl bootstrap "gui/$(id -u)" "$AUTOSTART_PLIST" 2>/dev/null || launchctl load "$AUTOSTART_PLIST"
+      echo "auto-start is ON: every login runs  bash $starter --public  (log: $run/autostart.log)"
+      echo "the link of the day is written to $run/public-link.txt" ;;
+    off)
+      launchctl bootout "gui/$(id -u)/$AUTOSTART_LABEL" 2>/dev/null || launchctl unload "$AUTOSTART_PLIST" 2>/dev/null || true
+      rm -f "$AUTOSTART_PLIST"; echo "auto-start is OFF" ;;
+    status)
+      if [ -f "$AUTOSTART_PLIST" ]; then echo "auto-start is ON ($AUTOSTART_PLIST)"; else echo "auto-start is OFF"; fi
+      [ -f "$run/public-link.txt" ] && echo "last public link: $(cat "$run/public-link.txt")" || true
+      [ -f "$run/autostart.log" ] && { echo "--- last lines of the log"; tail -5 "$run/autostart.log"; } || true ;;
+    *) die "usage: setup.sh autostart on|off|status" ;;
+  esac
+}
+
 cmd="${1:-help}"; shift || true
-case "$cmd" in start|help|unpublic) ;; *) ensure_docker ;; esac
+case "$cmd" in start|help|unpublic|autostart) ;; *) ensure_docker ;; esac
 case "$cmd" in
   start)
     ensure_docker open
@@ -208,7 +263,8 @@ case "$cmd" in
     status
     case " $* " in *" --public "*) open_tunnel ;; *) [ -z "$(tunnel_url)" ] || echo "public link: $(tunnel_url)" ;; esac ;;
   public) open_tunnel ;;
-  unpublic) pkill -f "ngrok http" 2>/dev/null && echo "the public link is closed" || echo "no tunnel was running" ;;
+  autostart) autostart "$@" ;;
+  unpublic) pkill -x ngrok 2>/dev/null && echo "the public link is closed" || echo "no tunnel was running" ;;
   up|update)
     prepare
     tag="$(new_tag)"

@@ -15,13 +15,20 @@ export function RegisterPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  // shown once something is typed in the second box, and again if the form is sent with a difference
+  const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (status === 'signedIn') return <Navigate to="/" replace />
 
+  const mismatch = (tried || confirm !== '') && confirm !== password
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    setTried(true)
+    if (confirm !== password) return // the message under the second box says what to fix
     setBusy(true)
     setError(null)
     try {
@@ -76,6 +83,15 @@ export function RegisterPage() {
             maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
+        <Field label="Confirm password" error={mismatch ? 'The two passwords are not the same.' : undefined}>
+          <PasswordInput
+            autoComplete="new-password"
+            required
+            maxLength={128}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
           />
         </Field>
         {copy && (

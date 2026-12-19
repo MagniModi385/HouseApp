@@ -1,6 +1,6 @@
 import { ChevronDown, LogOut, Settings } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
-import { Link, Route, Routes, useMatch, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useMatch, useNavigate } from 'react-router-dom'
 
 import { logout } from './api/auth'
 import { refreshSession } from './api/client'
@@ -80,7 +80,7 @@ function TopBar() {
             to="/help"
             className="flex min-h-11 items-center rounded-control px-3 text-body font-medium text-ink-soft hover:bg-canvas hover:text-ink sm:min-h-10"
           >
-            Help
+            Read me
           </Link>
         </nav>
         <div className="ml-auto">{user && <AccountMenu user={user} />}</div>
@@ -123,6 +123,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/readme" element={<Navigate to="/help" replace />} />
           <Route path="/help" element={<HelpLayout />}>
             <Route index element={<GuidePage />} />
             <Route path="photos" element={<SamplesPage />} />

@@ -5,7 +5,7 @@ import { Markdown } from '../../components/Markdown'
 import guide from '../../content/guide.md?raw'
 import { buttonClass } from '../../ui'
 
-export const WALKTHROUGH_VIDEO = '/media/record_v2.mp4'
+export const WALKTHROUGH_VIDEO = '/media/walkthrough.mp4'
 
 /** A recorded walk through the whole flow. The file is kept next to the server, not inside the app. */
 function Walkthrough() {

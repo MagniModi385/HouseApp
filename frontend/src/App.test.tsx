@@ -85,6 +85,7 @@ describe('App shell', () => {
     fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Alice' } })
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'alice@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'correct horse' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(await screen.findByRole('heading', { name: /your projects/i })).toBeInTheDocument()
@@ -93,6 +94,29 @@ describe('App shell', () => {
       password: 'correct horse',
       name: 'Alice',
     })
+  })
+
+  it('does not create an account when the two passwords differ, and says so', async () => {
+    const { calls } = mockApi({
+      'POST /auth/refresh': () => noSession,
+      'POST /auth/register': () => ({ status: 201, body: tokenResponse() }),
+    })
+    renderApp('/register')
+
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Alice' } })
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'alice@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'correct hoarse' } })
+    expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(screen.getByText('The two passwords are not the same.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true')
+    expect(calls.some((c) => c.path === '/auth/register')).toBe(false)
+
+    // fixing it takes the message away and lets the account be made
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'correct horse' } })
+    expect(screen.queryByText('The two passwords are not the same.')).toBeNull()
   })
 
   it('signs out and returns to the sign-in page', async () => {

@@ -13,7 +13,7 @@ download a report.
 
 ## Try it as a user
 
-The app has three **Help pages** that anyone can open (even before signing in), linked as **Help** in the top bar:
+The app has three **Read me pages** that anyone can open (even before signing in), linked as **Read me** in the top bar:
 
 | Page | Address | What is on it |
 |---|---|---|
@@ -22,8 +22,8 @@ The app has three **Help pages** that anyone can open (even before signing in), 
 | **Limitations** | `/help/limitations` | The models used and where they run, and what the application cannot do |
 
 The pages are written in `frontend/src/content/` (`guide.md`, `limitations.md`, `samples.ts`); the photos are in `frontend/public/samples/`.
-The walkthrough video (`record_v2.mp4`, about 450 MB) is **not in git**: it sits in a folder next to the server and is served at `/media/record_v2.mp4`
-(on the Mac set-up: `~/houseproject/run/media/`; elsewhere set `MEDIA_DIR`).
+The walkthrough video (`walkthrough.mp4`, about 450 MB) is **not in git**: it sits in a folder next to the server and is served at `/media/walkthrough.mp4`
+(on the Mac set-up: `~/houseproject/run/media/walkthrough.mp4`; elsewhere set `MEDIA_DIR`; to change the video, replace that file).
 
 The shortest test: register, create a project, upload `01-gokarna-two-storey.jpg` from the sample photos, press **Find the parts for me** in step 3, add the
 ticked parts and Save, type the wall's width and height in step 4, pick a paint in step 5, then Make preview, Work out the estimate and Make a report.

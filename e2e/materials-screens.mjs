@@ -95,7 +95,7 @@ async function session(name, contextOptions, tap) {
 
   await page.goto(`${base}/login`)
   await page.getByLabel('E-mail').fill(email)
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByRole('link', { name: 'Rao family house' }).click()
   await page.getByRole('button', { name: /5\. Choose materials/ }).waitFor()

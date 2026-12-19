@@ -24,7 +24,7 @@ Follow the steps in order the first time. A step does not open until the one bef
 - Phone held upright and level.
 - JPEG, PNG, WebP or HEIC. At least 640 x 480 pixels (larger is better). A project holds at most 24 photos.
 
-**The three Help pages**
+**The three Read me pages**
 
 The top bar links to three pages that explain the app. You can open them at any time while you test.
 
@@ -326,7 +326,7 @@ Any address that needs an account sends you to Login first, then back to where y
   - Numbers must be 0 or more, and whole numbers for the two counts. The server also caps them (budget up to 100000, calls per day up to 100000, jobs at the same time up to 50).
 - **Get there:** the account menu (your name, top right) then **Settings**. Other accounts see **Administrators only** with **Back to your projects**. The owner makes an account an administrator on the server (the `ADMIN_EMAILS` setting or the command line tool).
 
-### The three Help pages
+### The three Read me pages
 
 - **Guide** (`/help`): this document.
 - **Sample photos** (`/help/photos`): six house photos with a level (Easy, Medium, Hard), what to try with each, what to expect, and a download for each.
@@ -339,7 +339,7 @@ The file names are relative to `frontend/src/`.
 
 ### Everywhere
 
-- **Top bar** (`App.tsx`, `TopBar`): the **HouseApp** logo (back to your projects), **Projects**, the Help links, and the account menu. On a project it lines up with the wide workspace. A hidden "Skip to the main content" link is for keyboard users.
+- **Top bar** (`App.tsx`, `TopBar`): the **HouseApp** logo (back to your projects), **Projects**, the **Read me** link, and the account menu. On a project it lines up with the wide workspace. A hidden "Skip to the main content" link is for keyboard users.
 - **Account menu** (`App.tsx`, `AccountMenu`, `ui/Menu.tsx`): your initial and name. It opens **Settings** (administrators only) and **Sign out**.
 - **Toasts** (`components/ToastHost.tsx`, `store/uiStore.ts`, `lib/toastError.ts`): small messages at the bottom. Good news goes away after six seconds. A problem stays until you press **Dismiss notification**. Their wording comes from `i18n/errors.ts`.
 - **The save indicator** (`workspace/SaveStateIndicator.tsx`, `ui/SaveState.tsx`, `store/saveStateStore.ts`, `workspace/useSaveState.ts`): top right of the project header (on the Outline and Measure steps the same words sit beside the **Save** button instead). It says **All changes saved**, **Saving...**, **Not saved yet**, **Needs updating** or **Couldn't save**. Some steps replace the words (for example **Estimate needs updating**, **Making the report...**).

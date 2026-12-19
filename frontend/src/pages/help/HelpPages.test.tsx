@@ -8,13 +8,13 @@ import { renderApp } from '../../test/renderApp'
 
 resetAfterEachTest()
 
-describe('Help pages', () => {
-  it('open without signing in, and the top bar says Help', async () => {
+describe('Read me pages', () => {
+  it('open without signing in, and the top bar says Read me', async () => {
     mockApi({})
     renderApp('/help')
     expect(await screen.findByRole('heading', { name: 'Watch the walkthrough' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Help' })).toBeInTheDocument()
-    const tabs = within(screen.getByRole('navigation', { name: 'Help' }))
+    expect(screen.getByRole('link', { name: 'Read me' })).toBeInTheDocument()
+    const tabs = within(screen.getByRole('navigation', { name: 'Read me' }))
     expect(tabs.getByRole('link', { name: 'Guide' })).toHaveAttribute('aria-current', 'page')
     expect(tabs.getByRole('link', { name: 'Sample photos' })).toBeInTheDocument()
     expect(tabs.getByRole('link', { name: 'Limitations' })).toBeInTheDocument()
@@ -25,8 +25,8 @@ describe('Help pages', () => {
     const { container } = renderApp('/help')
     await screen.findByRole('heading', { name: 'Watch the walkthrough' })
     const source = container.querySelector('video source')
-    expect(source).toHaveAttribute('src', '/media/record_v2.mp4')
-    expect(screen.getByRole('link', { name: 'Download the video' })).toHaveAttribute('href', '/media/record_v2.mp4')
+    expect(source).toHaveAttribute('src', '/media/walkthrough.mp4')
+    expect(screen.getByRole('link', { name: 'Download the video' })).toHaveAttribute('href', '/media/walkthrough.mp4')
     fireEvent.error(container.querySelector('video')!)
     expect(await screen.findByText('The video is not on this server.')).toBeInTheDocument()
   })
@@ -65,7 +65,7 @@ describe('Help pages', () => {
   it('moves between the help pages without leaving the app', async () => {
     mockApi({})
     renderApp('/help')
-    const tabs = within(await screen.findByRole('navigation', { name: 'Help' }))
+    const tabs = within(await screen.findByRole('navigation', { name: 'Read me' }))
     fireEvent.click(tabs.getByRole('link', { name: 'Limitations' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Limitations' })).toBeInTheDocument()
     fireEvent.click(tabs.getByRole('link', { name: 'Sample photos' }))
