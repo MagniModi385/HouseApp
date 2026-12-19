@@ -1048,6 +1048,23 @@ describe('Measure step', () => {
       ])
     })
 
+    it('reloads the project afterwards, so the next steps save with the new version (not a stale one)', async () => {
+      const { calls } = setup(
+        {
+          'PATCH /projects/p1/sides/s2': () => ({ body: { ...sides[1], mode: 'excluded', project_version: 2 } }),
+          'PATCH /projects/p1/sides/s3': () => ({ body: { ...sides[2], mode: 'excluded', project_version: 3 } }),
+          'PATCH /projects/p1/sides/s4': () => ({ body: { ...sides[3], mode: 'excluded', project_version: 4 } }),
+        },
+        { regions: outlinedOnly },
+      )
+      await open()
+      const projectReads = () => calls.filter((c) => c.method === 'GET' && c.path === '/projects/p1').length
+      const before = projectReads()
+      fireEvent.click(await screen.findByRole('button', { name: 'Leave the other sides out' }))
+      await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(3))
+      await waitFor(() => expect(projectReads()).toBeGreaterThan(before))
+    })
+
     it('leaves the other sides out', async () => {
       const { calls } = setup(
         {

@@ -505,7 +505,11 @@ function EditorBody({
       onDeleteWall={(id) => dispatch({ type: 'deletePlane', id })}
       onStartMarking={startMarking}
       onCancelMarking={cancelDrawing}
-      onVersion={(version) => dispatch({ type: 'setVersion', version })}
+      onVersion={(version) => {
+        dispatch({ type: 'setVersion', version })
+        // the project's own version moved too: the steps after this one save with it
+        void queryClient.invalidateQueries({ queryKey: ['project', project.id] })
+      }}
       onReload={() => void editor.reload()}
     />
     </>
