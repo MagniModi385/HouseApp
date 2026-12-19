@@ -55,10 +55,10 @@ Register first (test 1.1), then `make create-admin EMAIL=you@example.com`. A **S
 
 ### 1.4 What to have ready
 
-- **3 to 5 photos of houses**, at least 720 x 1000 pixels (portrait or landscape), taken from across
+- **3 to 5 photos of houses**, ideally 1000 pixels or more on the long side (portrait or landscape; anything from 640 x 480 up is accepted), taken from across
   the road, in daylight, the whole house in the picture. Include: one plain front view of a bungalow or
   small house, one two-storey house, one with a balcony or railing, one with a tree or a car in front.
-- **Photos that should be refused:** a very blurry one, a very small one (under 720 pixels), a very dark
+- **Photos that should be refused:** a very blurry one, a very small one (under 640 x 480; one between 640 x 480 and about 1000 x 720 is kept with a note "The photo is small"), a very dark
   one, a living-room photo, a photo of a tall apartment block or a shop, a screenshot, a PDF renamed to `.jpg`.
 - A **second browser** (or a private window) and, if you can, a **phone** on the same network
   (open `http://<this computer's address>:5173`).

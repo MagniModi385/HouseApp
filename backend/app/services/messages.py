@@ -9,6 +9,7 @@ MESSAGES: dict[str, str] = {
     "UNSUPPORTED_FORMAT": "Use a JPEG, PNG, WebP or HEIC photo",
     "IMAGE_TOO_LARGE": "The image is too large to process",
     "RESOLUTION_TOO_LOW": "The photo is too small",
+    "SMALL_PHOTO": "The photo is small, so outlines will be less exact",
     "IMAGE_BLURRY": "The photo is blurry",
     "TOO_DARK": "The photo is too dark",
     "OVEREXPOSED": "The photo is too bright",

@@ -185,7 +185,11 @@ describe('Upload step', () => {
   it('shows why a photo was refused, in plain language', async () => {
     setup()
     vi.mocked(uploadImage).mockRejectedValue(
-      new ApiError(400, { error_code: 'RESOLUTION_TOO_LOW', message: 'small' }),
+      new ApiError(400, {
+        error_code: 'RESOLUTION_TOO_LOW',
+        message: 'small',
+        details: { width: 600, height: 400, min_long_side: 640, min_short_side: 480 },
+      }),
     )
     renderApp('/projects/p1')
     await openUploadStep()
@@ -193,8 +197,9 @@ describe('Upload step', () => {
     const file = new File(['x'], 'tiny.jpg', { type: 'image/jpeg' })
     fireEvent.change(screen.getByLabelText('Choose photos'), { target: { files: [file] } })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The photo is too small.')
-    expect(screen.getByRole('alert')).toHaveTextContent('Take it with the phone camera at full size.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The photo is only 600 × 400 pixels.')
+    expect(screen.getByRole('alert')).toHaveTextContent('The smallest we can use is 640 × 480.')
+    expect(screen.getByRole('alert')).toHaveTextContent('WhatsApp')
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })

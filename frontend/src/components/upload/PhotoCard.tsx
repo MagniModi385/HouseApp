@@ -2,7 +2,7 @@ import { CircleCheck, CircleX, Clock, LoaderCircle, RefreshCw, Trash, TriangleEx
 import type { ReactNode } from 'react'
 
 import { SIDE_NAMES, type ImageItem, type SideName } from '../../api/images'
-import { getErrorCopy } from '../../i18n/errors'
+import { getErrorCopy, type ErrorDetails } from '../../i18n/errors'
 import { SIDE_SHORT } from '../../lib/sides'
 import { Badge, Button, Notice, SegmentedControl, Skeleton } from '../../ui'
 import { STATUS_LABELS, STATUS_TONES } from './uploadStatus'
@@ -97,14 +97,16 @@ export function UploadingCard({
   name,
   progress,
   error,
+  details,
   onDismiss,
 }: {
   name: string
   progress: number
   error: string | null
+  details?: ErrorDetails
   onDismiss: () => void
 }) {
-  const copy = error ? getErrorCopy(error) : null
+  const copy = error ? getErrorCopy(error, details) : null
   const percent = Math.round(progress * 100)
   return (
     <li className="overflow-hidden rounded-card border border-line bg-surface p-4">

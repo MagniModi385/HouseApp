@@ -114,7 +114,7 @@ def test_upload_needs_a_signed_in_owner(client, register):
 @pytest.mark.parametrize(
     ("data", "code"),
     [
-        (make_jpeg(640, 480), "RESOLUTION_TOO_LOW"),
+        (make_jpeg(600, 400), "RESOLUTION_TOO_LOW"),
         (make_jpeg(kind="blurry"), "IMAGE_BLURRY"),
         (b"just some text, not a photo", "UNSUPPORTED_FORMAT"),
         (b"\xff\xd8\xff" + b"0" * (15 * 1024 * 1024), "FILE_TOO_LARGE"),

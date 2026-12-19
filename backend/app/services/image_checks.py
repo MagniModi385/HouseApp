@@ -21,8 +21,12 @@ except ImportError:  # pragma: no cover - the dependency is declared
     pillow_heif = None
 
 MAX_PIXELS = 60_000_000
-MIN_SHORT_SIDE = 720
-MIN_LONG_SIDE = 1000
+# The least we can work with (pixels). Below the comfortable size a photo is kept with a note:
+# the app never makes a photo bigger (that adds no detail), it only works at 2048 px or less.
+MIN_SHORT_SIDE = 480
+MIN_LONG_SIDE = 640
+COMFORT_SHORT_SIDE = 720
+COMFORT_LONG_SIDE = 1000
 # Starting values; ADR-006 records the calibration on real photos.
 BLUR_REJECT_BELOW = 60.0
 BLUR_WARN_BELOW = 120.0
@@ -40,10 +44,11 @@ HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"
 class ImageRejected(Exception):
     """The upload can't be used; `code` is a plan Appendix A code."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, details: dict | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.details = details
 
 
 @dataclass
@@ -157,9 +162,21 @@ def process_upload(data: bytes, max_bytes: int = 15 * 1024 * 1024) -> ProcessedI
     img = _to_rgb(img)
     width, height = img.size
     if min(width, height) < MIN_SHORT_SIDE or max(width, height) < MIN_LONG_SIDE:
-        raise ImageRejected("RESOLUTION_TOO_LOW", "The photo is too small")
+        raise ImageRejected(
+            "RESOLUTION_TOO_LOW",
+            f"The photo is only {width} x {height} pixels; the smallest we can use is "
+            f"{MIN_LONG_SIDE} x {MIN_SHORT_SIDE}",
+            {
+                "width": width,
+                "height": height,
+                "min_long_side": MIN_LONG_SIDE,
+                "min_short_side": MIN_SHORT_SIDE,
+            },
+        )
 
     warnings: list[str] = []
+    if min(width, height) < COMFORT_SHORT_SIDE or max(width, height) < COMFORT_LONG_SIDE:
+        warnings.append("SMALL_PHOTO")
 
     gray_img = img.convert("L")
     gray_img.thumbnail((BLUR_CHECK_LONG_SIDE, BLUR_CHECK_LONG_SIDE), Image.Resampling.BILINEAR)

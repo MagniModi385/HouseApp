@@ -135,9 +135,24 @@ def test_an_enormous_image_is_refused_before_it_is_decoded():
     assert _rejected(_png_header_only(9000, 7000)) == "IMAGE_TOO_LARGE"
 
 
-def test_tiny_photos_are_rejected():
-    assert _rejected(make_jpeg(640, 480)) == "RESOLUTION_TOO_LOW"
-    assert _rejected(make_jpeg(700, 1200)) == "RESOLUTION_TOO_LOW"  # short side under 720
+def test_tiny_photos_are_rejected_and_the_answer_says_how_small_and_how_small_is_ok():
+    assert _rejected(make_jpeg(600, 400)) == "RESOLUTION_TOO_LOW"  # short side under 480
+    with pytest.raises(ImageRejected) as error:
+        process_upload(make_jpeg(600, 400))
+    assert error.value.details == {
+        "width": 600,
+        "height": 400,
+        "min_long_side": 640,
+        "min_short_side": 480,
+    }
+    assert "600 x 400" in error.value.message and "640 x 480" in error.value.message
+
+
+def test_a_small_but_usable_photo_is_kept_with_a_note_and_not_enlarged():
+    result = process_upload(make_jpeg(640, 480))
+    assert "SMALL_PHOTO" in result.warnings
+    assert (result.width, result.height) == (640, 480)
+    assert "SMALL_PHOTO" not in process_upload(make_jpeg(1200, 900)).warnings
 
 
 def test_portrait_photos_are_not_penalised():

@@ -21,7 +21,11 @@ export const errorCopy: Record<string, ErrorCopy> = {
   },
   RESOLUTION_TOO_LOW: {
     message: 'The photo is too small.',
-    fix: 'Take it with the phone camera at full size.',
+    fix: 'Photos sent on WhatsApp or screenshots are often this small. Use the original from your phone\'s camera or gallery.',
+  },
+  SMALL_PHOTO: {
+    message: 'The photo is small.',
+    fix: 'It can be used, but the outlines will be less exact. A photo straight from the phone camera works best.',
   },
   IMAGE_BLURRY: {
     message: 'The photo is blurry.',
@@ -189,6 +193,21 @@ const fallbackCopy: ErrorCopy = {
   message: 'Something went wrong. Please try again.',
 }
 
-export function getErrorCopy(code: string): ErrorCopy {
-  return errorCopy[code] ?? fallbackCopy
+/** The numbers an error may carry (the server sends them in `details`). */
+export type ErrorDetails = Record<string, unknown> | null | undefined
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+export function getErrorCopy(code: string, details?: ErrorDetails): ErrorCopy {
+  const copy = errorCopy[code] ?? fallbackCopy
+  if (code === 'RESOLUTION_TOO_LOW' && details) {
+    const { width, height, min_long_side: long, min_short_side: short } = details
+    if (isNumber(width) && isNumber(height) && isNumber(long) && isNumber(short)) {
+      return {
+        message: `The photo is only ${width} × ${height} pixels.`,
+        fix: `The smallest we can use is ${long} × ${short}. ${copy.fix ?? ''}`.trim(),
+      }
+    }
+  }
+  return copy
 }

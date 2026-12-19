@@ -92,7 +92,7 @@ def upload_image(
     try:
         processed = image_checks.process_upload(data, settings.max_upload_bytes)
     except ImageRejected as exc:
-        raise AppError(400, exc.code, exc.message) from exc
+        raise AppError(400, exc.code, exc.message, exc.details) from exc
 
     warnings = list(processed.warnings)
     others = list(db.execute(select(Image.phash).where(Image.project_id == project.id)).scalars())

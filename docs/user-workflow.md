@@ -20,9 +20,11 @@ peeling, bare brick) and whether areas are shown in square feet or square metres
 ### What the app does with a photo
 
 1. **Local checks, at once** (no AI): the file type is read from its contents (JPEG, PNG,
-   WebP, HEIC), the picture must be at least 720 pixels on the short side and 1000 on the
-   long side (portrait or landscape), not blurry, and not larger than 15 MB. A photo that
-   fails is refused straight away with a reason and a tip. Dark, washed-out, slightly blurry
+   WebP, HEIC), the picture must be at least 480 pixels on the short side and 640 on the
+   long side (portrait or landscape), not blurry, and not larger than 15 MB. Below 720 x 1000 it
+   is kept with the note "The photo is small" (the outlines will be less exact). A photo is never
+   made bigger: that adds no detail. A photo that fails is refused straight away, saying how big
+   it is and how big it must be, with a tip (photos sent by WhatsApp and screenshots are often too small). Dark, washed-out, slightly blurry
    or repeated photos are kept with a note.
 2. **Clean-up:** the photo is turned upright, and all hidden information, including the
    location, is removed from every stored copy. Three copies are kept: the full-size photo, a

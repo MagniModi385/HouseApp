@@ -12,7 +12,7 @@ import {
   type ImageItem,
   type SideName,
 } from '../api/images'
-import { errorCode } from '../lib/apiError'
+import { errorCode, errorDetails } from '../lib/apiError'
 import { prepareImage } from '../lib/prepareImage'
 import { SIDE_LABELS, SIDE_SHORT } from '../lib/sides'
 import { showErrorToast } from '../lib/toastError'
@@ -26,6 +26,7 @@ interface InFlight {
   name: string
   progress: number
   error: string | null
+  details?: Record<string, unknown> | null
 }
 
 export function UploadStep({ projectId }: { projectId: string }) {
@@ -76,7 +77,7 @@ export function UploadStep({ projectId }: { projectId: string }) {
       setInFlight((items) => items.filter((item) => item.key !== key))
       void refresh()
     } catch (error) {
-      update({ error: errorCode(error) })
+      update({ error: errorCode(error), details: errorDetails(error) })
     }
   }
 
@@ -152,6 +153,7 @@ export function UploadStep({ projectId }: { projectId: string }) {
                 name={item.name}
                 progress={item.progress}
                 error={item.error}
+                details={item.details}
                 onDismiss={() => setInFlight((items) => items.filter((i) => i.key !== item.key))}
               />
             ))}
