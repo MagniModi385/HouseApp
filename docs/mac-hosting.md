@@ -53,9 +53,12 @@ projects on the Mac are not touched. Folder layout on the Mac:
 - **The page is plain http**, because there is no domain name. That is fine on a home network. It means the sign-in
   cookie is not the "secure only" kind (`COOKIE_SECURE=false`), and the app avoids browser features that only exist on
   https pages (an id generator needed a fallback for this).
-- **Photo check.** The set-up uses the stand-in that accepts every photo. For the real check, add the Groq lines shown in
-  the comment of `~/houseproject/run/app/.env` (including your key) and run `setup.sh update`. Do not copy the key
-  anywhere else.
+- **Photo check.** `setup.sh up` starts with the stand-in that accepts every photo. On this Mac the real check (Groq) is on:
+  the lines are in `~/houseproject/run/app/.env` (root-only file), with the owner's key copied from the development machine. To change
+  it, edit that file and run `setup.sh update`. Use test photos only on the free tier.
+- **Awake.** This Mac is a laptop that sleeps after one minute by default. A user-level login item
+  (`~/Library/LaunchAgents/com.houseapp.caffeinate.plist`, runs `caffeinate -s`) keeps it awake while plugged in; leave the lid open. Remove it with
+  `launchctl unload ~/Library/LaunchAgents/com.houseapp.caffeinate.plist` and delete the file.
 - **Memory.** Docker Desktop has 8 GB by default (of 16 GB); everything above ran in that with the part finder in use (the
   segmentation container is capped at 6 GB). The first start after an update downloads about 3 GB of models once (kept in the
   `houseapp_mac_segmenter_cache` volume) and "Find the parts for me" appears when they are loaded (a minute or two, longer the first time).
