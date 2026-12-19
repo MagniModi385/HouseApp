@@ -52,6 +52,7 @@ interface Props {
 }
 
 const LONG_PRESS_MS = 600
+const EDGE_ROOM = 16 // px of margin around the photo
 const MIN_HEIGHT = 280
 const MAX_HEIGHT = 640
 
@@ -97,8 +98,9 @@ export function PhotoCanvas(props: Props) {
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
   const press = useRef<number | null>(null)
 
-  const height = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, (width * imageHeight) / imageWidth))
-  const fitScale = Math.min(width / imageWidth, height / imageHeight)
+  // a little room around the photo, so a corner dot on the very edge of the picture can still be grabbed
+  const height = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, ((width - 2 * EDGE_ROOM) * imageHeight) / imageWidth + 2 * EDGE_ROOM))
+  const fitScale = Math.min((width - 2 * EDGE_ROOM) / imageWidth, (height - 2 * EDGE_ROOM) / imageHeight)
   const fitView = {
     scale: fitScale,
     x: (width - imageWidth * fitScale) / 2,
