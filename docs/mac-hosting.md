@@ -32,10 +32,31 @@ projects on the Mac are not touched. Folder layout on the Mac:
 4. Open the address from another computer. Register an account; make yourself an administrator with
    `infra/mac/setup.sh admin you@example.com`.
 
+## How it runs on the Mac (in short)
+
+- **Docker Desktop** runs six containers in one project called `houseapp-mac`: `caddy` (serves the web app on port 8088 and sends `/api` to the API),
+  `api` and `worker` (the same backend image), `db` (PostgreSQL 16), `s3` (RustFS, the photo and render storage on port 9100) and
+  `segmenter` (SAM 2.1 and the part finder: OWLv2, Grounding DINO, Mask2Former). Everything restarts by itself after a reboot because
+  the containers are set to `restart: unless-stopped`, provided Docker Desktop starts at login.
+- The **models run on the Mac's CPU inside the `segmenter` container** (about 20 s a photo). They are downloaded once into the volume
+  `houseapp_mac_segmenter_cache`. Only the photo check goes to the internet (Groq).
+- Settings and secrets live in `~/houseproject/run/app/.env`; the walkthrough video is in `~/houseproject/run/media/` and is served at `/media/`.
+- A login item keeps the Mac awake while plugged in (see below).
+
+## One command to bring everything up
+
+```bash
+bash ~/houseproject/start-houseapp.sh
+```
+
+It opens Docker Desktop if it is not running, starts every container (nothing is rebuilt), waits until the models are loaded, keeps the Mac awake
+and prints the address. Use it after a restart of the Mac. `infra/mac/setup.sh update` is for a new version of the code, and `infra/mac/setup.sh down` stops it all.
+
 ## Everyday commands (run in `~/houseproject/HouseApp`)
 
 | Command | What it does |
 |---|---|
+| `infra/mac/setup.sh start` | bring everything up again without rebuilding (same as the start script) |
 | `infra/mac/setup.sh status` | what is running, which build, the address |
 | `infra/mac/setup.sh update` | rebuild from the files in the folder and switch to the new build; if the new build does not become healthy it returns to the old one by itself |
 | `infra/mac/setup.sh rollback` | go back to the previous build |

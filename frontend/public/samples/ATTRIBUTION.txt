@@ -1,0 +1,22 @@
+Sample photos for testing HouseApp. Resized to at most 2000 pixels on the long side (nothing else changed).
+
+01-gokarna-two-storey.jpg
+  "A Majestic House in Gokarna" by Deepak Patil, CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:A_Majestic_House_in_Gokarna_-_panoramio.jpg
+02-coronado-bungalow.jpg
+  Heilman Villas, 1060 Seventh Street, Coronado, California: Historic American Buildings Survey (US National Park Service),
+  public domain. https://commons.wikimedia.org/wiki/File:NORTHEAST_FRONT_-_Heilman_Villas,_Bungalow,_1060_Seventh_Street,_Coronado,_San_Diego_County,_CA_HABS_CAL,37-CORO,3D-1.tif
+03-kalpakanchery-two-storey.jpg
+  "A house in Kalpakanchery" by Kambliyil, CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:A_house_in_Kalpakanchery.jpg
+04-malappuram-stone-house.jpg
+  "A home in Malappuram, Kerala" by Sidheeq, CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:A_home_in_Malappuram,_Kerala.jpg
+05-veranda-bungalow.jpg
+  "Edward Brennen's Bungalow, later Sub-Collector's Bungalow" by Premnath.T.Murkoth, CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:7-Edward_Brennen%27s_Bunglow._Later_Sub.collectors_Bunglow.jpg
+06-house-among-trees.jpg
+  Photo by Radhakrishnan kundukattil, CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:9605965058_radhakrishnan_pazhayannur_(6).jpg
+
+Licences: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ , CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/

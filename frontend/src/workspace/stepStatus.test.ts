@@ -106,6 +106,8 @@ describe('step statuses', () => {
   it('a photo that can be used finishes step 2; one being checked does not worry anyone', () => {
     expect(computeStepStatuses({ images: [photo('accepted_with_warnings')] }).upload.state).toBe('done')
     expect(computeStepStatuses({ images: [photo('checking')] }).upload.state).toBe('todo')
+    // a delayed check does not hold the person up: they can carry on and press Check again later
+    expect(computeStepStatuses({ images: [photo('check_pending')] }).upload.state).toBe('done')
   })
 
   it('photos that were all turned away need attention', () => {

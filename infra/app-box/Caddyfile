@@ -30,6 +30,12 @@
 		reverse_proxy api:8000
 	}
 
+	# files kept next to the server, not inside the app: the walkthrough video of the Help page
+	handle_path /media/* {
+		root * /srv-media
+		file_server
+	}
+
 	# the web app; any other address shows the app (it has its own routes)
 	handle {
 		root * /srv

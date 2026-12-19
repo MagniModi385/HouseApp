@@ -11,6 +11,27 @@ download a report.
 - Architecture: `docs/architecture.md`
 - Decisions (ADRs): `docs/decisions/`
 
+## Try it as a user
+
+The app has three **Help pages** that anyone can open (even before signing in), linked as **Help** in the top bar:
+
+| Page | Address | What is on it |
+|---|---|---|
+| **Guide** | `/help` | The recorded walkthrough video, how to test the whole flow in eight steps, a description of every page and every part of the screen |
+| **Sample photos** | `/help/photos` | Six real house photos (easy to hard) to download and try, with what to expect from each and their credits |
+| **Limitations** | `/help/limitations` | The models used and where they run, and what the application cannot do |
+
+The pages are written in `frontend/src/content/` (`guide.md`, `limitations.md`, `samples.ts`); the photos are in `frontend/public/samples/`.
+The walkthrough video (`record_v2.mp4`, about 450 MB) is **not in git**: it sits in a folder next to the server and is served at `/media/record_v2.mp4`
+(on the Mac set-up: `~/houseproject/run/media/`; elsewhere set `MEDIA_DIR`).
+
+The shortest test: register, create a project, upload `01-gokarna-two-storey.jpg` from the sample photos, press **Find the parts for me** in step 3, add the
+ticked parts and Save, type the wall's width and height in step 4, pick a paint in step 5, then Make preview, Work out the estimate and Make a report.
+A step does not open until the one before it is complete. The test script for the owner is `docs/testing-guide.md`.
+
+Hosting on a Mac at home (Docker, with the models running locally): `docs/mac-hosting.md`. After a restart of the Mac, `bash ~/houseproject/start-houseapp.sh`
+brings everything back.
+
 ## Stack
 
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 16
@@ -92,7 +113,7 @@ frontend/      React SPA
 spikes/        Phase 0 throwaway experiments (measurement, segmentation, edit, vision)
 fixtures/      Test photos and ground truth (blocked on owner input)
 docs/          Problem statement, plan, progress, ADRs, architecture
-infra/         Deployment artifacts (Phase 13)
+infra/         Deployment: app machine, segmenter machine, Mac at home (infra/mac), local rehearsal
 ```
 
 ## Conventions

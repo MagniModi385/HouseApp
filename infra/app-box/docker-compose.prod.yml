@@ -34,6 +34,8 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+      # /media/<file> on the site (the Help page's video): a folder of files next to the server, read-only
+      - ${MEDIA_DIR:-./media}:/srv-media:ro
     depends_on:
       api:
         condition: service_healthy

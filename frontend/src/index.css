@@ -105,3 +105,94 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Documents written in Markdown and shown inside the app (the Help pages). */
+@layer components {
+  .doc {
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    overflow-wrap: anywhere;
+  }
+  .doc > * + * {
+    margin-top: 0.85rem;
+  }
+  .doc h1 {
+    font-size: var(--text-display);
+    line-height: var(--text-display--line-height);
+    font-weight: 700;
+  }
+  .doc h2 {
+    margin-top: 2.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-line);
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+    font-weight: 650;
+  }
+  .doc h3 {
+    margin-top: 1.5rem;
+    font-size: var(--text-heading);
+    line-height: var(--text-heading--line-height);
+    font-weight: 650;
+  }
+  .doc h4 {
+    margin-top: 1.25rem;
+    font-weight: 600;
+  }
+  .doc ul,
+  .doc ol {
+    padding-left: 1.4rem;
+  }
+  .doc ul {
+    list-style: disc;
+  }
+  .doc ol {
+    list-style: decimal;
+  }
+  .doc li + li {
+    margin-top: 0.3rem;
+  }
+  .doc a {
+    color: var(--color-brand-strong);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .doc code {
+    border-radius: 0.3rem;
+    background: var(--color-canvas);
+    border: 1px solid var(--color-line);
+    padding: 0.05rem 0.3rem;
+    font-size: 0.875em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .doc blockquote {
+    border-left: 3px solid var(--color-brand);
+    background: var(--color-brand-tint);
+    padding: 0.6rem 0.9rem;
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  }
+  .doc table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .doc th,
+  .doc td {
+    border: 1px solid var(--color-line-strong);
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .doc th {
+    background: var(--color-canvas);
+    font-weight: 600;
+  }
+  .doc hr {
+    border: 0;
+    border-top: 1px solid var(--color-line);
+  }
+}

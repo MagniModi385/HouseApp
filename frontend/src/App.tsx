@@ -8,6 +8,10 @@ import { RequireAdmin, RequireAuth } from './components/RequireAuth'
 import { ToastHost } from './components/ToastHost'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
+import { GuidePage } from './pages/help/GuidePage'
+import { HelpLayout } from './pages/help/HelpLayout'
+import { LimitationsPage } from './pages/help/LimitationsPage'
+import { SamplesPage } from './pages/help/SamplesPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProjectPage } from './pages/ProjectPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -63,16 +67,22 @@ function TopBar() {
           <BrandMark />
           <span>HouseApp</span>
         </Link>
-        {user && (
-          <nav aria-label="Main" className="flex items-center">
+        <nav aria-label="Main" className="flex items-center">
+          {user && (
             <Link
               to="/"
               className="flex min-h-11 items-center rounded-control px-3 text-body font-medium text-ink-soft hover:bg-canvas hover:text-ink sm:min-h-10"
             >
               Projects
             </Link>
-          </nav>
-        )}
+          )}
+          <Link
+            to="/help"
+            className="flex min-h-11 items-center rounded-control px-3 text-body font-medium text-ink-soft hover:bg-canvas hover:text-ink sm:min-h-10"
+          >
+            Help
+          </Link>
+        </nav>
         <div className="ml-auto">{user && <AccountMenu user={user} />}</div>
       </Container>
     </header>
@@ -113,6 +123,11 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/help" element={<HelpLayout />}>
+            <Route index element={<GuidePage />} />
+            <Route path="photos" element={<SamplesPage />} />
+            <Route path="limitations" element={<LimitationsPage />} />
+          </Route>
           <Route
             path="/"
             element={

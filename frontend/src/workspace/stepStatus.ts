@@ -52,7 +52,9 @@ export function stateWords(state: StepState, reason?: string): string {
   return ''
 }
 
-const USABLE = ['accepted', 'accepted_with_warnings']
+// A photo whose automatic check was delayed (the service is busy or over its limit) can still be worked on:
+// the person carries on and presses Check again later. Only a refusal, or a check still running, holds step 2.
+const USABLE = ['accepted', 'accepted_with_warnings', 'check_pending']
 
 export const usablePhotos = (images: ImageItem[]) => images.filter((i) => USABLE.includes(i.status))
 
@@ -117,7 +119,7 @@ export function computeStepStatuses(input: StepInputs): Record<StepId, StepStatu
   // 2. Photos
   if (images) {
     if (usable) status.upload = { state: 'done' }
-    else if (images.some((i) => i.status === 'checking' || i.status === 'check_pending')) {
+    else if (images.some((i) => i.status === 'checking')) {
       status.upload = { state: 'todo', needs: 'Wait for the photo check to finish.' }
     } else if (images.length > 0) {
       status.upload = {

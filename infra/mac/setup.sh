@@ -4,6 +4,8 @@
 # never touches other Docker projects on the machine.
 #
 #   infra/mac/setup.sh up           build the images and start everything (first run: 10 to 20 minutes)
+#   infra/mac/setup.sh start        bring everything up again WITHOUT rebuilding (opens Docker Desktop if needed, waits until the
+#                                   models are loaded, prints the address). Use this after a restart of the Mac.
 #   infra/mac/setup.sh status       what is running and where to open it
 #   infra/mac/setup.sh update       rebuild from the files in this folder and switch to the new build
 #   infra/mac/setup.sh rollback     go back to the build before this one
@@ -25,7 +27,20 @@ say() { printf '\n== %s\n' "$*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 command -v docker >/dev/null || die "Docker is not installed (Docker Desktop)"
-docker info >/dev/null 2>&1 || die "Docker Desktop is not running: open it and wait until it says it is running"
+
+# Docker Desktop must be running. `start` opens it by itself and waits; the other commands only say so.
+ensure_docker() {
+  if docker info >/dev/null 2>&1; then return 0; fi
+  if [ "${1:-}" = "open" ]; then
+    echo "opening Docker Desktop ..."
+    open -a Docker 2>/dev/null || die "could not open Docker Desktop"
+    for _ in $(seq 1 60); do
+      sleep 5
+      docker info >/dev/null 2>&1 && return 0
+    done
+  fi
+  die "Docker Desktop is not running: open it and wait until it says it is running"
+}
 
 lan_ip() {
   if [ -n "${HOST_IP:-}" ]; then echo "$HOST_IP"; return; fi
@@ -79,6 +94,8 @@ prepare() {
     } > "$APP_DIR/.env"
   fi
   # the address can change (DHCP): keep the links to the photo storage in step with it
+  mkdir -p "$run/media"
+  set_env MEDIA_DIR "$run/media"
   local ip; ip="$(lan_ip)"
   set_env SITE_ADDRESS "http://$ip"
   set_env S3_PUBLIC_ENDPOINT_URL "http://$ip:$(grep '^S3_PORT=' "$APP_DIR/.env" | cut -d= -f2)"
@@ -116,8 +133,42 @@ dcm() {
   TAG="$tag" docker compose -f "$APP_DIR/docker-compose.prod.yml" -f "$APP_DIR/docker-compose.mac.yml" --env-file "$APP_DIR/.env" "$@"
 }
 
+# the part finder loads its models in the background after the service starts: wait for it
+wait_for_models() {
+  local tag; tag="$(cat "$APP_DIR/state/current_tag" 2>/dev/null || echo none)"
+  echo "waiting for the models to load (the first start after an update downloads them: a few minutes) ..."
+  for _ in $(seq 1 90); do
+    local state
+    state="$(dcm exec -T segmenter python -c "import urllib.request,json; print(json.load(urllib.request.urlopen('http://127.0.0.1:8800/health', timeout=4)).get('finder'))" 2>/dev/null || true)"
+    if [ "$state" = "ready" ]; then echo "models ready: Find the parts for me and Outline with help are on"; return 0; fi
+    sleep 5
+  done
+  echo "the models are still loading: Find the parts for me will appear when they are (check: setup.sh logs segmenter)"
+  : "$tag"
+}
+
+# keep the Mac awake while it is plugged in (a login item, user level); loaded now if it is not
+ensure_awake() {
+  local plist="$HOME/Library/LaunchAgents/com.houseapp.caffeinate.plist"
+  if [ -f "$plist" ] && ! launchctl list 2>/dev/null | grep -q com.houseapp.caffeinate; then launchctl load "$plist" 2>/dev/null || true; fi
+}
+
 cmd="${1:-help}"; shift || true
+case "$cmd" in start|help) ;; *) ensure_docker ;; esac
 case "$cmd" in
+  start)
+    ensure_docker open
+    [ -f "$APP_DIR/state/current_tag" ] || die "nothing has been built yet: run  infra/mac/setup.sh up  first"
+    prepare
+    ensure_awake
+    say "starting every service (the images are already built)"
+    dcm up -d --remove-orphans
+    for _ in $(seq 1 40); do
+      curl -sf --max-time 5 "http://127.0.0.1:$(grep '^HTTP_PORT=' "$APP_DIR/.env" | cut -d= -f2)/ready" >/dev/null 2>&1 && break
+      sleep 3
+    done
+    wait_for_models
+    status ;;
   up|update)
     prepare
     tag="$(new_tag)"
