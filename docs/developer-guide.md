@@ -1,4 +1,4 @@
-# HouseApp developer guide
+# Rennovate developer guide
 
 Written 2026-12-19 for a developer who has never seen the project. It was checked against the code in the working tree on that date
 (including the Mac auto-start command, the confirm-password field and the "Read me" tab). Where a number or a name can go
@@ -27,7 +27,7 @@ stale, the file that is the source of truth is named: trust that file over this 
 
 ## 1. What this is
 
-HouseApp is a pre-construction planning assistant for homeowners (problem statement:
+Rennovate is a pre-construction planning assistant for homeowners (problem statement:
 [AI-Based Exterior House Renovation & Cost Estimation System.md](AI-Based%20Exterior%20House%20Renovation%20%26%20Cost%20Estimation%20System.md)).
 A user uploads photos of a house exterior, has the building parts (walls, windows, doors, balconies, railings...) outlined on the photo, gets
 their areas measured, picks materials for each part, sees a preview of the redesigned house, gets quantities and a transparent cost estimate

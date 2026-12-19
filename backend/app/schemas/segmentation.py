@@ -43,6 +43,8 @@ class FoundPartOut(BaseModel):
     score: float
     confidence: str  # "likely" or "check"
     note: str | None = None
+    # "polygon" (a closed shape) or "polyline" (an open line: railings and roof edges)
+    geometry_type: str = "polygon"
 
 
 class FindPartsOut(BaseModel):

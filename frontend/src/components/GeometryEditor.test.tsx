@@ -106,6 +106,9 @@ async function openStep(name: RegExp) {
 /** A part button of step 3 ("Wall", "Window", "Door"). */
 const part = (name: string) =>
   within(screen.getByRole('group', { name: 'What do you want to outline?' })).getByRole('button', { name })
+/** A button of the second row (balcony, pillar, gate, railing, roof edge, parapet). */
+const secondPart = (name: string) =>
+  within(screen.getByRole('group', { name: 'Other parts of the house' })).getByRole('button', { name })
 /** A button of the "More parts" group. */
 const morePart = (name: string) =>
   within(screen.getByRole('group', { name: 'More parts to outline' })).getByRole('button', { name })
@@ -141,7 +144,7 @@ describe('Outline step', () => {
     expect(within(todo).queryByText(/ready to go on/)).toBeNull()
   })
 
-  it('has three big part buttons, with the other parts folded away in "More parts"', async () => {
+  it('has three big part buttons, a row for the other parts of the house, and the rare ones folded away in "More parts"', async () => {
     setup()
     renderApp('/projects/p1')
     await openStep(/3\. Outline the parts/)
@@ -151,17 +154,22 @@ describe('Outline step', () => {
     expect(within(main).getAllByRole('button').map((b) => b.textContent)).toEqual(['Wall', 'Window', 'Door'])
     expect(screen.queryByLabelText('Part to outline')).toBeNull() // the old dropdown is gone
 
+    const second = screen.getByRole('group', { name: 'Other parts of the house' })
+    expect(second.closest('details')).toBeNull() // visible, not folded away
+    expect(within(second).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Balcony',
+      'Pillar or column',
+      'Gate',
+      'Railing',
+      'Roof edge',
+      'Parapet',
+    ])
+
     const more = screen.getByRole('group', { name: 'More parts to outline' })
     expect(more.closest('details')).not.toHaveAttribute('open')
     expect(within(more).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Part of a wall',
-      'Gate',
-      'Balcony',
-      'Parapet',
       'Compound wall',
-      'Pillar',
-      'Railing',
-      'Roof edge',
       'Tree, car or pole in front',
     ])
   })
@@ -185,10 +193,49 @@ describe('Outline step', () => {
     expect(screen.getByText('Drawing: door')).toBeInTheDocument()
     expect(part('Door')).toHaveAttribute('aria-pressed', 'true')
 
-    fireEvent.click(morePart('Railing'))
+    fireEvent.click(secondPart('Railing'))
     expect(screen.getByText('Drawing: railing')).toBeInTheDocument()
-    expect(morePart('Railing')).toHaveAttribute('aria-pressed', 'true')
+    expect(secondPart('Railing')).toHaveAttribute('aria-pressed', 'true')
     expect(part('Door')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('arms a part from the second row and from More parts, and the options of every kind are under More options', async () => {
+    setup()
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+    await screen.findByText(/no outlines yet/i)
+    fireEvent.click(secondPart('Pillar or column'))
+    expect(screen.getByText('Drawing: pillar')).toBeInTheDocument()
+    fireEvent.click(secondPart('Gate'))
+    expect(screen.getByText('Drawing: gate')).toBeInTheDocument()
+    fireEvent.click(morePart('Compound wall'))
+    expect(screen.getByText('Drawing: compound wall')).toBeInTheDocument()
+    expect(morePart('Compound wall')).toHaveAttribute('aria-pressed', 'true')
+    expect(secondPart('Gate')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('shows the options of a gate, a balcony, a parapet and a roof edge for the selected outline', async () => {
+    setup(
+      {},
+      {
+        regions: [
+          region({ id: 'g', label: 'gate', attributes: { treat_as_opening: true } }),
+          region({ id: 'b', label: 'balcony', attributes: { soffit_depth_m: 0 } }),
+          region({ id: 'pa', label: 'parapet', attributes: { both_sides: false } }),
+          region({ id: 're', label: 'roof_edge', geometry_type: 'polyline', points: [[10, 10], [200, 10]], attributes: { fascia_height_m: 0.3 } }),
+        ],
+      },
+    )
+    renderApp('/projects/p1')
+    await openStep(/3\. Outline the parts/)
+    await pickOutline('Gate')
+    expect(await screen.findByLabelText('Cut it out of the wall area')).toBeInTheDocument()
+    await pickOutline('Balcony')
+    expect(await screen.findByLabelText(/Depth of the underside/)).toBeInTheDocument()
+    await pickOutline('Parapet')
+    expect(await screen.findByLabelText('Count both sides')).toBeInTheDocument()
+    await pickOutline('Roof edge')
+    expect(await screen.findByLabelText(/Height of the edge board/)).toBeInTheDocument()
   })
 
   it('draws a new outline by clicking around it, and goes back to selecting when it is finished', async () => {
@@ -925,7 +972,8 @@ describe('Measure step', () => {
       expect(within(panel).getByText('86 sq ft')).toBeInTheDocument()
       expect(within(panel).getByText('Doors')).toBeInTheDocument()
       expect(within(panel).getByText('None outlined')).toBeInTheDocument() // no door
-      expect(within(panel).getByText(/Also counted: Pillar 2, Railing 1/)).toBeInTheDocument()
+      expect(within(panel).getByText('Pillars (2)')).toBeInTheDocument()
+      expect(within(panel).getByText('Railings (1)')).toBeInTheDocument()
       expect(within(panel).queryByText(/±/)).toBeNull() // no plus-minus signs
       expect(within(panel).queryByRole('table')).toBeNull()
     })
@@ -1256,7 +1304,7 @@ describe('Outline with help', () => {
     setup(status(true))
     const button = await open()
     await waitFor(() => expect(button).toBeEnabled())
-    fireEvent.click(morePart('Railing'))
+    fireEvent.click(secondPart('Railing'))
     expect(screen.getByRole('button', { name: 'Outline with help' })).toBeDisabled()
     expect(screen.getByText(/Railings and roof edges are drawn by hand/)).toBeInTheDocument()
   })

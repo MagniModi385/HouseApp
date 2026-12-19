@@ -2,7 +2,7 @@ import { House } from 'lucide-react'
 
 import { cn } from './cn'
 
-/** The HouseApp logo: a house on a solid blue square. */
+/** The product's logo (the name is in `brand.ts`): a house on a solid blue square. */
 export function BrandMark({ className, large }: { className?: string; large?: boolean }) {
   return (
     <span

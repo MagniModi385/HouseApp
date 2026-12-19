@@ -63,7 +63,17 @@ def status(_: CurrentUser, segmenter: SegmenterDep) -> SegmentationStatus:
 
 
 # the kinds of part the finder may suggest: all are outline kinds the editor knows
-FINDABLE = {"wall", "window", "door", "balcony", "pillar", "railing"}
+FINDABLE = {
+    "wall",
+    "window",
+    "door",
+    "balcony",
+    "pillar",
+    "railing",
+    "gate",
+    "parapet",
+    "roof_edge",
+}
 
 
 @router.post("/images/{image_id}/find-parts", response_model=FindPartsOut)
@@ -87,8 +97,16 @@ def find_parts(image: OwnedImage, segmenter: SegmenterDep, storage: StorageDep) 
         if part.label not in FINDABLE:
             continue
         try:
-            clipped = _clip_to_photo(part.polygon, image.width, image.height)
-            points = geo.clean_outline("polygon", clipped, image.width, image.height)
+            if part.geometry == "polyline":
+                # a line that runs a little past the edge of the photo is pulled back to it
+                line = [
+                    [min(max(float(x), 0.0), image.width), min(max(float(y), 0.0), image.height)]
+                    for x, y in part.polygon
+                ]
+                points = geo.clean_outline("polyline", line, image.width, image.height)
+            else:
+                clipped = _clip_to_photo(part.polygon, image.width, image.height)
+                points = geo.clean_outline("polygon", clipped, image.width, image.height)
         except m.GeometryError:
             continue
         parts.append(
@@ -98,6 +116,7 @@ def find_parts(image: OwnedImage, segmenter: SegmenterDep, storage: StorageDep) 
                 score=part.score,
                 confidence="likely" if part.confidence == "likely" else "check",
                 note=part.note,
+                geometry_type=part.geometry,
             )
         )
     return FindPartsOut(parts=parts, seconds=found.seconds, engine=found.engine)

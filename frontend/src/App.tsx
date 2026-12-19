@@ -3,10 +3,11 @@ import { useEffect, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useMatch, useNavigate } from 'react-router-dom'
 
 import { logout } from './api/auth'
+import { BRAND } from './brand'
 import { refreshSession } from './api/client'
 import { RequireAdmin, RequireAuth } from './components/RequireAuth'
 import { ToastHost } from './components/ToastHost'
-import { DashboardPage } from './pages/DashboardPage'
+import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { GuidePage } from './pages/help/GuidePage'
 import { HelpLayout } from './pages/help/HelpLayout'
@@ -65,7 +66,7 @@ function TopBar() {
           className="flex items-center gap-2 rounded-control text-heading font-semibold text-ink"
         >
           <BrandMark />
-          <span>HouseApp</span>
+          <span>{BRAND}</span>
         </Link>
         <nav aria-label="Main" className="flex items-center">
           {user && (
@@ -129,14 +130,7 @@ export default function App() {
             <Route path="photos" element={<SamplesPage />} />
             <Route path="limitations" element={<LimitationsPage />} />
           </Route>
-          <Route
-            path="/"
-            element={
-              <RequireAuth>
-                <DashboardPage />
-              </RequireAuth>
-            }
-          />
+          <Route path="/" element={<HomePage />} />
           <Route
             path="/projects/:projectId"
             element={

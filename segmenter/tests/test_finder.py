@@ -16,6 +16,7 @@ from app.finder import (  # noqa: E402
     _Box,
     box_polygon,
     confidence,
+    edge_line,
     iou,
     merge_boxes,
     polygon_or_box,
@@ -128,3 +129,35 @@ def test_it_returns_parts_inside_the_picture(client):
 def test_a_bad_or_huge_picture_is_refused(client):
     assert find(client, data=b"not a picture").status_code == 422
     assert find(client, data=picture(5000, 100)).status_code == 413
+
+
+def test_a_roof_may_fill_most_of_the_picture_but_a_window_may_not():
+    size = (1000, 800)
+    kept = sensible([box("roof", 0, 100, 1000, 700, raw=0.4), box("window", 0, 100, 1000, 700, raw=0.4)], size)
+    assert [b.label for b in kept] == ["roof"]
+
+
+def test_the_edge_line_follows_the_lowest_point_of_a_shape_from_left_to_right():
+    # a roof that is lower on the right than on the left
+    roof = [[100, 100], [900, 100], [900, 300], [100, 200]]
+    line = edge_line(roof, (1000, 400), "bottom")
+    assert line is not None and len(line) >= 2
+    xs = [x for x, _ in line]
+    assert xs == sorted(xs) and xs[0] == 100 and xs[-1] == 900
+    assert line[0][1] < line[-1][1]  # lower at the right end (larger y)
+    assert 190 <= line[0][1] <= 215 and 285 <= line[-1][1] <= 301
+    top = edge_line(roof, (1000, 400), "top")
+    assert top is not None and all(abs(y - 100) <= 1 for _, y in top)
+
+
+def test_a_shape_too_narrow_for_a_line_gives_none():
+    assert edge_line([[10, 10], [30, 10], [30, 50], [10, 50]], (200, 200), "bottom") is None
+
+
+def test_the_stand_in_finder_returns_gates_parapets_and_an_open_roof_edge_line(client):
+    body = find(client).json()
+    kinds = {p["label"]: p["geometry_type"] for p in body["parts"]}
+    assert kinds["gate"] == "polygon" and kinds["parapet"] == "polygon"
+    assert kinds["roof_edge"] == "polyline"
+    edge = next(p for p in body["parts"] if p["label"] == "roof_edge")
+    assert len(edge["polygon"]) >= 2 and "eaves" in edge["note"]

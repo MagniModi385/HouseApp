@@ -163,7 +163,7 @@ export function FindPartsCard(props: FindPartsCardProps) {
           Find the parts for me
         </Button>
         <p className="text-small text-ink-soft">
-          We look at your photo and suggest the walls, windows and doors. You check them before they are used.
+          We look at your photo and suggest the parts we can see: walls, windows, doors, balconies, pillars, gates, railings, roof edges and parapets. You check them before they are used.
         </p>
         {props.disabledReason && (
           <p id={reasonId} className="text-small text-ink">

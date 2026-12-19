@@ -44,6 +44,7 @@ const info = await page.evaluate(() => {
 })
 console.log('stage', info, 'box', box)
 const part = (name) => page.getByRole('group', { name: 'What do you want to outline?' }).getByRole('button', { name })
+const second = (name) => page.getByRole('group', { name: 'Other parts of the house' }).getByRole('button', { name })
 const at = (px, py) => [box.x + info.x + px * info.scale, box.y + info.y + py * info.scale]
 
 await part('Wall').click() // choosing a part starts the drawing
@@ -59,6 +60,20 @@ for (const [px, py] of [[300, 350], [450, 350], [450, 500], [300, 500]]) {
 }
 await page.mouse.dblclick(...at(300, 500))
 step('drew a wall and a window')
+
+// the other parts of the brief: buttons in the second row (shapes by clicking round them, lines by clicking along them)
+const draw = async (button, points) => {
+  await button.click()
+  for (const [px, py] of points) await page.mouse.click(...at(px, py))
+  await page.getByRole('button', { name: 'Finish outline' }).click()
+}
+await draw(second('Gate'), [[650, 600], [780, 600], [780, 880], [650, 880]])
+await draw(second('Pillar or column'), [[170, 300], [210, 300], [210, 880], [170, 880]])
+await draw(second('Railing'), [[300, 700], [450, 700], [600, 700]])
+await draw(second('Roof edge'), [[160, 210], [840, 210]])
+const countsText = await page.getByText(/^Walls \d+, Windows/).innerText()
+if (countsText !== 'Walls 1, Windows 1, Doors 0, Pillars 1, Gates 1, Railings 1, Roof edges 1') throw new Error(`checklist counts: ${countsText}`)
+step('drew a gate, a pillar, a railing and a roof edge: ' + countsText)
 await page.screenshot({ path: 'shots/shot-outlines.png' })
 await page.getByRole('button', { name: 'Save' }).click()
 await page.getByText('All changes saved', { exact: true }).waitFor()
@@ -79,7 +94,7 @@ await page.mouse.move(box.x + handle.x, box.y + handle.y)
 await page.mouse.down()
 await page.mouse.move(box.x + handle.x + 30, box.y + handle.y + 20, { steps: 6 })
 await page.mouse.up()
-await page.getByText('Not saved yet').waitFor()
+await page.getByText('Not saved yet', { exact: true }).waitFor()
 step('dragged a vertex')
 await page.getByRole('button', { name: 'Undo' }).click()
 await page.getByText('All changes saved', { exact: true }).waitFor()
@@ -97,6 +112,11 @@ await page.waitForTimeout(800)
 step('wall saved with a scale')
 await page.screenshot({ path: 'shots/shot-measure.png', fullPage: true })
 const text = await page.getByRole('region', { name: 'Measurements' }).innerText()
+for (const row of ['Walls (1)', 'Windows (1)', 'Gates (1)', 'Pillars (1)', 'Railings (1)', 'Roof edges (1)']) {
+  if (!text.includes(row)) throw new Error(`the measurements lack the row ${row}`)
+}
+if (!/long/.test(text) || !/Surface to cover/.test(text)) throw new Error('the railing and roof edge rows should show a length and a surface')
+step('the measure card has the rows for the new kinds')
 console.log(text.replace(/\n+/g, ' | ').slice(0, 700))
 
 console.log('browser messages:', logs.length ? logs : 'none')

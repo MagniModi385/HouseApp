@@ -5,20 +5,23 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { buttonClass, Container, EmptyState, Skeleton, useDocumentTitle } from '../ui'
 
+/** Shown while the page works out whether the person is already signed in. */
+export function AuthLoading() {
+  return (
+    <Container>
+      <div role="status" aria-label="Loading" className="space-y-4 py-8">
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    </Container>
+  )
+}
+
 export function RequireAuth({ children }: { children: ReactNode }) {
   const status = useAuthStore((state) => state.status)
   const location = useLocation()
 
-  if (status === 'loading') {
-    return (
-      <Container>
-        <div role="status" aria-label="Loading" className="space-y-4 py-8">
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-32 w-full" />
-        </div>
-      </Container>
-    )
-  }
+  if (status === 'loading') return <AuthLoading />
   if (status === 'signedOut') {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }

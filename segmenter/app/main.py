@@ -172,7 +172,14 @@ async def find_parts(image: UploadFile = File(...)) -> dict:
         "engine": state["finder"].name,
         "seconds": round(time.monotonic() - started, 1),
         "parts": [
-            {"label": p.label, "score": p.score, "confidence": p.confidence, "note": p.note, "polygon": p.polygon}
+            {
+                "label": p.label,
+                "score": p.score,
+                "confidence": p.confidence,
+                "note": p.note,
+                "polygon": p.polygon,
+                "geometry_type": p.geometry,
+            }
             for p in parts
         ],
     }

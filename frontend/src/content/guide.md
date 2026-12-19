@@ -1,6 +1,6 @@
 # Guide: test the whole flow
 
-HouseApp turns one photo of a house exterior into a cost estimate. You outline the parts on the photo (wall, windows, doors). The app measures their areas, lets you choose materials, shows a preview on your own photo, works out a cost, and makes a PDF report.
+Rennovate turns one photo of a house exterior into a cost estimate. You outline the parts on the photo (wall, windows, doors). The app measures their areas, lets you choose materials, shows a preview on your own photo, works out a cost, and makes a PDF report.
 Every number it shows is advisory. It is a planning aid, not a survey and not a quotation. A contractor must measure and quote before any work.
 This guide walks you through all eight steps, explains every page and every part of the screen, and lists what to do when something looks wrong.
 Follow the steps in order the first time. A step does not open until the one before it is complete.
@@ -102,8 +102,8 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 **Do**
 
 1. If the photo list has several photos, pick one in the row of small photos above the photo.
-2. Optional shortcut: press **Find the parts for me** and wait about 20 seconds. The app suggests the wall, windows and doors as dashed outlines on the photo and lists them. Tick the ones that are right and press **Add the ticked parts**. Press **Not now** to put the suggestions away.
-3. Or draw by hand: press **Wall**, **Window** or **Door** under **What do you want to outline?**, then click around the part on the photo. Double-click or press Enter to finish (or press **Finish outline**). **More parts** folds out Part of a wall, Gate, Balcony, Parapet, Compound wall, Pillar, Railing, Roof edge and **Tree, car or pole in front**.
+2. Optional shortcut: press **Find the parts for me** and wait about 20 seconds. The app suggests the wall, windows, doors, gates, balconies, pillars and columns, railings, roof edges and parapets as dashed outlines (railings and roof edges as open dashed lines) on the photo and lists them in that order, each group with its count. Tick the ones that are right and press **Add the ticked parts**. Press **Not now** to put the suggestions away.
+3. Or draw by hand: press **Wall**, **Window** or **Door** under **What do you want to outline?**, or one of the smaller buttons under them (**Balcony**, **Pillar or column**, **Gate**, **Railing**, **Roof edge**, **Parapet**), then click around the part on the photo. For a **Railing** or a **Roof edge**, click along the line instead. Double-click or press Enter to finish (or press **Finish outline**). **More parts** folds out **Part of a wall**, **Compound wall** and **Tree, car or pole in front**, with a line saying what each is for.
 4. Optional help: press **Outline with help**, then click on the part (or choose **Draw a box around it** and click two opposite corners). A suggested outline appears; press **Use this outline** or **Start again**.
 5. Fine-tune: drag the white dots to move a corner. Click a small circle on a side to add a dot. Double-click a dot (press and hold on a phone) to remove it. Press **Undo** for mistakes.
 6. Click an outline to open its card. Use **What is it?** to change its kind, **Delete outline** to remove it, and **More options** for the rest.
@@ -111,7 +111,7 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 
 **You should see**
 
-- The **What to do** checklist: "1. Trace the whole wall (needed)", "2. Trace each window and door (optional, they are taken off the wall)", "3. Press Save, then Next", with a count line "Walls 1, Windows 4, Doors 1".
+- The **What to do** checklist: "1. Trace the whole wall (needed)", "2. Trace each window and door (optional, they are taken off the wall)", "3. Press Save, then Next", with a count line "Walls 1, Windows 4, Doors 1" (balconies, pillars, gates, railings, roof edges and parapets are added to it when you have outlined some, for example "Walls 1, Windows 4, Doors 1, Gates 1, Railings 1").
 - After saving a wall: "Your wall is saved. You are ready to go on: press Next." and **All changes saved** beside the Save button.
 - Under the photo: "Choose a part, then click around it on the photo. Drag the white dots to fine-tune a shape." After **Find the parts for me**: "The dashed outlines are suggestions. Nothing is added until you press Add the ticked parts."
 
@@ -143,7 +143,7 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 
 **You should see**
 
-- **What we measured** with three numbers: **Walls**, **Windows** and **Doors** (each with a count, the area in your unit, the other unit, and a plus-or-minus range). "Windows and doors are taken off the walls."
+- **What we measured** with a row for **Walls**, **Windows** and **Doors** (each with a count, the area in your unit, the other unit, and "about n% either way"). "Windows and doors are taken off the walls." When you outlined them, more rows follow: **Gates**, **Balconies**, **Pillars**, **Railings**, **Roof edges** and **Parapets**. A railing and a roof edge show how long they run first, then the surface to cover (length times height). A line under the rows says what each figure means.
 - If something looks off, a notice with up to three bullets, for example "A wall looks too tall for the storeys".
 
 **Why it matters / what to check**
@@ -303,7 +303,7 @@ Any address that needs an account sends you to Login first, then back to where y
   - The card's three-dot menu: **Rename** (dialog with **Save**), **Duplicate** (makes a copy), **Delete**.
   - **Delete** asks first: "Delete "<name>"?" with **Yes, delete** and **Keep it**. It removes the photos, outlines, designs and estimates and cannot be undone.
   - The top bar's account menu (see "Everywhere" below).
-- **Get there:** `/`, the **HouseApp** logo, or **Projects** in the top bar.
+- **Get there:** `/`, the **Rennovate** logo, or **Projects** in the top bar.
 
 ### The project workspace
 
@@ -339,7 +339,7 @@ The file names are relative to `frontend/src/`.
 
 ### Everywhere
 
-- **Top bar** (`App.tsx`, `TopBar`): the **HouseApp** logo (back to your projects), **Projects**, the **Read me** link, and the account menu. On a project it lines up with the wide workspace. A hidden "Skip to the main content" link is for keyboard users.
+- **Top bar** (`App.tsx`, `TopBar`): the **Rennovate** logo (back to your projects), **Projects**, the **Read me** link, and the account menu. On a project it lines up with the wide workspace. A hidden "Skip to the main content" link is for keyboard users.
 - **Account menu** (`App.tsx`, `AccountMenu`, `ui/Menu.tsx`): your initial and name. It opens **Settings** (administrators only) and **Sign out**.
 - **Toasts** (`components/ToastHost.tsx`, `store/uiStore.ts`, `lib/toastError.ts`): small messages at the bottom. Good news goes away after six seconds. A problem stays until you press **Dismiss notification**. Their wording comes from `i18n/errors.ts`.
 - **The save indicator** (`workspace/SaveStateIndicator.tsx`, `ui/SaveState.tsx`, `store/saveStateStore.ts`, `workspace/useSaveState.ts`): top right of the project header (on the Outline and Measure steps the same words sit beside the **Save** button instead). It says **All changes saved**, **Saving...**, **Not saved yet**, **Needs updating** or **Couldn't save**. Some steps replace the words (for example **Estimate needs updating**, **Making the report...**).
@@ -380,9 +380,9 @@ The file names are relative to `frontend/src/`.
 
 ### Step 3. Outline the parts (`components/GeometryEditor.tsx`, shown in "regions" mode)
 
-- **Checklist** (`components/outline/Checklist.tsx`): the **What to do** card with three lines and the counts "Walls n, Windows n, Doors n".
-- **Find the parts for me** card (`components/outline/FindPartsCard.tsx`, `hooks/useFindParts.ts`): one big button with "We look at your photo and suggest the walls, windows and doors. You check them before they are used." It only appears when the outlining service can find parts. Its result replaces the button: **We found n parts** with groups (**Wall**, **Windows (n)**, **Doors (n)**, **Other (n)**), a tick box per part, a **check this one** badge for doubtful ones, then **Not now** and **Add the ticked parts**. Hover or focus a row to see which outline it is on the photo. After adding, a green line says how many were added and how many were left out because they were already outlined (`lib/foundParts.ts`).
-- **Part buttons** (`components/outline/PartButtons.tsx`): **What do you want to outline?** with big **Wall**, **Window**, **Door** buttons and a folded **More parts** list (`components/MoreOptions.tsx`).
+- **Checklist** (`components/outline/Checklist.tsx`): the **What to do** card with three lines and the counts "Walls n, Windows n, Doors n", plus Balconies, Pillars, Gates, Railings, Roof edges and Parapets when there are some (`countsLine` in `lib/outlineCounts.ts`).
+- **Find the parts for me** card (`components/outline/FindPartsCard.tsx`, `hooks/useFindParts.ts`): one big button with "We look at your photo and suggest the parts we can see: walls, windows, doors, balconies, pillars, gates, railings, roof edges and parapets. You check them before they are used." It only appears when the outlining service can find parts. Its result replaces the button: **We found n parts** with groups (**Wall**, **Windows (n)**, **Doors (n)**, **Gates (n)**, **Balconies (n)**, **Pillars and columns (n)**, **Railings (n)**, **Roof edges (n)**, **Parapets (n)**), a tick box per part, a **check this one** badge for doubtful ones, then **Not now** and **Add the ticked parts**. Hover or focus a row to see which outline it is on the photo. After adding, a green line says how many were added and how many were left out because they were already outlined (`lib/foundParts.ts`).
+- **Part buttons** (`components/outline/PartButtons.tsx`): **What do you want to outline?** with big **Wall**, **Window**, **Door** buttons, a second row of smaller buttons (**Balcony**, **Pillar or column**, **Gate**, **Railing**, **Roof edge**, **Parapet**) and a folded **More parts** list (Part of a wall, Compound wall, Tree, car or pole in front) (`components/MoreOptions.tsx`).
 - **Draw card** (`components/outline/DrawCard.tsx`): while drawing, "Drawing: wall", how many points are placed, **Cancel** and **Finish outline**.
 - **Assist card** (`components/outline/AssistCard.tsx`): **Outline with help**: **Click on the part** or **Draw a box around it**, a status line, a tick box **The next click marks what to leave out**, and **Cancel**, **Start again**, **Use this outline**.
 - **Toolbar** (`components/outline/EditorToolbar.tsx`, `components/outline/ToolButton.tsx`): **Outline with help** (greyed with a reason when it cannot be used, for example "Not for railings or roof edges"), **Undo**, **More tools**, the **save state** (**All changes saved** or **Not saved yet**) and **Save**. **More tools** opens **Select and edit**, **Move the photo**, **Redo**, **Fit to screen**, and "Zoom with the scroll wheel or by pinching."
@@ -398,7 +398,7 @@ The file names are relative to `frontend/src/`.
 - **Check the four corners** notice (`components/GeometryEditor.tsx`, `lib/frames.ts`): shown when the corners were placed from the shape of a wall that also holds the roof or steps. The button **The corners look right** dismisses it.
 - **Wall picker** (`components/measure/MeasurePanel.tsx`): **Walls in this photo**, only when there is more than one, each marked "needs a size" or "size given".
 - **How big is the wall?** (`components/measure/SizeQuestion.tsx`, `lib/calibration.ts`): **Width** and **Height** boxes, then the folded **I do not know the size** with **Use my door as the ruler**, **Mark a length I know**, **Type the width and height instead**. A red notice "The size is not finished" says what is missing after a failed save.
-- **What we measured** (`components/measure/MeasureResult.tsx`): **Walls**, **Windows**, **Doors**, a line of other parts counted, and at most three warnings.
+- **What we measured** (`components/measure/MeasureResult.tsx`): **Walls**, **Windows**, **Doors**, rows for gates, balconies, pillars, railings, roof edges and parapets when present (`LengthRow` for the two line kinds), a line of other parts counted, and at most three warnings.
 - **Other sides paragraph** (`components/measure/OtherSides.tsx`): when only some sides have photos, **Treat the other sides as the same as the front** and **Leave the other sides out**.
 - **More options** (`components/measure/MeasurePanel.tsx`, `components/SidesPanel.tsx`): **Which side of the house is this wall?**, **Add another wall**, **Delete this wall frame**, and **Each side of the house** with the four ways to treat each side. For **I will type its size**, boxes for **Width**, **Height** and **Windows and doors (m²)**.
 

@@ -7,6 +7,8 @@
   @page {
     size: A4;
     margin: 16mm 14mm 18mm 14mm;
+    @top-left { content: "Rennovate"; font: bold 8pt "DejaVu Sans", sans-serif; color: #1d4ed8; }
+    @top-right { content: "Exterior renovation estimate"; font: 8pt "DejaVu Sans", sans-serif; color: #475569; }
     @bottom-left { content: "{{ project.name }} · {{ project.design }}"; font: 8pt "DejaVu Sans", sans-serif; color: #475569; }
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #475569; }
   }

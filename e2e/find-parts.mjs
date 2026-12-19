@@ -1,5 +1,6 @@
 // "Find the parts for me" in a real browser, with the service FAKED in the page (page.route): no segmentation
-// service is needed. A canned answer (a wall, 3 windows, 2 doors and a balcony marked "check") is scaled to the
+// service is needed. A canned answer (a wall, 3 windows, 2 doors, a balcony marked "check", a gate, a parapet, a railing and
+// a roof edge, the last two as open lines) is scaled to the
 // size of the photo the app reports. Runs the whole flow on a desktop screen and then a 390 px phone.
 // E2E_PHOTO is a house photo. Screenshots go to ../docs/screens/find-parts-*.png.
 import { mkdirSync } from 'node:fs'
@@ -74,6 +75,10 @@ async function run(kind) {
           part('door', box(0.7, 0.5, 0.78, 0.86)),
           part('door', box(0.82, 0.5, 0.9, 0.86)),
           part('balcony', box(0.3, 0.6, 0.6, 0.68), { confidence: 'check', score: 0.4 }),
+          part('gate', box(0.04, 0.7, 0.14, 0.9)),
+          part('parapet', box(0.1, 0.16, 0.9, 0.2), { geometry_type: 'polygon' }),
+          part('railing', [[0.3, 0.6], [0.45, 0.605], [0.6, 0.6]].map(([x, y]) => [x * w, y * h]), { geometry_type: 'polyline' }),
+          part('roof_edge', [[0.08, 0.18], [0.5, 0.1], [0.92, 0.18]].map(([x, y]) => [x * w, y * h]), { geometry_type: 'polyline' }),
         ],
         seconds: 12.3,
         engine: 'owlv2+grounding-dino+mask2former+sam2.1',
@@ -101,10 +106,10 @@ async function run(kind) {
 
   const find = page.getByRole('button', { name: 'Find the parts for me' })
   await find.waitFor()
-  const counts = () => page.getByText(/^Walls \d+, Windows \d+, Doors \d+$/).innerText()
+  const counts = () => page.getByText(/^Walls \d+, Windows \d+, Doors \d+(, [A-Za-z ]+ \d+)*$/).innerText()
   check((await counts()) === 'Walls 0, Windows 0, Doors 0', 'nothing is outlined yet')
   check(
-    (await page.getByText('We look at your photo and suggest the walls, windows and doors. You check them before they are used.').count()) === 1,
+    (await page.getByText('We look at your photo and suggest the parts we can see: walls, windows, doors, balconies, pillars, gates, railings, roof edges and parapets. You check them before they are used.').count()) === 1,
     'the line under the button is there',
   )
   const above = await page.evaluate(() => {
@@ -131,16 +136,24 @@ async function run(kind) {
   mode = 'ok'
   delay = 2500
   await page.getByRole('button', { name: 'Try again' }).click()
-  await page.getByText(/Looking at your photo… this takes about 15 seconds/).waitFor()
+  await page.getByText(/Looking at your photo… this takes about 20 seconds/).waitFor()
   check(await find.isDisabled(), 'the button is disabled while it looks')
   check((await find.getAttribute('aria-busy')) === 'true', 'the button says it is busy')
   await shot('progress', 'Find the parts for me')
 
   const card = page.getByRole('region', { name: 'Parts we found' })
   await card.waitFor({ timeout: 15000 })
-  check((await card.getByRole('heading', { name: 'We found 7 parts' }).count()) === 1, 'the card says: We found 7 parts')
-  for (const g of ['Wall', 'Windows (3)', 'Doors (2)', 'Other (1)']) {
+  check((await card.getByRole('heading', { name: 'We found 11 parts' }).count()) === 1, 'the card says: We found 11 parts')
+  const groups = ['Wall', 'Windows (3)', 'Doors (2)', 'Gates (1)', 'Balconies (1)', 'Railings (1)', 'Roof edges (1)', 'Parapets (1)']
+  for (const g of groups) {
     check((await card.getByRole('group', { name: g }).count()) === 1, `group ${g}`)
+  }
+  check(
+    JSON.stringify(await card.getByRole('group').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(groups),
+    'the groups come in the order: wall, windows, doors, gates, balconies, railings, roof edges, parapets',
+  )
+  for (const name of ['Gate', 'Railing', 'Roof edge', 'Parapet']) {
+    check(await card.getByRole('checkbox', { name }).isChecked(), `${name} is ticked`)
   }
   check(await card.getByRole('checkbox', { name: 'Window 1' }).isChecked(), 'a likely part is ticked')
   check(!(await card.getByRole('checkbox', { name: /Balcony/ }).isChecked()), 'a "check this one" part is not ticked')
@@ -150,7 +163,14 @@ async function run(kind) {
   const dashed = await page.evaluate(
     () => window.Konva.stages[window.Konva.stages.length - 1].find('Line').filter((l) => (l.dash() ?? []).length > 0).length,
   )
-  check(dashed === 7, `7 dashed suggestions are drawn on the photo (${dashed})`)
+  check(dashed === 11, `11 dashed suggestions are drawn on the photo (${dashed})`)
+  const open = await page.evaluate(
+    () =>
+      window.Konva.stages[window.Konva.stages.length - 1]
+        .find('Line')
+        .filter((l) => (l.dash() ?? []).length > 0 && !l.closed()).length,
+  )
+  check(open === 2, `the railing and the roof edge are open dashed lines (${open})`)
   check((await counts()) === 'Walls 0, Windows 0, Doors 0', 'nothing is added yet')
   check(await page.getByText('All changes saved', { exact: true }).isVisible(), 'and nothing is unsaved')
   await card.getByRole('checkbox', { name: 'Door 1' }).hover()
@@ -173,10 +193,15 @@ async function run(kind) {
   await card.getByRole('checkbox', { name: 'Window 2' }).uncheck()
   await card.getByRole('button', { name: 'Add the ticked parts' }).click()
   await card.waitFor({ state: 'detached' })
-  check((await counts()) === 'Walls 1, Windows 2, Doors 2', 'the checklist counts: Walls 1, Windows 2, Doors 2')
-  check(await page.getByText('Not saved yet').isVisible(), 'the work is unsaved')
+  check((await counts()) === 'Walls 1, Windows 2, Doors 2, Gates 1, Railings 1, Roof edges 1, Parapets 1', 'the checklist counts the new kinds too')
+  check(await page.getByText('Not saved yet', { exact: true }).isVisible(), 'the work is unsaved')
   check(await page.getByRole('button', { name: /^Next: / }).isDisabled(), 'Next stays shut until saved')
   await shot('added', 'What to do')
+  // the added lines are outlines of their own kind in the list of outlines
+  const outlinesList = page.getByRole('region', { name: 'Outlines' })
+  for (const name of ['Railing', 'Roof edge', 'Gate', 'Parapet']) {
+    check((await outlinesList.getByRole('button', { name, includeHidden: true }).count()) === 1, `an outline "${name}" was added`)
+  }
 
   // 4. one Undo takes them all away
   step('undo')
@@ -190,13 +215,13 @@ async function run(kind) {
   await find.click()
   await card.waitFor()
   await card.getByRole('button', { name: 'Add the ticked parts' }).click()
-  check((await counts()) === 'Walls 1, Windows 3, Doors 2', 'all six likely parts are added')
+  check((await counts()) === 'Walls 1, Windows 3, Doors 2, Gates 1, Railings 1, Roof edges 1, Parapets 1', 'all ten likely parts are added')
 
   // pressing it again adds nothing twice
   await find.click()
   await card.waitFor()
   await card.getByRole('button', { name: 'Add the ticked parts' }).click()
-  check((await counts()) === 'Walls 1, Windows 3, Doors 2', 'a second run adds nothing twice')
+  check((await counts()) === 'Walls 1, Windows 3, Doors 2, Gates 1, Railings 1, Roof edges 1, Parapets 1', 'a second run adds nothing twice (lines too)')
   await page.getByText('Those parts are already outlined, so nothing new was added.').waitFor()
 
   await page.getByRole('button', { name: 'Save', exact: true }).click()

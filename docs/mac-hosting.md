@@ -1,4 +1,4 @@
-# Hosting HouseApp on a Mac (home network)
+# Hosting Rennovate on a Mac (home network)
 
 Written for the owner. The application runs in Docker Desktop on one Mac and is opened from any
 computer or phone on the same network. Set up on 2026-12-19 on an Apple M3 Mac (16 GB) at

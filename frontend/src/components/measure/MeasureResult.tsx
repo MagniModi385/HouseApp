@@ -1,5 +1,5 @@
 import type { Measurements, TotalsEntry } from '../../api/geometry'
-import { LABELS, areaParts, formatBandPlain, labelInfo, type DisplayUnits } from '../../lib/geometry'
+import { LABELS, areaParts, formatBandPlain, labelInfo, lengthParts, type DisplayUnits } from '../../lib/geometry'
 import { sideLabel } from '../../lib/sides'
 import { Badge, Notice, Skeleton } from '../../ui'
 
@@ -80,6 +80,52 @@ function AreaRow({ label, entry, units }: { label: string; entry: TotalsEntry | 
   )
 }
 
+/**
+ * A part that is a line (a railing, a roof edge): how long it runs first, then the surface it covers (its length times
+ * the height set for it), with how far off that could be.
+ */
+function LengthRow({ label, entry, units }: { label: string; entry: TotalsEntry; units: DisplayUnits }) {
+  const [length, otherLength] = lengthParts(entry.length_m, units)
+  const [area, otherArea] = areaParts(entry.area_m2, units)
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <dt className="pt-1 text-body text-ink-soft">
+        {label} ({entry.count})
+      </dt>
+      <dd className="text-right">
+        <span className="block text-title font-semibold text-ink tabular-nums">{length} long</span>
+        <span className="block text-small text-ink-soft">{otherLength}</span>
+        <span className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-small text-ink-soft">
+          Surface to cover: {area} ({otherArea})
+          <Badge>{formatBandPlain(entry.area_low_m2, entry.area_high_m2, entry.area_m2)}</Badge>
+        </span>
+      </dd>
+    </div>
+  )
+}
+
+/** Parts that are a surface of their own, shown only when there are some, in this order. */
+const SURFACE_ROWS: { id: string; title: string }[] = [
+  { id: 'gate', title: 'Gates' },
+  { id: 'balcony', title: 'Balconies' },
+  { id: 'pillar', title: 'Pillars' },
+]
+/** Parts that are a line times a height. */
+const LINE_ROWS: { id: string; title: string }[] = [
+  { id: 'railing', title: 'Railings' },
+  { id: 'roof_edge', title: 'Roof edges' },
+]
+
+/** What each figure means, one short sentence per part that is shown. */
+const MEANINGS: Record<string, string> = {
+  gate: 'A gate is taken off the walls, like a window or a door.',
+  balcony: 'A balcony is its front face, plus the underside when you gave its depth.',
+  pillar: 'A pillar is its height times its width times the faces you can paint.',
+  railing: 'A railing is its length times its height.',
+  roof_edge: 'A roof edge is its length times the height of the board along it.',
+  parapet: 'A parapet counts both sides only when you ticked "Count both sides".',
+}
+
 interface Props {
   data: Measurements | undefined
   units: DisplayUnits
@@ -105,11 +151,13 @@ export function MeasureResult({ data, units, stale, coveredSides = [] }: Props) 
   const shown = toCheck.slice(0, MAX_BULLETS)
   const hidden = toCheck.length - shown.length
   const totals = data.totals
-  const main = new Set(['wall', 'window', 'door'])
+  const main = new Set(['wall', 'window', 'door', 'parapet', ...SURFACE_ROWS.map((r) => r.id), ...LINE_ROWS.map((r) => r.id)])
   const others = Object.entries(totals)
     .filter(([label, t]) => !main.has(label) && t.count > 0)
     .sort((a, b) => order(a[0]) - order(b[0]))
   const measuredNothing = Object.keys(totals).length === 0
+  const present = (id: string) => (totals[id]?.count ?? 0) > 0
+  const meanings = [...SURFACE_ROWS, ...LINE_ROWS, { id: 'parapet' }].filter((r) => present(r.id)).map((r) => MEANINGS[r.id])
 
   return (
     <section aria-label="Measurements" className="space-y-3 rounded-card border border-line bg-surface p-4 sm:p-6">
@@ -126,8 +174,16 @@ export function MeasureResult({ data, units, stale, coveredSides = [] }: Props) 
             <AreaRow label="Walls" entry={totals.wall} units={units} />
             <AreaRow label="Windows" entry={totals.window} units={units} />
             <AreaRow label="Doors" entry={totals.door} units={units} />
+            {SURFACE_ROWS.filter((r) => present(r.id)).map((r) => (
+              <AreaRow key={r.id} label={r.title} entry={totals[r.id]} units={units} />
+            ))}
+            {LINE_ROWS.filter((r) => present(r.id)).map((r) => (
+              <LengthRow key={r.id} label={r.title} entry={totals[r.id]} units={units} />
+            ))}
+            {present('parapet') && <AreaRow label="Parapets" entry={totals.parapet} units={units} />}
           </dl>
           <p className="text-small text-ink-soft">Windows and doors are taken off the walls.</p>
+          {meanings.length > 0 && <p className="text-small text-ink-soft">{meanings.join(' ')}</p>}
           {others.length > 0 && (
             <p className="text-small text-ink-soft">
               Also counted:{' '}

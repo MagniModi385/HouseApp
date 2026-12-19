@@ -14,11 +14,11 @@ describe('hooks', () => {
       return null
     }
     const { rerender } = render(<Page title="Our house" />)
-    expect(document.title).toBe('Our house · HouseApp')
+    expect(document.title).toBe('Our house · Rennovate')
     rerender(<Page title={undefined} />)
-    expect(document.title).toBe('Our house · HouseApp')
+    expect(document.title).toBe('Our house · Rennovate')
     rerender(<Page title="" />)
-    expect(document.title).toBe('HouseApp')
+    expect(document.title).toBe('Rennovate')
   })
 
   it('useMediaQuery uses the fallback where the browser cannot answer', () => {

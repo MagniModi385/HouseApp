@@ -27,8 +27,15 @@ describe('Dashboard', () => {
     renderApp('/')
 
     expect(await screen.findByText(/no projects yet/i)).toBeInTheDocument()
-    // the three steps are explained
-    expect(screen.getByRole('list', { name: 'How it works' })).toHaveTextContent('Pick materials')
+    // the product is explained above the form: the promise, the six steps, the samples
+    expect(screen.getByRole('heading', { level: 1, name: 'Hello, Alice' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /before you spend a rupee/i })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'How it works' })).getAllByRole('listitem')).toHaveLength(6)
+    expect(screen.getByRole('list', { name: 'How it works' })).toHaveTextContent('Choose materials')
+    expect(screen.getByRole('heading', { name: 'Need a photo? Try a sample' })).toBeInTheDocument()
+    // nothing to continue yet, and no header button (the form is the way in)
+    expect(screen.queryByText('Continue where you left off')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New project' })).toBeNull()
     fireEvent.change(screen.getByLabelText('New project name'), { target: { value: ' My villa ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
 
@@ -76,7 +83,8 @@ describe('Dashboard', () => {
     expect(link).toHaveAttribute('href', '/projects/p1')
     const bar = await screen.findByRole('progressbar', { name: 'Progress on Our house' })
     await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '2'))
-    expect(screen.getByText('Photos added')).toBeInTheDocument()
+    // the headline shows on the card and on the Continue card above it
+    expect(screen.getAllByText('Photos added')).toHaveLength(2)
     expect(container.querySelector('img')?.getAttribute('src')).toBe('http://files/thumb.jpg')
   })
 
@@ -159,5 +167,106 @@ describe('Dashboard', () => {
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('link', { name: 'Our house' })).toBeInTheDocument()
+  })
+
+  describe('the Continue card and the rest of the home', () => {
+    const emptyMeasurements = { project_version: 1, sides: [], totals: {}, warnings: [] }
+    const twoProjects = () => [
+      project({ id: 'p1', name: 'Old house', updated_at: '2026-12-10T10:00:00Z' }),
+      project({ id: 'p2', name: 'Newer house', updated_at: '2026-12-18T10:00:00Z' }),
+    ]
+    const handlers = () => ({
+      'GET /projects': () => ({ body: twoProjects() }),
+      'GET /projects/p2/images': () => ({ body: [image({ project_id: 'p2' })] }),
+      'GET /projects/p2/measurements': () => ({ body: emptyMeasurements }),
+      'GET /projects/p2/variants': () => ({ body: [] }),
+      'GET /projects/p2/reports': () => ({ body: [] }),
+    })
+
+    it('continues the project that changed most recently, even when it is listed second', async () => {
+      signIn(user)
+      mockApi(handlers())
+      renderApp('/')
+
+      const card = await screen.findByRole('region', { name: 'Newer house' })
+      expect(within(card).getByRole('heading', { name: 'Newer house' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Old house' })).toBeNull()
+      // both are still in the projects grid
+      expect(screen.getByRole('link', { name: 'Old house' })).toHaveAttribute('href', '/projects/p1')
+      expect(screen.getByRole('link', { name: 'Newer house' })).toHaveAttribute('href', '/projects/p2')
+    })
+
+    it('shows the headline and the progress of the eight steps, and says what is next', async () => {
+      signIn(user)
+      mockApi(handlers())
+      renderApp('/')
+
+      const card = await screen.findByRole('region', { name: 'Newer house' })
+      const bar = await within(card).findByRole('progressbar', { name: 'Progress so far' })
+      await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '2'))
+      expect(bar).toHaveAttribute('aria-valuemax', '8')
+      expect(within(card).getByText('2 of 8 steps done')).toBeInTheDocument()
+      expect(within(card).getByText('Photos added')).toBeInTheDocument()
+      expect(within(card).getByText('Next: step 3, Outline the parts.')).toBeInTheDocument()
+    })
+
+    it('opens the project on the step that still needs the person', async () => {
+      signIn(user)
+      mockApi(handlers())
+      renderApp('/')
+
+      const card = await screen.findByRole('region', { name: 'Newer house' })
+      await within(card).findByText('Next: step 3, Outline the parts.')
+      expect(within(card).getByRole('link', { name: 'Continue where you left off' })).toHaveAttribute(
+        'href',
+        '/projects/p2?step=regions',
+      )
+    })
+
+    it('offers three samples that open the sample photos page, with a description of each photo', async () => {
+      signIn(user)
+      mockApi(handlers())
+      renderApp('/')
+
+      const heading = await screen.findByRole('heading', { name: 'Need a photo? Try a sample' })
+      const section = heading.closest('section') as HTMLElement
+      const links = within(section).getAllByRole('link', { name: /house/i })
+      expect(links).toHaveLength(3)
+      for (const link of links) expect(link).toHaveAttribute('href', '/help/photos')
+      const images = within(section).getAllByRole('img')
+      expect(images).toHaveLength(3)
+      for (const img of images) {
+        expect(img).toHaveAttribute('loading', 'lazy')
+        expect(img.getAttribute('alt')).toBeTruthy()
+      }
+      expect(within(section).getByRole('img', { name: /Gokarna/ })).toHaveAttribute('src', '/samples/01-gokarna-two-storey.jpg')
+      expect(within(section).getByRole('link', { name: /see all the samples/i })).toHaveAttribute('href', '/help/photos')
+    })
+
+    it('shows a compact how-it-works strip of the six steps', async () => {
+      signIn(user)
+      mockApi(handlers())
+      renderApp('/')
+
+      const list = await screen.findByRole('list', { name: 'How it works' })
+      const items = within(list).getAllByRole('listitem')
+      expect(items.map((li) => li.textContent)).toEqual([
+        '1. Upload a photo',
+        '2. Find and outline the parts',
+        '3. Measure',
+        '4. Choose materials',
+        '5. Preview',
+        '6. Estimate and report',
+      ])
+    })
+
+    it('keeps the New project button in the header', async () => {
+      signIn(user)
+      mockApi(handlers())
+      renderApp('/')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+      expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument()
+    })
   })
 })

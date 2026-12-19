@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, FolderPlus, Palette, PencilRuler, Plus } from 'lucide-react'
+import { FolderPlus, Plus } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 
 import {
@@ -27,13 +27,12 @@ import {
   Skeleton,
   useDocumentTitle,
 } from '../ui'
+import { ContinueCard } from './home/ContinueCard'
+import { PROMISE } from './home/homeContent'
+import { HowItWorks } from './home/HowItWorks'
+import { mostRecent } from './home/mostRecent'
+import { SampleThumbs } from './home/SampleThumbs'
 import { ProjectCard } from './ProjectCard'
-
-const HOW_IT_WORKS = [
-  { icon: <Camera />, title: 'Add photos', text: 'Take a photo of each side of your house, in daylight.' },
-  { icon: <PencilRuler />, title: 'Outline and measure', text: 'Mark the walls, windows and doors, then give one length.' },
-  { icon: <Palette />, title: 'Pick materials', text: 'Try paints and finishes on your photo and see what it costs.' },
-]
 
 function CreateForm({
   id,
@@ -120,11 +119,17 @@ export function DashboardPage() {
   const list = projects.data
   const firstName = user?.name.trim().split(/\s+/)[0]
 
+  const latest = list ? mostRecent(list) : undefined
+
   return (
-    <Container className="space-y-6 py-6 sm:py-8">
+    <Container className="space-y-8 py-6 sm:space-y-10 sm:py-8">
       <PageHeader
-        title="Your projects"
-        description={firstName ? `Welcome back, ${firstName}.` : undefined}
+        title={firstName ? `Hello, ${firstName}` : 'Hello'}
+        description={
+          list && list.length > 0
+            ? 'Pick up where you left off, or start another house.'
+            : 'Start your first project: it takes a photo and a few minutes.'
+        }
         actions={
           list && list.length > 0 ? (
             <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
@@ -165,63 +170,84 @@ export function DashboardPage() {
       )}
 
       {list && list.length === 0 && (
-        <EmptyState
-          icon={<FolderPlus />}
-          title="No projects yet"
-          className="py-12"
-          action={
-            <div className="mx-auto flex w-full max-w-sm flex-col gap-3 text-left">
-              <CreateForm id={`${formId}-inline`} onSubmit={onCreate} name={newName} onName={setNewName} />
-              <Button
-                type="submit"
-                form={`${formId}-inline`}
-                variant="primary"
-                loading={create.isPending}
-                disabled={!newName.trim()}
-                fullWidth
-              >
-                Create project
-              </Button>
-            </div>
-          }
-        >
-          Start with a name. Everything else follows in three steps.
-        </EmptyState>
-      )}
+        <>
+          <section
+            aria-labelledby="home-intro"
+            className="rounded-card border border-line bg-brand-tint p-5 sm:p-8"
+          >
+            <h2 id="home-intro" className="max-w-2xl text-title text-ink sm:text-display">
+              {PROMISE}
+            </h2>
+            <p className="mt-2 max-w-2xl text-body text-ink-soft">
+              Upload a photo of your house, outline its walls, windows and doors, try materials on it, and get a first cost you can
+              read line by line. Estimates are advisory, not quotations.
+            </p>
+          </section>
 
-      {list && list.length === 0 && (
-        <ol className="grid gap-4 sm:grid-cols-3" aria-label="How it works">
-          {HOW_IT_WORKS.map((item, index) => (
-            <li key={item.title} className="flex gap-3 rounded-card border border-line bg-surface p-4">
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand [&>svg]:size-5"
-              >
-                {item.icon}
-              </span>
-              <div>
-                <p className="text-heading text-ink">
-                  {index + 1}. {item.title}
-                </p>
-                <p className="text-small text-ink-soft">{item.text}</p>
+          <EmptyState
+            icon={<FolderPlus />}
+            title="No projects yet"
+            className="py-12"
+            action={
+              <div className="mx-auto flex w-full max-w-sm flex-col gap-3 text-left">
+                <CreateForm id={`${formId}-inline`} onSubmit={onCreate} name={newName} onName={setNewName} />
+                <Button
+                  type="submit"
+                  form={`${formId}-inline`}
+                  variant="primary"
+                  loading={create.isPending}
+                  disabled={!newName.trim()}
+                  fullWidth
+                >
+                  Create project
+                </Button>
               </div>
-            </li>
-          ))}
-        </ol>
+            }
+          >
+            Start with a name. Everything else follows in six steps.
+          </EmptyState>
+
+          <section aria-labelledby="home-how" className="space-y-3">
+            <h2 id="home-how" className="text-title text-ink">
+              How it works
+            </h2>
+            <HowItWorks />
+          </section>
+
+          <SampleThumbs />
+        </>
       )}
 
       {list && list.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {list.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              onRename={(p) => setRenaming({ project: p, name: p.name })}
-              onDuplicate={(p) => duplicate.mutate(p.id)}
-              onDelete={setDeleting}
-            />
-          ))}
-        </ul>
+        <>
+          {latest && <ContinueCard project={latest} />}
+
+          <section aria-labelledby="home-how" className="space-y-3">
+            <h2 id="home-how" className="text-heading text-ink">
+              How it works
+            </h2>
+            <HowItWorks variant="compact" />
+          </section>
+
+          <SampleThumbs />
+
+          <section aria-labelledby="home-projects" className="space-y-4">
+            <h2 id="home-projects" className="text-title text-ink">
+              Your projects
+            </h2>
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {list.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  onRename={(p) => setRenaming({ project: p, name: p.name })}
+                  onDuplicate={(p) => duplicate.mutate(p.id)}
+                  onDelete={setDeleting}
+                />
+              ))}
+            </ul>
+          </section>
+        </>
       )}
 
       <Dialog

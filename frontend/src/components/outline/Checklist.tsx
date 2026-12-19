@@ -1,12 +1,7 @@
 import { Check, Circle } from 'lucide-react'
 
+import { countsLine, type OutlineCounts } from '../../lib/outlineCounts'
 import { Card, CardBody, cn } from '../../ui'
-
-export interface OutlineCounts {
-  walls: number
-  windows: number
-  doors: number
-}
 
 interface ChecklistProps {
   counts: OutlineCounts
@@ -42,9 +37,7 @@ export function Checklist({ counts, ready }: ChecklistProps) {
           </Line>
           <Line done={ready}>3. Press Save, then Next</Line>
         </ol>
-        <p className="text-small text-ink-soft">
-          Walls {counts.walls}, Windows {counts.windows}, Doors {counts.doors}
-        </p>
+        <p className="text-small text-ink-soft">{countsLine(counts)}</p>
         {ready && (
           <p className="rounded-control bg-ok-tint px-3 py-2 text-body text-ink">
             Your wall is saved. You are ready to go on: press Next.

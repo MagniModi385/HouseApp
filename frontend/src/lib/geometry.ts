@@ -30,6 +30,19 @@ export const LABELS: LabelInfo[] = [
   { id: 'occluder', name: 'Tree, car or pole in front', kind: 'polygon', color: '#dc2626', help: 'Hides the wall; kept in front of the new colours' },
 ]
 
+/** The plural name of each part the app counts in a list ("Balconies"). */
+export const PLURAL_NAMES: Record<string, string> = {
+  wall: 'Walls',
+  window: 'Windows',
+  door: 'Doors',
+  gate: 'Gates',
+  balcony: 'Balconies',
+  pillar: 'Pillars',
+  railing: 'Railings',
+  roof_edge: 'Roof edges',
+  parapet: 'Parapets',
+}
+
 export const labelInfo = (id: string): LabelInfo =>
   LABELS.find((l) => l.id === id) ?? LABELS[0]
 
@@ -85,6 +98,13 @@ export function areaParts(m2: number, units: DisplayUnits): [string, string] {
   const sqft = `${trim(m2 * M2_TO_SQFT, 0)} sq ft`
   const sqm = `${trim(m2, 1)} m²`
   return units === 'imperial' ? [sqft, sqm] : [sqm, sqft]
+}
+
+/** The two halves of `formatLength`, for a layout that shows them apart: ["32.8 ft", "10 m"]. */
+export function lengthParts(metres: number, units: DisplayUnits): [string, string] {
+  const ft = `${trim(metres * M_TO_FT, 1)} ft`
+  const m = `${trim(metres, 2)} m`
+  return units === 'imperial' ? [ft, m] : [m, ft]
 }
 
 /** "32.8 ft (10 m)" with the project's preferred unit first. */

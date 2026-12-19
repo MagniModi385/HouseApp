@@ -12,14 +12,17 @@ WINDOW = [[300.0, 350.0], [420.0, 350.0], [420.0, 500.0], [300.0, 500.0]]
 DOOR = [[600.0, 450.0], [700.0, 450.0], [700.0, 800.0], [600.0, 800.0]]
 
 
-def part(label, polygon, confidence="likely", note=None, score=0.6):
-    return {
+def part(label, polygon, confidence="likely", note=None, score=0.6, geometry=None):
+    found = {
         "label": label,
         "score": score,
         "confidence": confidence,
         "note": note,
         "polygon": polygon,
     }
+    if geometry:
+        found["geometry_type"] = geometry
+    return found
 
 
 class FakeFinderService:
@@ -154,3 +157,30 @@ def test_someone_elses_photo_is_not_found_and_a_sign_in_is_needed(client, regist
     _use(client, FakeFinderService())
     assert _find(client, other, image).status_code == 404
     assert client.post(f"/api/v1/images/{image}/find-parts").status_code == 401
+
+
+def test_gates_parapets_and_roof_edge_lines_come_through_and_lines_stay_open(client, register):
+    me = register()
+    _, image = _photo(client, me)  # 1200 x 900
+    line = [[-40.0, 300.0], [400.0, 280.0], [800.0, 290.0], [1300.0, 300.0]]
+    parts = [
+        part("gate", DOOR, "check"),
+        part("parapet", WINDOW, "check"),
+        part("roof_edge", line, "check", "The lower edge of the roof.", geometry="polyline"),
+        part("railing", [[100.0, 700.0], [500.0, 690.0]], "check", geometry="polyline"),
+        part("railing", WINDOW, "check"),  # an older answer: a closed shape for a railing
+    ]
+    _use(client, FakeFinderService(parts=parts))
+    body = _find(client, me, image).json()
+    kinds = [(p["label"], p["geometry_type"]) for p in body["parts"]]
+    assert kinds == [
+        ("gate", "polygon"),
+        ("parapet", "polygon"),
+        ("roof_edge", "polyline"),
+        ("railing", "polyline"),
+        ("railing", "polygon"),
+    ]
+    edge = body["parts"][2]
+    assert edge["note"] == "The lower edge of the roof."
+    assert len(edge["points"]) == 4  # an open line keeps its points
+    assert all(0 <= x <= 1200 and 0 <= y <= 900 for x, y in edge["points"])  # inside the photo

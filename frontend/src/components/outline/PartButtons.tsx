@@ -4,8 +4,15 @@ import { LABELS, labelInfo } from '../../lib/geometry'
 import { Card, CardBody, Swatch, cn } from '../../ui'
 import { MoreOptions } from '../MoreOptions'
 
+/** The three parts nearly every house has: big buttons. */
 const MAIN = ['wall', 'window', 'door']
-const OTHER = LABELS.filter((l) => !MAIN.includes(l.id))
+/** The other parts the brief asks for: visible, but smaller. */
+const SECOND = ['balcony', 'pillar', 'gate', 'railing', 'roof_edge', 'parapet']
+/** What is left folded away under "More parts". */
+const OTHER = LABELS.filter((l) => !MAIN.includes(l.id) && !SECOND.includes(l.id))
+
+/** The words on a button, where they are not the part's usual name. */
+const BUTTON_NAMES: Record<string, string> = { pillar: 'Pillar or column' }
 
 interface PartButtonsProps {
   /** The part chosen last. */
@@ -34,6 +41,7 @@ function PartButton({
   onChoose: (label: string) => void
 }) {
   const info = labelInfo(id)
+  const name = BUTTON_NAMES[id] ?? info.name
   return (
     <button
       type="button"
@@ -49,15 +57,18 @@ function PartButton({
       )}
     >
       <Swatch hex={info.color} size={big ? 'md' : 'sm'} />
-      <span className={cn(big && 'text-center')}>{info.name}</span>
+      <span className={cn(big && 'text-center')}>{name}</span>
     </button>
   )
 }
 
-/** What are you about to outline? Three big buttons for the parts nearly everyone needs, the rest folded away. */
+/**
+ * What are you about to outline? Three big buttons for the walls, windows and doors, a second row for the other parts
+ * the brief names (balcony, pillar, gate, railing, roof edge, parapet), and a few rarer ones folded away.
+ */
 export function PartButtons({ label, armed, onChoose, assistAvailable, disabled }: PartButtonsProps) {
   const info = labelInfo(label)
-  const otherChosen = armed && !MAIN.includes(label)
+  const otherChosen = armed && OTHER.some((l) => l.id === label)
 
   return (
     <Card as="section" aria-label="What to outline">
@@ -71,12 +82,25 @@ export function PartButtons({ label, armed, onChoose, assistAvailable, disabled 
           </div>
         </div>
 
+        <div role="group" aria-label="Other parts of the house">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {SECOND.map((id) => (
+              <PartButton key={id} id={id} disabled={disabled} armed={armed && label === id} onChoose={onChoose} />
+            ))}
+          </div>
+        </div>
+
         <MoreOptions label="More parts" defaultOpen={otherChosen}>
           <div role="group" aria-label="More parts to outline" className="grid grid-cols-2 gap-2">
             {OTHER.map((l) => (
               <PartButton key={l.id} id={l.id} disabled={disabled} armed={armed && label === l.id} onChoose={onChoose} />
             ))}
           </div>
+          <p className="text-small text-ink-soft">
+            Part of a wall: one stretch with a different finish, such as stone on the lower half. Compound wall: the
+            wall around the plot. Tree, car or pole in front: something that hides the wall, so the new colours stay
+            behind it.
+          </p>
         </MoreOptions>
 
         {armed && <p className="text-small text-ink-soft">{info.help}</p>}
@@ -89,7 +113,7 @@ export function PartButtons({ label, armed, onChoose, assistAvailable, disabled 
         {assistAvailable && info.kind !== 'polygon' && (
           <p className="flex items-start gap-2 text-small text-ink-soft">
             <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            Railings and roof edges are drawn by hand.
+            Railings and roof edges are drawn by hand: click along the line, then press Finish outline.
           </p>
         )}
       </CardBody>

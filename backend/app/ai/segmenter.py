@@ -43,6 +43,7 @@ class FoundPart:
     confidence: str  # "likely" or "check"
     polygon: list[list[float]]
     note: str | None
+    geometry: str = "polygon"  # or "polyline": an open line (railings, roof edges)
 
 
 @dataclass
@@ -104,6 +105,7 @@ class SegmenterClient:
                         str(x["confidence"]),
                         x["polygon"],
                         x.get("note"),
+                        "polyline" if x.get("geometry_type") == "polyline" else "polygon",
                     )
                     for x in body["parts"]
                 ],

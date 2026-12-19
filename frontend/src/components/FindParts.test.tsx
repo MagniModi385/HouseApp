@@ -38,6 +38,31 @@ const answer = {
   engine: 'owlv2+grounding-dino+mask2former+sam2.1',
 }
 
+/** A line the finder answers for a railing or a roof edge: an open line, not a closed shape. */
+const foundLine = (label: string, points: number[][], over: Record<string, unknown> = {}) => ({
+  label,
+  geometry_type: 'polyline',
+  points,
+  score: 0.8,
+  confidence: 'likely',
+  note: null,
+  ...over,
+})
+
+/** The same house with a gate, a pillar, a parapet and two lines: a railing and a roof edge. */
+const richAnswer = {
+  parts: [
+    ...answer.parts,
+    found('gate', [100, 700, 260, 800]),
+    found('pillar', [90, 300, 120, 700], { confidence: 'check' }),
+    found('parapet', [100, 120, 1100, 150], { geometry_type: 'polygon' }),
+    foundLine('railing', [[300, 400], [450, 402], [600, 400]]),
+    foundLine('roof_edge', [[100, 140], [600, 120], [1100, 140]]),
+  ],
+  seconds: 14.1,
+  engine: 'x',
+}
+
 const existingRegion = (over: Record<string, unknown> = {}) => ({
   id: 'r1',
   image_id: 'i1',
@@ -140,7 +165,7 @@ describe('Find the parts for me', () => {
     const button = await findButton()
     expect(
       screen.getByText(
-        'We look at your photo and suggest the walls, windows and doors. You check them before they are used.',
+        'We look at your photo and suggest the parts we can see: walls, windows, doors, balconies, pillars, gates, railings, roof edges and parapets. You check them before they are used.',
       ),
     ).toBeInTheDocument()
     const parts = screen.getByRole('group', { name: 'What do you want to outline?' })
@@ -176,7 +201,7 @@ describe('Find the parts for me', () => {
     expect(list.getByRole('group', { name: 'Wall' })).toBeInTheDocument()
     expect(list.getByRole('group', { name: 'Windows (3)' })).toBeInTheDocument()
     expect(list.getByRole('group', { name: 'Doors (2)' })).toBeInTheDocument()
-    expect(list.getByRole('group', { name: 'Other (1)' })).toBeInTheDocument()
+    expect(list.getByRole('group', { name: 'Balconies (1)' })).toBeInTheDocument()
 
     for (const name of ['Wall', 'Window 1', 'Window 2', 'Window 3', 'Door 1', 'Door 2']) {
       expect(list.getByRole('checkbox', { name })).toBeChecked()
@@ -188,6 +213,100 @@ describe('Find the parts for me', () => {
 
     // plain words: no engine name, no score, no codes
     expect(screen.queryByText(/owlv2|sam2|0\.9|score|confidence|detect|model/i)).toBeNull()
+  })
+
+  it('groups the new kinds in their own order, each with its count, and draws lines as open dashed lines', async () => {
+    setup({ 'POST /images/i1/find-parts': () => ({ body: richAnswer }) })
+    const list = await runFind()
+    expect(list.getByRole('heading', { name: 'We found 12 parts' })).toBeInTheDocument()
+    const titles = list.getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+    expect(titles).toEqual([
+      'Wall',
+      'Windows (3)',
+      'Doors (2)',
+      'Gates (1)',
+      'Balconies (1)',
+      'Pillars and columns (1)',
+      'Railings (1)',
+      'Roof edges (1)',
+      'Parapets (1)',
+    ])
+    // sure ones on, "check this one" off
+    for (const name of ['Gate', 'Railing', 'Roof edge', 'Parapet']) expect(list.getByRole('checkbox', { name })).toBeChecked()
+    expect(list.getByRole('checkbox', { name: /^Pillar/ })).not.toBeChecked()
+
+    // the two lines are drawn open, the shapes closed
+    const dashed = dashedOutlines()
+    expect(dashed).toHaveLength(12)
+    expect(dashed.filter((l) => !l.closed())).toHaveLength(2)
+    const railing = dashed.find((l) => !l.closed() && l.points()[0] === 300)! // the three points kept, not a chord
+    expect(railing.points()).toEqual([300, 400, 450, 402, 600, 400])
+
+    // hovering a line row thickens that line, as for the shapes
+    fireEvent.mouseEnter(list.getByRole('checkbox', { name: 'Railing' }).closest('li')!)
+    expect(dashed.filter((l) => l.strokeWidth() > 3.5)).toHaveLength(1)
+    expect(railing.strokeWidth()).toBeGreaterThan(3.5)
+  })
+
+  it('adds a found line as an open line outline from the app, with the other new kinds, in one undo step', async () => {
+    const api = setup({
+      'POST /images/i1/find-parts': () => ({ body: richAnswer }),
+      'PUT /images/i1/regions': (call) => ({
+        body: { project_version: 2, regions: (call.body as { regions: unknown[] }).regions },
+      }),
+    })
+    const list = await runFind()
+    fireEvent.click(list.getByRole('checkbox', { name: /^Pillar/ })) // the pillar after all
+    fireEvent.click(list.getByRole('button', { name: 'Add the ticked parts' }))
+    await screen.findByText('Not saved yet')
+    expect(counts('Walls 1, Windows 3, Doors 2, Pillars 1, Gates 1, Railings 1, Roof edges 1, Parapets 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true))
+    const sent = (api.calls.find((c) => c.method === 'PUT')!.body as {
+      regions: { label: string; source: string; geometry_type?: string; points: number[][]; attributes: object }[]
+    }).regions
+    const railing = sent.find((r) => r.label === 'railing')!
+    expect(railing.source).toBe('ai')
+    expect(railing.points).toEqual([[300, 400], [450, 402], [600, 400]]) // the open line, as it was found
+    expect(railing.attributes).toEqual({ height_m: 1.0 })
+    expect(sent.find((r) => r.label === 'roof_edge')!.points).toHaveLength(3)
+    expect(sent.find((r) => r.label === 'roof_edge')!.attributes).toEqual({ fascia_height_m: 0.3 })
+    expect(sent.find((r) => r.label === 'gate')!.attributes).toEqual({ treat_as_opening: true })
+    expect(sent.find((r) => r.label === 'parapet')!.points).toHaveLength(4)
+    expect(sent.every((r) => r.source === 'ai')).toBe(true)
+  })
+
+  it('takes the whole batch back with one undo', async () => {
+    setup({ 'POST /images/i1/find-parts': () => ({ body: richAnswer }) })
+    const list = await runFind()
+    fireEvent.click(list.getByRole('button', { name: 'Add the ticked parts' }))
+    await screen.findByText('Not saved yet')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(counts('Walls 0, Windows 0, Doors 0')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  it('leaves out a found line that lies on a railing already outlined', async () => {
+    setup(
+      { 'POST /images/i1/find-parts': () => ({ body: richAnswer }) },
+      {
+        regions: [
+          existingRegion({
+            id: 'rl',
+            label: 'railing',
+            geometry_type: 'polyline',
+            points: [[302, 404], [598, 402]],
+            attributes: { height_m: 1 },
+          }),
+        ],
+      },
+    )
+    const list = await runFind()
+    fireEvent.click(list.getByRole('button', { name: 'Add the ticked parts' }))
+    await screen.findByText('Not saved yet')
+    expect(counts('Walls 1, Windows 3, Doors 2, Gates 1, Railings 1, Roof edges 1, Parapets 1')).toBeInTheDocument()
+    expect(screen.getByText(/1 was already outlined, so we left it out/)).toBeInTheDocument()
   })
 
   it('shows the hint about the wall under its row', async () => {
@@ -240,7 +359,7 @@ describe('Find the parts for me', () => {
     expect(screen.getByRole('button', { name: 'Find the parts for me' })).toBeEnabled()
     expect(screen.getByText('Not saved yet')).toBeInTheDocument()
     expect(dashedOutlines()).toHaveLength(0)
-    expect(counts('Walls 1, Windows 2, Doors 2')).toBeInTheDocument()
+    expect(counts('Walls 1, Windows 2, Doors 2, Balconies 1')).toBeInTheDocument()
     expect(screen.getByText('Added 6 parts. Check them on the photo and drag any corner that is off.')).toBeInTheDocument()
 
     const todo = within(screen.getByRole('region', { name: 'What to do' }))

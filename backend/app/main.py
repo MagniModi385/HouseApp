@@ -128,7 +128,7 @@ def create_app() -> FastAPI:
                 logger.warning("could not create the storage bucket on startup", exc_info=True)
         yield
 
-    app = FastAPI(title="HouseApp API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Rennovate API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestIDMiddleware)
     register_exception_handlers(app)
     app.include_router(health.router)

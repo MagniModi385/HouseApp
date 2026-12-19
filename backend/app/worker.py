@@ -271,7 +271,7 @@ def run_worker(poll_interval: float = POLL_INTERVAL_SECONDS) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="HouseApp background worker")
+    parser = argparse.ArgumentParser(description="Rennovate background worker")
     parser.add_argument("--once", action="store_true", help="run at most one job then exit")
     args = parser.parse_args()
 

@@ -1,4 +1,4 @@
-# HouseApp — AI-Based Exterior House Renovation & Cost Estimation System
+# Rennovate — AI-Based Exterior House Renovation & Cost Estimation System
 
 A pre-construction planning assistant: upload photos of a house exterior, have
 the building parts outlined, measure and correct the regions, apply materials,

@@ -1,6 +1,6 @@
 # Limitations
 
-HouseApp is a **planning assistant for one person, built and tested as a development project**. It helps you see a renovation and
+Rennovate is a **planning assistant for one person, built and tested as a development project**. It helps you see a renovation and
 get a first cost figure before talking to a contractor. It does not replace a site visit. Read this page before you rely on a number.
 
 ## What we use, and where it runs
@@ -35,8 +35,8 @@ Only the photo check goes to an outside service.
 - **Find the parts for me is a first guess.** On our test photos it found most windows and doors and an outline of the whole building, but it also
   missed some (small high windows, arched doorways), suggested things that are not windows, and often drew the **wall with the roof and the steps
   inside it**. You are asked to tick, untick, drag and delete; nothing is used until you add it and press Save.
-- Balconies, pillars and railings are suggested with low reliability ("check this one"). **Parapets, gates and roof edges are not suggested** and must
-  be outlined by hand. A suggested railing is flattened to a straight line.
+- Balconies, pillars and railings are suggested with low reliability ("check this one"); gates, parapets and roof edges are suggested with low
+  reliability too. A suggested railing is flattened to a straight line.
 - It takes **about 20 seconds** a photo on this machine's CPU, and the first request after a restart waits while the models load.
 
 ## Measuring

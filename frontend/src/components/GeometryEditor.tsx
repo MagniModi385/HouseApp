@@ -312,10 +312,17 @@ function EditorBody({
   const assistReady = assistAvailable && nextLabel.kind === 'polygon' && !finding
   const armed = tool === 'draw' || tool === 'assist'
 
+  const countOf = (label: string) => regions.filter((r) => r.label === label).length
   const counts = {
-    walls: regions.filter((r) => r.label === 'wall').length,
-    windows: regions.filter((r) => r.label === 'window').length,
-    doors: regions.filter((r) => r.label === 'door').length,
+    walls: countOf('wall'),
+    windows: countOf('window'),
+    doors: countOf('door'),
+    balconies: countOf('balcony'),
+    pillars: countOf('pillar'),
+    gates: countOf('gate'),
+    railings: countOf('railing'),
+    roofEdges: countOf('roof_edge'),
+    parapets: countOf('parapet'),
   }
   const ready = !dirty && state.saved.regions.some((r) => r.label === 'wall')
 

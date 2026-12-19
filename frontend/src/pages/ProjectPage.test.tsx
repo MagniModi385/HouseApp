@@ -400,9 +400,9 @@ describe('Project page', () => {
     renderApp('/projects/p1')
 
     await screen.findByRole('heading', { name: 'Our house', level: 1 })
-    expect(document.title).toBe('Project details · Our house · HouseApp')
+    expect(document.title).toBe('Project details · Our house · Rennovate')
     fireEvent.click(screen.getByRole('button', { name: 'Next: Upload photos' }))
-    expect(document.title).toBe('Upload photos · Our house · HouseApp')
+    expect(document.title).toBe('Upload photos · Our house · Rennovate')
     expect(screen.getByRole('heading', { name: 'Upload photos', level: 2 })).toHaveFocus()
   })
 

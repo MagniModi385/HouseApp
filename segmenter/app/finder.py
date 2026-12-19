@@ -27,23 +27,50 @@ from app.engine import Prompt, mask_to_polygons
 logger = logging.getLogger("segmenter.finder")
 
 DETECT_SIDE = 1280  # the detectors look at the picture at most this big
+# what OWLv2 is asked for, each with the words used (a kind may be asked for in two ways).
+# "roof" is not an outline of its own: its lower edge becomes the roof-edge line.
 OWL_QUERIES = {
-    "window": "a window",
-    "door": "a door",
-    "balcony": "a balcony",
-    "pillar": "a pillar",
-    "railing": "a railing",
+    "window": ["a window"],
+    "door": ["a door"],
+    "balcony": ["a balcony"],
+    "pillar": ["a pillar", "a column"],
+    "railing": ["a railing"],
+    "gate": ["a gate"],
+    "parapet": ["a parapet wall"],
+    "roof": ["a roof"],
 }
 # the lowest OWLv2 score kept for each kind: windows and doors are reliable, the others are not
-OWL_MIN = {"window": 0.10, "door": 0.10, "balcony": 0.30, "pillar": 0.30, "railing": 0.30}
+OWL_MIN = {
+    "window": 0.10,
+    "door": 0.10,
+    "balcony": 0.30,
+    "pillar": 0.30,
+    "railing": 0.30,
+    "gate": 0.25,
+    "parapet": 0.25,
+    "roof": 0.20,
+}
+ROOF_EDGE_MAX = 2  # at most this many roofs give an edge line
+ROOF_EDGE_STEP = 24  # px between the points of the line before it is simplified
 DINO_CLASSES = ("window", "door")
 DINO_MIN = 0.20
 MERGE_IOU = 0.5
-MAX_PER_LABEL = {"window": 40, "door": 12, "balcony": 6, "pillar": 12, "railing": 6}
+MAX_PER_LABEL = {
+    "window": 40,
+    "door": 12,
+    "balcony": 6,
+    "pillar": 12,
+    "railing": 6,
+    "gate": 4,
+    "parapet": 4,
+    "roof": ROOF_EDGE_MAX,
+}
 MIN_AREA = 0.0003  # share of the picture: smaller boxes are specks
 MAX_AREA = 0.35  # larger ones are not a window or a door
+MAX_AREA_OF = {"roof": 0.85}  # a roof can fill most of the picture
 WALL_MIN_AREA = 0.03
 WALL_NOTE = "It includes the roof. Drag the top edge down to the eaves."
+ROOF_EDGE_NOTE = "The lower edge of the roof. Drag the dots onto the eaves."
 
 
 @dataclass
@@ -51,8 +78,9 @@ class Part:
     label: str
     score: float
     confidence: str  # "likely" or "check"
-    polygon: list[list[float]]
+    polygon: list[list[float]]  # the points: a closed shape, or an open line when geometry is "polyline"
     note: str | None = None
+    geometry: str = "polygon"
 
 
 @dataclass
@@ -105,7 +133,7 @@ def sensible(boxes: list[_Box], size: tuple[int, int]) -> list[_Box]:
         if bw <= 1 or bh <= 1:
             continue
         share = bw * bh / total
-        if share < MIN_AREA or share > MAX_AREA:
+        if share < MIN_AREA or share > MAX_AREA_OF.get(b.label, MAX_AREA):
             continue
         if b.label == "door" and bw / bh > 1.3:
             continue
@@ -135,6 +163,30 @@ def confidence(b: _Box) -> str:
 def box_polygon(box: list[float]) -> list[list[float]]:
     x0, y0, x1, y1 = box
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def edge_line(polygon: list[list[float]], size: tuple[int, int], edge: str) -> list[list[float]] | None:
+    """One edge of a shape as an open line from left to right: for each column the shape covers, its lowest
+    point (edge="bottom", the eaves of a roof) or its highest (edge="top", the handrail of a railing)."""
+    w, h = size
+    mask = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(mask, [np.round(np.array(polygon)).astype(np.int32)], 1)
+    columns = np.where(mask.any(axis=0))[0]
+    if len(columns) < 3 * ROOF_EDGE_STEP:
+        return None
+    xs = list(range(int(columns[0]), int(columns[-1]) + 1, ROOF_EDGE_STEP))
+    if xs[-1] != int(columns[-1]):
+        xs.append(int(columns[-1]))
+    pts = []
+    for x in xs:
+        rows = np.where(mask[:, x])[0]
+        if len(rows):
+            pts.append([float(x), float(rows.max() if edge == "bottom" else rows.min())])
+    if len(pts) < 2:
+        return None
+    eps = 0.004 * float(np.hypot(w, h))
+    simple = cv2.approxPolyDP(np.array(pts, dtype=np.float32).reshape(-1, 1, 2), eps, False).reshape(-1, 2)
+    return [[float(x), float(y)] for x, y in simple] if len(simple) >= 2 else None
 
 
 def polygon_or_box(box: list[float], polygons: list, score: float) -> list[list[float]]:
@@ -169,6 +221,16 @@ class FakeFinder:
             Part("window", 0.6, "likely", rect(0.2, 0.35, 0.3, 0.5)),
             Part("window", 0.6, "likely", rect(0.7, 0.35, 0.8, 0.5)),
             Part("balcony", 0.3, "check", rect(0.3, 0.2, 0.7, 0.3)),
+            Part("gate", 0.3, "check", rect(0.05, 0.6, 0.15, 0.85)),
+            Part("parapet", 0.3, "check", rect(0.1, 0.15, 0.9, 0.2)),
+            Part(
+                "roof_edge",
+                0.3,
+                "check",
+                [[0.1 * w, 0.2 * h], [0.5 * w, 0.18 * h], [0.9 * w, 0.2 * h]],
+                ROOF_EDGE_NOTE,
+                "polyline",
+            ),
         ]
 
 
@@ -211,8 +273,8 @@ class PartFinder:
     def _owl_boxes(self, image: Image.Image) -> list[_Box]:
         import torch
 
-        labels = list(OWL_QUERIES)
-        queries = [OWL_QUERIES[k] for k in labels]
+        queries = [q for words in OWL_QUERIES.values() for q in words]
+        label_of = {q: kind for kind, words in OWL_QUERIES.items() for q in words}
         inputs = self._owl_proc(text=[queries], images=image, return_tensors="pt")
         with torch.inference_mode():
             out = self._owl(**inputs)
@@ -222,7 +284,7 @@ class PartFinder:
         )[0]
         boxes = []
         for text, score, box in zip(res["text_labels"], res["scores"], res["boxes"], strict=True):
-            label = labels[queries.index(str(text))] if str(text) in queries else None
+            label = label_of.get(str(text))
             s = float(score)
             if label is None or s < OWL_MIN[label]:
                 continue
@@ -286,10 +348,21 @@ class PartFinder:
             if boxes:
                 results = outliner.segment(image, [Prompt([], tuple(b.box)) for b in boxes])
                 for b, r in zip(boxes, results, strict=True):
-                    parts.append(
-                        Part(b.label, round(b.score, 3), confidence(b), polygon_or_box(b.box, r.polygons, r.score))
-                    )
-            order = {"wall": 0, "door": 1, "window": 2}
+                    shape = polygon_or_box(b.box, r.polygons, r.score)
+                    if b.label == "roof":
+                        # a roof is not outlined itself: its lower edge (the eaves) is the part
+                        line = edge_line(shape, image.size, "bottom") if r.polygons and r.score >= 0.6 else None
+                        if line:
+                            parts.append(Part("roof_edge", round(b.score, 3), "check", line, ROOF_EDGE_NOTE, "polyline"))
+                    elif b.label == "railing":
+                        line = edge_line(shape, image.size, "top") if r.polygons and r.score >= 0.6 else None
+                        if line:
+                            parts.append(Part("railing", round(b.score, 3), "check", line, None, "polyline"))
+                        else:
+                            parts.append(Part("railing", round(b.score, 3), "check", shape))
+                    else:
+                        parts.append(Part(b.label, round(b.score, 3), confidence(b), shape))
+            order = {"wall": 0, "door": 1, "window": 2, "gate": 3, "balcony": 4, "pillar": 5, "railing": 6, "roof_edge": 7}
             parts.sort(key=lambda p: (order.get(p.label, 3), -p.score))
             logger.info("found %d parts in %.1fs", len(parts), time.monotonic() - started)
             return parts
