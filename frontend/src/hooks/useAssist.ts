@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { getSegmentationStatus, segmentPart, type Click, type Suggestion } from '../api/segmentation'
+import { segmentPart, type Click, type Suggestion } from '../api/segmentation'
 import { errorCode } from '../lib/apiError'
 import type { Point } from '../lib/geometry'
 import { showErrorToast } from '../lib/toastError'
+import { useSegmentationStatus } from './useSegmentationStatus'
 
 export type AssistMode = 'click' | 'box'
 
@@ -14,12 +15,7 @@ const MIN_BOX_PX = 4
  *  an outline, the user accepts it or tries again. Nothing is saved until it is accepted. */
 export function useAssist(imageId: string) {
   const queryClient = useQueryClient()
-  const status = useQuery({
-    queryKey: ['segmentation-status'],
-    queryFn: getSegmentationStatus,
-    staleTime: 15_000,
-    retry: false,
-  })
+  const status = useSegmentationStatus()
   const [mode, setMode] = useState<AssistMode>('click')
   const [leaveOut, setLeaveOut] = useState(false)
   const [clicks, setClicks] = useState<Click[]>([])

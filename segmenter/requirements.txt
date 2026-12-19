@@ -7,4 +7,6 @@ opencv-python-headless>=4.10
 # the real engine (not needed for the stand-in engine used in tests)
 torch>=2.4
 torchvision
-transformers>=4.56
+transformers>=5.0
+scipy
+timm

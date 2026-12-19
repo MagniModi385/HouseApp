@@ -24,10 +24,12 @@ services:
     restart: unless-stopped
     environment:
       SEGMENTER_TOKEN: ${SEGMENTER_TOKEN}
+      SEGMENTER_THREADS: "4"
     # no published port: only the api and worker reach it, by name
     volumes:
       - segmenter_cache:/cache/hf
-    mem_limit: 4g
+    # SAM 2.1 plus the part finder (four models, about 3 GB of weights): give Docker Desktop at least 10 GB
+    mem_limit: 6g
     cpus: 4
     logging:
       driver: json-file

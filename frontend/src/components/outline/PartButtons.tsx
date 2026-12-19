@@ -16,17 +16,21 @@ interface PartButtonsProps {
   onChoose: (label: string) => void
   /** Whether the segmentation service is there. */
   assistAvailable: boolean
+  /** The buttons rest while the app is looking at the photo for the parts. */
+  disabled?: boolean
 }
 
 function PartButton({
   id,
   armed,
   big,
+  disabled,
   onChoose,
 }: {
   id: string
   armed: boolean
   big?: boolean
+  disabled?: boolean
   onChoose: (label: string) => void
 }) {
   const info = labelInfo(id)
@@ -34,9 +38,10 @@ function PartButton({
     <button
       type="button"
       aria-pressed={armed}
+      disabled={disabled}
       onClick={() => onChoose(id)}
       className={cn(
-        'flex items-center justify-center gap-2 rounded-control border px-3 text-left font-medium transition-colors',
+        'disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 rounded-control border px-3 text-left font-medium transition-colors',
         big ? 'min-h-14 flex-col text-body' : 'min-h-11 justify-start text-small',
         armed
           ? 'border-brand bg-brand-tint text-brand-strong'
@@ -50,7 +55,7 @@ function PartButton({
 }
 
 /** What are you about to outline? Three big buttons for the parts nearly everyone needs, the rest folded away. */
-export function PartButtons({ label, armed, onChoose, assistAvailable }: PartButtonsProps) {
+export function PartButtons({ label, armed, onChoose, assistAvailable, disabled }: PartButtonsProps) {
   const info = labelInfo(label)
   const otherChosen = armed && !MAIN.includes(label)
 
@@ -61,7 +66,7 @@ export function PartButtons({ label, armed, onChoose, assistAvailable }: PartBut
           <p className="mb-2 text-label font-medium text-ink">What do you want to outline?</p>
           <div className="grid grid-cols-3 gap-2">
             {MAIN.map((id) => (
-              <PartButton key={id} id={id} big armed={armed && label === id} onChoose={onChoose} />
+              <PartButton key={id} id={id} big disabled={disabled} armed={armed && label === id} onChoose={onChoose} />
             ))}
           </div>
         </div>
@@ -69,7 +74,7 @@ export function PartButtons({ label, armed, onChoose, assistAvailable }: PartBut
         <MoreOptions label="More parts" defaultOpen={otherChosen}>
           <div role="group" aria-label="More parts to outline" className="grid grid-cols-2 gap-2">
             {OTHER.map((l) => (
-              <PartButton key={l.id} id={l.id} armed={armed && label === l.id} onChoose={onChoose} />
+              <PartButton key={l.id} id={l.id} disabled={disabled} armed={armed && label === l.id} onChoose={onChoose} />
             ))}
           </div>
         </MoreOptions>

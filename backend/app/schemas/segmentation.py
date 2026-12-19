@@ -33,3 +33,19 @@ class SegmentPointOut(BaseModel):
 class SegmentationStatus(BaseModel):
     configured: bool
     available: bool
+    # the service can also find the parts of a house by itself ("Find the parts for me")
+    find_parts: bool = False
+
+
+class FoundPartOut(BaseModel):
+    label: str
+    points: list[list[float]]
+    score: float
+    confidence: str  # "likely" or "check"
+    note: str | None = None
+
+
+class FindPartsOut(BaseModel):
+    parts: list[FoundPartOut]
+    seconds: float
+    engine: str

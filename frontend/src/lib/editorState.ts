@@ -63,6 +63,7 @@ export type EditorAction =
   | { type: 'load'; regions: EditorRegion[]; planes: EditorPlane[]; version: number }
   | { type: 'saved'; regions: EditorRegion[]; planes: EditorPlane[]; version: number }
   | { type: 'addRegion'; region: EditorRegion }
+  | { type: 'addRegions'; regions: EditorRegion[] }
   | { type: 'patchRegion'; id: string; patch: Partial<EditorRegion> }
   | { type: 'setPoints'; id: string; points: Point[] }
   | { type: 'removeVertex'; id: string; index: number }
@@ -180,6 +181,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return {
         ...commit(state, { ...s, regions: [...s.regions, action.region] }),
         selectedRegionId: action.region.id,
+      }
+    case 'addRegions':
+      // several outlines in one undo step (the parts the app found); nothing is selected afterwards
+      if (action.regions.length === 0) return state
+      return {
+        ...commit(state, { ...s, regions: [...s.regions, ...action.regions] }),
+        selectedRegionId: null,
       }
     case 'patchRegion':
       return commit(state, mapRegion(s, action.id, (r) => ({ ...r, ...action.patch })))

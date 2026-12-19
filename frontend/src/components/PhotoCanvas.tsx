@@ -40,6 +40,15 @@ interface Props {
     preview: Point[] | null
     onPoint: (point: Point) => void
   }
+  /**
+   * "Find the parts for me": what the app found, drawn as dashed outlines until they are added. Clicks on the photo
+   * add nothing while they are showing.
+   */
+  suggestions?: {
+    items: { index: number; label: string; points: Point[]; ticked: boolean }[]
+    /** The `index` of the one to pick out (the row the pointer is on), or null. */
+    highlight: number | null
+  }
 }
 
 const LONG_PRESS_MS = 600
@@ -117,6 +126,8 @@ export function PhotoCanvas(props: Props) {
     [regions, hiddenLabels],
   )
 
+  const suggestionsOpen = (props.suggestions?.items.length ?? 0) > 0
+
   const zoomAt = (pointer: { x: number; y: number }, factor: number) => {
     setUserView((current) => {
       const v = current ?? fitView
@@ -166,6 +177,10 @@ export function PhotoCanvas(props: Props) {
   const onStageClick = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const point = imagePoint(e)
     if (!point) return
+    if (suggestionsOpen) {
+      if (tool === 'select' && (e.target === e.target.getStage() || e.target.name() === 'photo')) props.onSelectRegion(null)
+      return
+    }
     if (tool === 'draw') props.onDraftAdd(point)
     else if (tool === 'reference') props.onReferencePoint(point)
     else if (tool === 'assist') props.assist?.onPoint(point)
@@ -178,7 +193,7 @@ export function PhotoCanvas(props: Props) {
   // double-click on the spot of the last point finishes the outline, so quick clicking
   // around a shape doesn't end it early.
   const onStageDouble = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-    if (tool !== 'draw') return
+    if (tool !== 'draw' || suggestionsOpen) return
     const point = imagePoint(e)
     const last = draft[draft.length - 1]
     if (point && last && distance(point, last) * view.scale < 12) props.onDraftFinish()
@@ -329,6 +344,39 @@ export function PhotoCanvas(props: Props) {
               {draft.map((p, i) => (
                 <Circle key={i} x={p[0]} y={p[1]} radius={handle * 0.7} fill={labelInfo(props.drawLabel).color} />
               ))}
+            </Group>
+          )}
+
+          {/* "find the parts": what was found, dashed, until it is added */}
+          {props.suggestions && (
+            <Group listening={false}>
+              {props.suggestions.items.map((item) => {
+                const color = labelInfo(item.label).color
+                const closed = labelInfo(item.label).kind === 'polygon'
+                const picked = props.suggestions?.highlight === item.index
+                const strong = item.ticked || picked
+                return (
+                  <Group key={`found-${item.index}`} opacity={strong ? 1 : 0.45}>
+                    <Line
+                      points={flatten(item.points)}
+                      closed={closed}
+                      stroke="#ffffff"
+                      strokeWidth={picked ? 7 : 5}
+                      strokeScaleEnabled={false}
+                      opacity={0.7}
+                    />
+                    <Line
+                      points={flatten(item.points)}
+                      closed={closed}
+                      fill={closed ? `${color}${picked ? '66' : item.ticked ? '33' : '14'}` : undefined}
+                      stroke={color}
+                      strokeWidth={picked ? 4.5 : 3}
+                      strokeScaleEnabled={false}
+                      dash={[10, 6]}
+                    />
+                  </Group>
+                )
+              })}
             </Group>
           )}
 

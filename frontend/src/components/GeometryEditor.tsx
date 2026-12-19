@@ -5,6 +5,7 @@ import { useCallback, useContext, useEffect, useState } from 'react'
 import { listImages, type ImageItem } from '../api/images'
 import type { Project } from '../api/projects'
 import { useAssist } from '../hooks/useAssist'
+import { useFindParts } from '../hooks/useFindParts'
 import { useGeometryEditor } from '../hooks/useGeometryEditor'
 import { calibrationProblem } from '../lib/calibration'
 import {
@@ -19,6 +20,7 @@ import {
   type Snapshot,
 } from '../lib/editorState'
 import { newFramesForWalls } from '../lib/frames'
+import { regionsToAdd, shapeOf } from '../lib/foundParts'
 import { distance, labelInfo, minPoints, type Point } from '../lib/geometry'
 import { Button, EmptyState, Skeleton, type SaveStateValue } from '../ui'
 import { SplitWorkspace, useReportSaveState, WorkspaceContext } from '../workspace'
@@ -27,6 +29,7 @@ import { AssistCard } from './outline/AssistCard'
 import { Checklist } from './outline/Checklist'
 import { DrawCard } from './outline/DrawCard'
 import { EditorToolbar } from './outline/EditorToolbar'
+import { FindPartsCard } from './outline/FindPartsCard'
 import { OutlineTips } from './outline/OutlineTips'
 import { PartButtons } from './outline/PartButtons'
 import { PhotoSwitcher } from './outline/PhotoSwitcher'
@@ -138,6 +141,7 @@ function EditorBody({
   const [problemAt, setProblemAt] = useState<{ at: Snapshot; text: string } | null>(null)
   const [failedAt, setFailedAt] = useState<Snapshot | null>(null)
   const assist = useAssist(image.id)
+  const find = useFindParts(image.id)
 
   const dirty = isDirty(state)
   const plane = planes.find((p) => p.id === state.selectedPlaneId) ?? null
@@ -172,6 +176,7 @@ function EditorBody({
 
   /** Choosing a part starts outlining it at once (with help, when that is what is switched on). */
   const choosePart = (label: string) => {
+    if (find.phase === 'result' || find.phase === 'failed') find.dismiss()
     if (label !== drawLabel && tool === 'draw') setDraft([])
     setDrawLabel(label)
     if (tool === 'assist' && labelInfo(label).kind === 'polygon') {
@@ -205,8 +210,10 @@ function EditorBody({
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') cancelDrawing()
-    else if (e.key === 'Enter' && tool === 'draw' && !(e.target instanceof HTMLButtonElement)) finishDraft()
+    if (e.key === 'Escape') {
+      cancelDrawing()
+      if (find.phase === 'result') find.dismiss()
+    } else if (e.key === 'Enter' && tool === 'draw' && !(e.target instanceof HTMLButtonElement)) finishDraft()
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
@@ -215,6 +222,19 @@ function EditorBody({
         dispatch({ type: 'deleteRegion', id: state.selectedRegionId })
       }
     }
+  }
+
+  // ---- find the parts for me
+  const startFinding = () => {
+    cancelDrawing()
+    find.start()
+  }
+
+  /** The ticked parts become outlines, all in one undo step; a part already outlined is left out. */
+  const addFoundParts = () => {
+    const { regions: added, skipped } = regionsToAdd(find.parts, find.ticked, regions, image.width, image.height)
+    if (added.length > 0) dispatch({ type: 'addRegions', regions: added })
+    find.finish({ added: added.length, skipped })
   }
 
   // ---- outline with help
@@ -288,7 +308,8 @@ function EditorBody({
 
   const nextLabel = labelInfo(drawLabel)
   const assistAvailable = Boolean(assist.status?.available)
-  const assistReady = assistAvailable && nextLabel.kind === 'polygon'
+  const finding = find.phase === 'running'
+  const assistReady = assistAvailable && nextLabel.kind === 'polygon' && !finding
   const armed = tool === 'draw' || tool === 'assist'
 
   const counts = {
@@ -304,9 +325,18 @@ function EditorBody({
       <EditorToolbar
         mode={mode}
         tool={tool}
-        onTool={chooseTool}
+        onTool={(next) => {
+          if (next === 'assist' && (find.phase === 'result' || find.phase === 'failed')) find.dismiss()
+          chooseTool(next)
+        }}
         assistReady={assistReady}
-        assistHint={assistAvailable ? 'Not for railings or roof edges' : 'Not available right now'}
+        assistHint={
+          finding
+            ? 'Wait while we look at your photo'
+            : assistAvailable
+              ? 'Not for railings or roof edges'
+              : 'Not available right now'
+        }
         canUndo={canUndo(state)}
         canRedo={canRedo(state)}
         onUndo={() => dispatch({ type: 'undo' })}
@@ -338,6 +368,17 @@ function EditorBody({
         onInsertVertex={(id, index, point) => dispatch({ type: 'insertVertex', id, index, point })}
         onRemoveVertex={(id, index) => dispatch({ type: 'removeVertex', id, index })}
         onPlaneCorners={(id, corners) => dispatch({ type: 'setCorners', id, corners })}
+        suggestions={
+          mode === 'regions' && find.phase === 'result'
+            ? {
+                items: find.parts.flatMap((part, i) => {
+                  const points = shapeOf(part, image.width, image.height)
+                  return points ? [{ index: i, label: part.label, points, ticked: Boolean(find.ticked[i]) }] : []
+                }),
+                highlight: find.highlight,
+              }
+            : undefined
+        }
         onReferencePoint={(point) => {
           if (marking) onReferencePoint(point)
         }}
@@ -355,7 +396,9 @@ function EditorBody({
       />
       <p className="text-small text-ink-soft">
         {mode === 'regions'
-          ? 'Choose a part, then click around it on the photo. Drag the white dots to fine-tune a shape.'
+          ? find.phase === 'result' && find.parts.length > 0
+            ? 'The dashed outlines are suggestions. Nothing is added until you press Add the ticked parts.'
+            : 'Choose a part, then click around it on the photo. Drag the white dots to fine-tune a shape.'
           : plane
             ? 'Drag the corners if they are not on the corners of the wall.'
             : 'Outline a wall in step 3 and its frame appears here.'}
@@ -366,7 +409,28 @@ function EditorBody({
   const regionsPanel = (
     <>
       <Checklist counts={counts} ready={ready} />
-      <PartButtons label={drawLabel} armed={armed} onChoose={choosePart} assistAvailable={assistAvailable} />
+      {find.available && (
+        <FindPartsCard
+          phase={find.phase}
+          disabledReason={image.status === 'checking' ? 'We are still checking this photo. Try again in a moment.' : null}
+          parts={find.parts}
+          ticked={find.ticked}
+          outcome={find.outcome}
+          failure={find.failure}
+          onFind={startFinding}
+          onToggle={find.toggle}
+          onHighlight={find.setHighlight}
+          onAdd={addFoundParts}
+          onDismiss={find.dismiss}
+        />
+      )}
+      <PartButtons
+        label={drawLabel}
+        armed={armed}
+        onChoose={choosePart}
+        assistAvailable={assistAvailable}
+        disabled={finding}
+      />
       {tool === 'draw' && (
         <DrawCard label={drawLabel} points={draft.length} onFinish={finishDraft} onCancel={cancelDrawing} />
       )}

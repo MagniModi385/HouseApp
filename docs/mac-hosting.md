@@ -12,7 +12,7 @@ help, measure, materials, preview, estimate, PDF).
 | The web app (Caddy) | Docker | `http://<the Mac's address>:8088` |
 | API, worker, database | Docker (database is not reachable from outside) | inside Docker |
 | Photo and render storage | Docker (RustFS, S3 compatible) | port 9100 (the browser loads photos from here) |
-| Click-or-box outlining (SAM 2.1) | Docker, on the CPU | inside Docker |
+| Click-or-box outlining (SAM 2.1) and "Find the parts for me" (OWLv2, Grounding DINO, Mask2Former, SAM 2.1) | Docker, on the CPU; about 20 seconds a photo | inside Docker |
 
 It is a Docker project called `houseapp-mac` with its own volumes (`houseapp_mac_*`), so other Docker
 projects on the Mac are not touched. Folder layout on the Mac:
@@ -56,12 +56,17 @@ projects on the Mac are not touched. Folder layout on the Mac:
 - **Photo check.** The set-up uses the stand-in that accepts every photo. For the real check, add the Groq lines shown in
   the comment of `~/houseproject/run/app/.env` (including your key) and run `setup.sh update`. Do not copy the key
   anywhere else.
-- **Memory.** Docker Desktop has 8 GB by default (of 16 GB). That is enough for everything above. SAM 3 (below) runs outside
-  Docker and uses the rest.
+- **Memory.** Docker Desktop has 8 GB by default (of 16 GB); everything above ran in that with the part finder in use (the
+  segmentation container is capped at 6 GB). The first start after an update downloads about 3 GB of models once (kept in the
+  `houseapp_mac_segmenter_cache` volume) and "Find the parts for me" appears when they are loaded (a minute or two, longer the first time).
+  SAM 3 (below) would run outside Docker.
 - **Data.** Accounts and projects live in the Docker volume `houseapp_mac_pgdata`, photos in `houseapp_mac_s3data`.
   Take a `backup` before an `update` you are unsure about (an update also takes one by itself).
 
-## SAM 3 (text-prompted part finder): state on 2026-12-19
+## Part finder and SAM 3: state on 2026-12-19
+
+The application now finds parts with open models (no sign-up needed): checked on the Mac through the browser, about 20 s a photo. SAM 3 is
+left out for now, as decided; what was prepared for it:
 
 SAM 2.1 (what runs now) outlines a part only after a click or box and cannot say what it is. SAM 3 takes words ("window",
 "door", "balcony") and outlines every match, which is what the problem statement's "identify the parts" (5.2) needs.

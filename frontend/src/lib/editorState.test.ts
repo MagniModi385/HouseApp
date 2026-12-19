@@ -46,6 +46,28 @@ describe('editor state', () => {
     expect(isDirty(state)).toBe(true)
   })
 
+  it('adds several outlines in one undo step and selects none', () => {
+    const wall = newRegion('wall', square, 0, 'ai')
+    const door = newRegion('door', square, 1, 'ai')
+    let state = run(loaded(), { type: 'addRegions', regions: [wall, door] })
+    expect(state.present.regions.map((r) => r.id)).toEqual([wall.id, door.id])
+    expect(state.present.regions.every((r) => r.source === 'ai')).toBe(true)
+    expect(state.selectedRegionId).toBeNull()
+    expect(state.past).toHaveLength(1)
+    expect(isDirty(state)).toBe(true)
+
+    state = run(state, { type: 'undo' })
+    expect(state.present.regions).toHaveLength(0)
+    expect(isDirty(state)).toBe(false)
+    state = run(state, { type: 'redo' })
+    expect(state.present.regions).toHaveLength(2)
+  })
+
+  it('adding no outlines changes nothing', () => {
+    const before = loaded()
+    expect(run(before, { type: 'addRegions', regions: [] })).toBe(before)
+  })
+
   it('undoes and redoes every kind of change', () => {
     const region = newRegion('wall', square, 0)
     let state = run(loaded(), { type: 'addRegion', region })

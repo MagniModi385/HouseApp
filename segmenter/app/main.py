@@ -1,7 +1,8 @@
 """The segmentation service (ADR-001): one private endpoint the app calls.
 
-POST /v1/segment   multipart: `image` (JPEG or PNG) and `prompts` (JSON text)
-GET  /health       no key needed; says whether the model is loaded
+POST /v1/segment      multipart: `image` (JPEG or PNG) and `prompts` (JSON text)
+POST /v1/find-parts   multipart: `image`; finds walls, windows, doors... and outlines them (finder.py)
+GET  /health          no key needed; says whether the models are loaded
 
 Guardrails: a shared secret on every request, a limit on picture size and number of prompts,
 prompts must lie inside the picture, one picture is worked on at a time, and no picture is kept
@@ -15,6 +16,8 @@ import io
 import json
 import logging
 import os
+import threading
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -23,6 +26,7 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, ValidationError
 
 from app.engine import Prompt, make_engine
+from app.finder import make_finder
 
 logger = logging.getLogger("segmenter")
 MAX_BYTES = int(float(os.environ.get("SEGMENTER_MAX_MB", "10")) * 1_000_000)
@@ -31,7 +35,7 @@ MAX_PROMPTS = 64
 MAX_POINTS = 20
 Image.MAX_IMAGE_PIXELS = MAX_SIDE * MAX_SIDE
 
-state: dict = {"engine": None, "loaded": False}
+state: dict = {"engine": None, "loaded": False, "finder": None, "finder_status": "off"}
 
 
 class PointIn(BaseModel):
@@ -58,6 +62,22 @@ async def lifespan(_: FastAPI):
     await run_in_threadpool(engine.load)
     state.update(engine=engine, loaded=True)
     logger.info("segmentation engine %s loaded", engine.name)
+    # the part finder has several larger models (and downloads them the first time): load it in the
+    # background so the service answers click-or-box requests at once
+    finder = make_finder(engine.name)
+    if finder is not None:
+        state.update(finder=finder, finder_status="loading")
+
+        def load_finder() -> None:
+            try:
+                finder.load()
+                state["finder_status"] = "ready"
+                logger.info("part finder %s loaded", finder.name)
+            except Exception:  # noqa: BLE001 - the service still works without it
+                logger.exception("the part finder could not be loaded")
+                state["finder_status"] = "error"
+
+        threading.Thread(target=load_finder, name="finder-load", daemon=True).start()
     yield
 
 
@@ -76,7 +96,11 @@ def require_token(authorization: str | None = Header(default=None)) -> None:
 @app.get("/health")
 def health() -> dict:
     engine = state["engine"]
-    return {"status": "ok" if state["loaded"] else "loading", "engine": engine.name if engine else None}
+    return {
+        "status": "ok" if state["loaded"] else "loading",
+        "engine": engine.name if engine else None,
+        "finder": state["finder_status"],
+    }
 
 
 @app.post("/v1/segment", dependencies=[Depends(require_token)])
@@ -120,5 +144,35 @@ async def segment(image: UploadFile = File(...), prompts: str = Form(...)) -> di
         "engine": state["engine"].name,
         "results": [
             {"score": r.score, "area_frac": r.area_frac, "polygons": r.polygons} for r in results
+        ],
+    }
+
+
+@app.post("/v1/find-parts", dependencies=[Depends(require_token)])
+async def find_parts(image: UploadFile = File(...)) -> dict:
+    if state["finder_status"] != "ready":
+        raise HTTPException(503, f"the part finder is {state['finder_status']}")
+    data = await image.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "the picture is too large")
+    try:
+        picture = Image.open(io.BytesIO(data))
+        picture.load()
+        picture = picture.convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise HTTPException(422, "the picture could not be read") from exc
+    w, h = picture.size
+    if max(w, h) > MAX_SIDE:
+        raise HTTPException(413, "the picture is too large")
+    started = time.monotonic()
+    parts = await run_in_threadpool(state["finder"].find, picture, state["engine"])
+    return {
+        "width": w,
+        "height": h,
+        "engine": state["finder"].name,
+        "seconds": round(time.monotonic() - started, 1),
+        "parts": [
+            {"label": p.label, "score": p.score, "confidence": p.confidence, "note": p.note, "polygon": p.polygon}
+            for p in parts
         ],
     }

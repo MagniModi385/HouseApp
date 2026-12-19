@@ -91,16 +91,16 @@ def test_status_says_when_it_is_not_set_up_or_down_or_ready(client, register):
     me = register()
     get = lambda: client.get("/api/v1/segmentation/status", headers=me["headers"]).json()  # noqa: E731
     _use(client, None)
-    assert get() == {"configured": False, "available": False}
+    assert get() == {"configured": False, "available": False, "find_parts": False}
     clear_health_cache()
     _use(client, FakeService(down=True))
-    assert get() == {"configured": True, "available": False}
+    assert get() == {"configured": True, "available": False, "find_parts": False}
     clear_health_cache()
     _use(client, FakeService(healthy=False))
-    assert get() == {"configured": True, "available": False}  # still loading
+    assert get() == {"configured": True, "available": False, "find_parts": False}  # still loading
     clear_health_cache()
     _use(client, FakeService())
-    assert get() == {"configured": True, "available": True}
+    assert get() == {"configured": True, "available": True, "find_parts": False}
 
 
 def test_the_status_needs_a_sign_in(client):

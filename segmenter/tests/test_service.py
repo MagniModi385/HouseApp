@@ -40,7 +40,9 @@ CLICK = [{"points": [{"x": 200, "y": 150, "label": 1}]}]
 
 
 def test_health_needs_no_key_and_says_the_engine(client):
-    assert client.get("/health").json() == {"status": "ok", "engine": "fake"}
+    body = client.get("/health").json()
+    assert body["status"] == "ok" and body["engine"] == "fake"
+    assert body["finder"] in ("loading", "ready")
 
 
 def test_a_click_returns_polygons_inside_the_picture(client):

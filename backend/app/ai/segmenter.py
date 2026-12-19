@@ -13,7 +13,8 @@ from app.config import Settings, get_settings
 
 logger = logging.getLogger("houseapp.segmenter")
 HEALTH_CACHE_SECONDS = 15.0
-_health: tuple[float, bool] | None = None
+FIND_TIMEOUT_SECONDS = 180.0  # several models on a CPU: much slower than a click
+_health: tuple[float, dict | None] | None = None
 
 
 class SegmenterUnavailable(Exception):
@@ -35,6 +36,22 @@ class SegmentResult:
     polygons: list[list[list[float]]]
 
 
+@dataclass
+class FoundPart:
+    label: str
+    score: float
+    confidence: str  # "likely" or "check"
+    polygon: list[list[float]]
+    note: str | None
+
+
+@dataclass
+class FindResult:
+    parts: list[FoundPart]
+    seconds: float
+    engine: str
+
+
 class SegmenterClient:
     def __init__(
         self,
@@ -47,12 +64,56 @@ class SegmenterClient:
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
         self._client = httpx.Client(timeout=timeout, transport=transport)
 
-    def healthy(self) -> bool:
+    def health(self) -> dict | None:
+        """What the service says about itself, or None when it does not answer."""
         try:
             r = self._client.get(f"{self._url}/health", timeout=3.0)
-            return r.status_code == 200 and r.json().get("status") == "ok"
+            body = r.json()
+            return body if r.status_code == 200 and body.get("status") == "ok" else None
         except (httpx.HTTPError, ValueError):
-            return False
+            return None
+
+    def healthy(self) -> bool:
+        return self.health() is not None
+
+    def find_parts(self, jpeg: bytes) -> FindResult:
+        try:
+            r = self._client.post(
+                f"{self._url}/v1/find-parts",
+                files={"image": ("photo.jpg", jpeg, "image/jpeg")},
+                headers=self._headers,
+                timeout=FIND_TIMEOUT_SECONDS,
+            )
+        except httpx.HTTPError as exc:
+            raise SegmenterUnavailable(
+                f"the segmentation service could not be reached: {exc.__class__.__name__}"
+            ) from exc
+        if r.status_code in (422, 413):
+            raise SegmenterRefused(r.json().get("detail", "the request was refused"))
+        if r.status_code in (401, 403):
+            raise SegmenterUnavailable("the segmentation service refused our key")
+        if r.status_code >= 400:
+            raise SegmenterUnavailable(f"the segmentation service answered {r.status_code}")
+        try:
+            body = r.json()
+            return FindResult(
+                parts=[
+                    FoundPart(
+                        str(x["label"]),
+                        float(x["score"]),
+                        str(x["confidence"]),
+                        x["polygon"],
+                        x.get("note"),
+                    )
+                    for x in body["parts"]
+                ],
+                seconds=float(body.get("seconds", 0.0)),
+                engine=str(body.get("engine", "")),
+            )
+        except (ValueError, KeyError, TypeError) as exc:
+            raise SegmenterUnavailable(
+                "the segmentation service gave an unreadable answer"
+            ) from exc
 
     def segment(self, jpeg: bytes, prompts: list[dict]) -> list[SegmentResult]:
         try:
@@ -96,17 +157,27 @@ def segmenter_dependency() -> SegmenterClient | None:
     return get_segmenter()
 
 
-def is_available(client: SegmenterClient | None) -> bool:
-    """Is the service answering? Cached briefly so the screens can ask often."""
+def _cached_health(client: SegmenterClient | None) -> dict | None:
     global _health
     if client is None:
-        return False
+        return None
     now = time.monotonic()
     if _health is not None and now - _health[0] < HEALTH_CACHE_SECONDS:
         return _health[1]
-    ok = client.healthy()
-    _health = (now, ok)
-    return ok
+    body = client.health()
+    _health = (now, body)
+    return body
+
+
+def is_available(client: SegmenterClient | None) -> bool:
+    """Is the service answering? Cached briefly so the screens can ask often."""
+    return _cached_health(client) is not None
+
+
+def can_find_parts(client: SegmenterClient | None) -> bool:
+    """Is the service answering with its part finder loaded?"""
+    body = _cached_health(client)
+    return body is not None and body.get("finder") == "ready"
 
 
 def clear_health_cache() -> None:

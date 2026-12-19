@@ -9,7 +9,9 @@
     "phone-steps": "node steps-on-phone.mjs",
     "real-vision": "node real-vision.mjs",
     "assist": "node outline-with-help.mjs",
-    "gates": "node steps-in-order.mjs"
+    "find-parts": "node find-parts.mjs",
+    "gates": "node steps-in-order.mjs",
+    "find-parts-real": "node find-parts-real.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.50.0"
