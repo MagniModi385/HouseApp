@@ -130,3 +130,23 @@ SAM 2.1 (what runs now) outlines a part only after a click or box and cannot say
   the owner: a free Hugging Face account, an access request on https://huggingface.co/facebook/sam3 (approved by Meta, can take a
   while) and a read token, put on the Mac as `HF_TOKEN` in `~/houseproject/sam3/.env` (never in chat or git).
 - Then: run it on the test photos, compare with SAM 2.1, and if it is good wire a "Find the parts for me" button to it.
+
+## If the build hangs while downloading Python packages
+
+On 2026-12-19 the Mac's Docker network stalled on large downloads (the host itself was fine; Docker's log
+showed dropped packets). Force-quitting and reopening Docker Desktop helped, but the reliable fix was to
+download the packages on the Mac itself and let the build use them. `backend/Dockerfile` and
+`segmenter/Dockerfile` use any `.whl` files found in `backend/wheels` / `segmenter/wheels` instead of the
+internet; an empty folder means a normal install. Download for Linux Arm, Python 3.12:
+
+```
+cd ~/houseproject/HouseApp/backend
+python3 print_requirements.py > /tmp/req.txt   # needs Python 3.11+; or copy the list from pyproject.toml
+python3 -m pip download -r /tmp/req.txt setuptools --only-binary=:all: --python-version 3.12 \
+  --implementation cp --abi cp312 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 \
+  --platform manylinux_2_28_aarch64 --platform manylinux_2_34_aarch64 --platform any -d wheels
+```
+
+For the segmenter, first download `torch torchvision` with `--index-url https://download.pytorch.org/whl/cpu`
+and the same flags, then `-r requirements.txt --find-links wheels`. The `.whl` files are git-ignored. In zsh,
+write `${=P}` if you keep the flags in a variable.
