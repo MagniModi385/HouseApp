@@ -65,6 +65,6 @@ photo is sent, check the terms, move to a paid plan or a local model, and rerun 
 
 - `app/ai/providers/base.py` exposes `check_image()`.
 - The chosen model and its data terms are recorded here and linked from
-  `docs/limitations.md`.
+  `frontend/src/content/limitations.md` (shown in the app as Read me > Limitations).
 - Real customer photos never go to a free hosted tier; use the local model or a
   paid provider with acceptable terms.

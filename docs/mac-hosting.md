@@ -11,7 +11,7 @@ help, measure, materials, preview, estimate, PDF).
 |---|---|---|
 | The web app (Caddy) | Docker | `http://<the Mac's address>:8088` |
 | API, worker, database | Docker (database is not reachable from outside) | inside Docker |
-| Photo and render storage | Docker (RustFS, S3 compatible) | port 9100 (the browser loads photos from here) |
+| Photo and render storage | Docker (RustFS, S3 compatible) | inside Docker; the site serves the files at `/files/…` (port 9100 is still published but not needed) |
 | Click-or-box outlining (SAM 2.1) and "Find the parts for me" (OWLv2, Grounding DINO, Mask2Former, SAM 2.1) | Docker, on the CPU; about 20 seconds a photo | inside Docker |
 
 It is a Docker project called `houseapp-mac` with its own volumes (`houseapp_mac_*`), so other Docker
@@ -35,13 +35,24 @@ projects on the Mac are not touched. Folder layout on the Mac:
 ## How it runs on the Mac (in short)
 
 - **Docker Desktop** runs six containers in one project called `houseapp-mac`: `caddy` (serves the web app on port 8088 and sends `/api` to the API),
-  `api` and `worker` (the same backend image), `db` (PostgreSQL 16), `s3` (RustFS, the photo and render storage on port 9100) and
+  `api` and `worker` (the same backend image), `db` (PostgreSQL 16), `s3` (RustFS, the photo and render storage; reached through the site at `/files`) and
   `segmenter` (SAM 2.1 and the part finder: OWLv2, Grounding DINO, Mask2Former). Everything restarts by itself after a reboot because
   the containers are set to `restart: unless-stopped`, provided Docker Desktop starts at login.
 - The **models run on the Mac's CPU inside the `segmenter` container** (about 20 s a photo). They are downloaded once into the volume
   `houseapp_mac_segmenter_cache`. Only the photo check goes to the internet (Groq).
 - Settings and secrets live in `~/houseproject/run/app/.env`; the walkthrough video is in `~/houseproject/run/media/` and is served at `/media/`.
 - A login item keeps the Mac awake while plugged in (see below).
+
+## Start by itself when the Mac user logs in
+
+```bash
+~/houseproject/HouseApp/infra/mac/setup.sh autostart on      # off to remove it, status to look
+```
+
+This installs a login item (`~/Library/LaunchAgents/com.houseapp.autostart.plist`) that runs `start-houseapp.sh --public` at every login: it opens Docker Desktop,
+starts everything, waits for the models and opens the ngrok link. The log is `~/houseproject/run/autostart.log` and the link of the day is written to
+`~/houseproject/run/public-link.txt`. It runs **when the user logs in, not when the Mac is powered on**: with FileVault on, someone must type the password at the
+start-up screen first (or turn auto-login on, which FileVault does not allow). The link changes at every login unless a domain is reserved (`NGROK_DOMAIN`).
 
 ## One command to bring everything up
 

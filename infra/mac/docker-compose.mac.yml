@@ -9,7 +9,7 @@ services:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
     ports:
-      # the browser loads photos straight from here (signed, short-lived links), so it must be reachable on the network
+      # published for debugging only: the site itself serves the files at /files (signed, short-lived links)
       - "${S3_PORT:-9100}:9000"
     volumes:
       - s3data:/data

@@ -5,6 +5,7 @@ the building parts outlined, measure and correct the regions, apply materials,
 get quantities and a transparent cost estimate, preview the redesign and
 download a report.
 
+- **Developer guide** (how everything works, what is used, how it runs): `docs/developer-guide.md`
 - Problem statement: `docs/AI-Based Exterior House Renovation & Cost Estimation System.md`
 - Implementation plan (v2): `docs/implementation-plan.md`
 - Progress and hand-offs: `docs/PROGRESS.md`
@@ -82,8 +83,7 @@ make logs      # follow api and worker logs
 make down      # stop everything
 ```
 
-`make seed` and `make smoke-ai` are placeholders until their phases arrive
-(material catalogue in Phase 6; AI providers in Phase 3/10).
+`make seed` loads the material catalogue (the API also does this on start); `make smoke-ai` is still a placeholder.
 
 ## Run without Docker (optional)
 
