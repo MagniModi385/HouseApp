@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+import { uuid } from '../lib/uuid'
+
 export type ToastTone = 'error' | 'info' | 'success'
 
 export interface Toast {
@@ -18,7 +20,7 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   toasts: [],
   addToast: (toast) => {
-    const id = crypto.randomUUID()
+    const id = uuid()
     set((state) => ({ toasts: [...state.toasts, { ...toast, id }] }))
     return id
   },

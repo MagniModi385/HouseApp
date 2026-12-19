@@ -57,7 +57,10 @@ https_port="$(env_value HTTPS_PORT || true)"; https_port="${https_port:-443}"
 http_port="$(env_value HTTP_PORT || true)"; http_port="${http_port:-80}"
 site="$(env_value SITE_ADDRESS)"; host="${site%%,*}"; host="${host#http://}"; host="${host#https://}"; host="${host%%:*}"
 if [ "${SKIP_PUBLIC_CHECK:-0}" != "1" ]; then
-  if [ -n "$host" ]; then
+  if [ -n "${PUBLIC_CHECK_URL:-}" ]; then
+    # a plain address to ask (the Mac set-up, which serves http only)
+    curl -sf --max-time 15 "$PUBLIC_CHECK_URL" >/dev/null || { log "/ready did not answer through Caddy"; roll_back; }
+  elif [ -n "$host" ]; then
     # --resolve: ask for the real name but connect to this machine (the certificate is checked only when it is a real one)
     curl -sf --max-time 15 --resolve "$host:$https_port:127.0.0.1" "https://$host:$https_port/ready" -k >/dev/null \
       || { log "/ready did not answer through Caddy"; roll_back; }

@@ -1,0 +1,75 @@
+# Hosting HouseApp on a Mac (home network)
+
+Written for the owner. The application runs in Docker Desktop on one Mac and is opened from any
+computer or phone on the same network. Set up on 2026-12-19 on an Apple M3 Mac (16 GB) at
+`~/houseproject` and checked from a Windows PC with the browser scripts (sign up, upload, outline with
+help, measure, materials, preview, estimate, PDF).
+
+## What runs
+
+| Part | How | Address |
+|---|---|---|
+| The web app (Caddy) | Docker | `http://<the Mac's address>:8088` |
+| API, worker, database | Docker (database is not reachable from outside) | inside Docker |
+| Photo and render storage | Docker (RustFS, S3 compatible) | port 9100 (the browser loads photos from here) |
+| Click-or-box outlining (SAM 2.1) | Docker, on the CPU | inside Docker |
+
+It is a Docker project called `houseapp-mac` with its own volumes (`houseapp_mac_*`), so other Docker
+projects on the Mac are not touched. Folder layout on the Mac:
+
+```
+~/houseproject/HouseApp   the project files
+~/houseproject/run/app    the settings (.env, secret, root-only), backups, and which build is live
+```
+
+## First-time set-up
+
+1. Docker Desktop installed and **running** (whale icon in the menu bar says "running"). In Settings, tick
+   "Start Docker Desktop when you sign in" so it comes back after a restart.
+2. Copy the project into `~/houseproject/HouseApp` (git clone, or a copy from another computer).
+3. In Terminal: `cd ~/houseproject/HouseApp && infra/mac/setup.sh up`. The first run builds three images and takes
+   10 to 20 minutes; it prints the address when it is done.
+4. Open the address from another computer. Register an account; make yourself an administrator with
+   `infra/mac/setup.sh admin you@example.com`.
+
+## Everyday commands (run in `~/houseproject/HouseApp`)
+
+| Command | What it does |
+|---|---|
+| `infra/mac/setup.sh status` | what is running, which build, the address |
+| `infra/mac/setup.sh update` | rebuild from the files in the folder and switch to the new build; if the new build does not become healthy it returns to the old one by itself |
+| `infra/mac/setup.sh rollback` | go back to the previous build |
+| `infra/mac/setup.sh backup` | a database dump in `~/houseproject/run/app/backups` |
+| `infra/mac/setup.sh logs api` | follow a service's log (`api`, `worker`, `caddy`, `db`, `s3`, `segmenter`) |
+| `infra/mac/setup.sh down` | stop everything (data stays) |
+| `infra/mac/setup.sh purge` | stop and delete **all** data of this project |
+
+## Things that matter on a Mac
+
+- **Keep the Mac awake.** If it sleeps, the app stops answering. System Settings > Energy (or Battery): prevent
+  automatic sleeping when the display is off, or run `caffeinate -s` in a Terminal window.
+- **Fix its address.** The settings remember the address the Mac had at set-up. If your router gives it a new one,
+  run `setup.sh update` (it rewrites the links) or reserve a fixed address for the Mac in the router.
+- **The page is plain http**, because there is no domain name. That is fine on a home network. It means the sign-in
+  cookie is not the "secure only" kind (`COOKIE_SECURE=false`), and the app avoids browser features that only exist on
+  https pages (an id generator needed a fallback for this).
+- **Photo check.** The set-up uses the stand-in that accepts every photo. For the real check, add the Groq lines shown in
+  the comment of `~/houseproject/run/app/.env` (including your key) and run `setup.sh update`. Do not copy the key
+  anywhere else.
+- **Memory.** Docker Desktop has 8 GB by default (of 16 GB). That is enough for everything above. SAM 3 (below) runs outside
+  Docker and uses the rest.
+- **Data.** Accounts and projects live in the Docker volume `houseapp_mac_pgdata`, photos in `houseapp_mac_s3data`.
+  Take a `backup` before an `update` you are unsure about (an update also takes one by itself).
+
+## SAM 3 (text-prompted part finder): state on 2026-12-19
+
+SAM 2.1 (what runs now) outlines a part only after a click or box and cannot say what it is. SAM 3 takes words ("window",
+"door", "balcony") and outlines every match, which is what the problem statement's "identify the parts" (5.2) needs.
+
+- Prepared on the Mac: `~/houseproject/sam3` with Python 3.12, PyTorch 2.16 (Apple GPU support available) and the
+  Hugging Face `transformers` classes for SAM 3 (`Sam3Model`, `Sam3Processor`), run natively on macOS, not in Docker (Docker
+  on a Mac cannot use the Mac's GPU).
+- Not possible yet: the model files (`facebook/sam3`, about 3.5 GB) are gated by Meta with manual approval. Needed from
+  the owner: a free Hugging Face account, an access request on https://huggingface.co/facebook/sam3 (approved by Meta, can take a
+  while) and a read token, put on the Mac as `HF_TOKEN` in `~/houseproject/sam3/.env` (never in chat or git).
+- Then: run it on the test photos, compare with SAM 2.1, and if it is good wire a "Find the parts for me" button to it.

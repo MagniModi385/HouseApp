@@ -27,5 +27,6 @@ if [ -n "$dest" ]; then
 fi
 
 # keep only the newest 3 on this machine (the lifecycle rule on the bucket keeps 30 days there)
-ls -1t "$BACKUP_DIR"/houseapp-*.dump 2>/dev/null | tail -n +4 | xargs -r rm -f
+# (a loop, not "xargs -r": that option does not exist on a Mac)
+for old in $(ls -1t "$BACKUP_DIR"/houseapp-*.dump 2>/dev/null | tail -n +4); do rm -f "$old"; done
 echo "$file"

@@ -5,6 +5,7 @@ import {
   minPoints,
   type Point,
 } from './geometry'
+import { uuid } from './uuid'
 
 export interface EditorRegion {
   id: string
@@ -94,7 +95,7 @@ export function initialState(): EditorState {
   }
 }
 
-export const newId = () => crypto.randomUUID()
+export const newId = () => uuid()
 
 export function newRegion(
   label: string,

@@ -1,0 +1,52 @@
+# For hosting on a Mac at home (infra/mac/setup.sh). Used together with ../app-box/docker-compose.prod.yml:
+# it adds the file storage that Amazon S3 would give on a server, and the segmentation service (SAM 2.1,
+# the click-or-box helper). Nothing here is for the EC2 machines.
+services:
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+    ports:
+      # the browser loads photos straight from here (signed, short-lived links), so it must be reachable on the network
+      - "${S3_PORT:-9100}:9000"
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  segmenter:
+    image: ${SEGMENTER_IMAGE}:${TAG}
+    restart: unless-stopped
+    environment:
+      SEGMENTER_TOKEN: ${SEGMENTER_TOKEN}
+    # no published port: only the api and worker reach it, by name
+    volumes:
+      - segmenter_cache:/cache/hf
+    mem_limit: 4g
+    cpus: 4
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  api:
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  worker:
+    depends_on:
+      s3:
+        condition: service_healthy
+
+volumes:
+  s3data:
+    name: ${VOLUME_PREFIX:-houseapp}_s3data
+  segmenter_cache:
+    name: ${VOLUME_PREFIX:-houseapp}_segmenter_cache
