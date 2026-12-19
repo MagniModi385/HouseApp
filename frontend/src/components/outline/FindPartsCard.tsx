@@ -175,7 +175,7 @@ export function FindPartsCard(props: FindPartsCardProps) {
           {running && (
             <p className="flex items-start gap-2 text-body text-ink">
               <Spinner size="sm" className="mt-1 text-brand motion-reduce:animate-none" />
-              Looking at your photo… this takes about 15 seconds.
+              Looking at your photo… this takes about 20 seconds.
             </p>
           )}
           {!running && phase === 'failed' && (

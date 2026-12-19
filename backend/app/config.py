@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     s3_endpoint_url: str | None = None
     # Address a browser can reach, when it differs from s3_endpoint_url (Docker network name).
     s3_public_endpoint_url: str | None = None
+    # Instead of a public address for the storage: the web server forwards this path
+    # (for example "/files") to it, and links are made as "/files/<bucket>/<key>?..." on
+    # the site's own address (one address for everything, so one tunnel is enough).
+    # Used together with s3_endpoint_url.
+    s3_public_path_prefix: str | None = None
     s3_bucket: str = "houseapp"
     s3_region: str = "us-east-1"
     s3_access_key: str | None = None

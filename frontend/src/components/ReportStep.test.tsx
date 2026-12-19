@@ -41,7 +41,7 @@ describe('Report', () => {
   it('lists earlier reports with their size', async () => {
     setup()
     await open()
-    const list = await screen.findByRole('region', { name: 'Earlier reports' })
+    const list = await screen.findByRole('region', { name: 'Your reports' })
     expect(within(list).getByText('Design 1')).toBeInTheDocument()
     expect(within(list).getByText(/2\.4 MB/)).toBeInTheDocument()
   })
@@ -123,7 +123,7 @@ describe('Report', () => {
       }),
     })
     await open()
-    const list = await screen.findByRole('region', { name: 'Earlier reports' })
+    const list = await screen.findByRole('region', { name: 'Your reports' })
     expect(within(list).getByText('Ready')).toBeInTheDocument()
     expect(within(list).getByText('Making it')).toBeInTheDocument()
     expect(within(list).getByText('Waiting to start')).toBeInTheDocument()
@@ -141,7 +141,7 @@ describe('Report', () => {
       }),
     })
     await open()
-    const list = await screen.findByRole('region', { name: 'Earlier reports' })
+    const list = await screen.findByRole('region', { name: 'Your reports' })
     const rows = within(list).getAllByRole('row').slice(1)
     expect(rows[0]).toHaveTextContent('3.0 MB')
     expect(rows[1]).toHaveTextContent('1.0 MB')
@@ -157,7 +157,7 @@ describe('Report', () => {
       }),
     })
     await open()
-    await screen.findByRole('region', { name: 'Earlier reports' })
+    await screen.findByRole('region', { name: 'Your reports' })
     expect(await screen.findByText('Could not be made')).toBeInTheDocument() // the old row says so
     expect(screen.queryByRole('alert')).toBeNull() // but nothing needs doing
   })

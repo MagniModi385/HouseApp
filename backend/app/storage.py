@@ -1,4 +1,5 @@
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 import boto3
 from botocore.client import Config
@@ -31,6 +32,9 @@ class Storage:
             self._presign_client = boto3.client("s3", **public_kwargs)
         else:
             self._presign_client = self.client
+        self._path_prefix = ""
+        if settings.s3_endpoint_url and settings.s3_public_path_prefix:
+            self._path_prefix = "/" + settings.s3_public_path_prefix.strip("/")
 
     def ensure_bucket(self) -> None:
         try:
@@ -58,6 +62,17 @@ class Storage:
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
     def presign_get(self, key: str, expires_in: int = 900) -> str:
+        if self._path_prefix:
+            # Signed for the storage's own address; the web server forwards the path with
+            # that same Host, so the signature still holds. The link is relative: it opens
+            # on whatever address the site is reached at.
+            url = self.client.generate_presigned_url(
+                "get_object",
+                Params={"Bucket": self.bucket, "Key": key},
+                ExpiresIn=expires_in,
+            )
+            parts = urlsplit(url)
+            return f"{self._path_prefix}{parts.path}?{parts.query}"
         return self._presign_client.generate_presigned_url(
             "get_object",
             Params={"Bucket": self.bucket, "Key": key},

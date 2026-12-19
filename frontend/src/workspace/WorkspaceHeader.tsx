@@ -13,6 +13,8 @@ interface WorkspaceHeaderProps {
   project: Project
   overview: ProjectOverview
   onDesignChange: (id: string) => void
+  /** The open step: some steps show the save state beside their own Save button instead. */
+  step?: string
 }
 
 /** Whole rupees: the header is a summary, the estimate step has the paise. */
@@ -55,7 +57,7 @@ function estimateStat(overview: ProjectOverview, currency: string) {
 }
 
 /** The strip above the steps: where you are, the design in use, the area, the cost, and whether your work is kept. */
-export function WorkspaceHeader({ project, overview, onDesignChange }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ project, overview, onDesignChange, step }: WorkspaceHeaderProps) {
   const area = areaStat(project, overview)
   const estimate = estimateStat(overview, project.currency)
   const designs = overview.designs ?? []
@@ -111,7 +113,8 @@ export function WorkspaceHeader({ project, overview, onDesignChange }: Workspace
         </div>
 
         <div className="order-2 md:order-3 md:ml-auto">
-          <SaveStateIndicator />
+          {/* the outline and measure steps show the same words next to their Save button */}
+          {step !== 'regions' && step !== 'measure' && <SaveStateIndicator />}
         </div>
       </Container>
     </div>

@@ -267,10 +267,10 @@ describe('Outline step', () => {
 
     await pickOutline('Wall')
     fireEvent.change(await screen.findByLabelText('What is it?'), { target: { value: 'door' } })
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(await screen.findByText('All changes saved')).toBeInTheDocument()
     const put = calls.find((c) => c.method === 'PUT')!
     expect(put.path).toBe('/images/i1/regions')
     const body = put.body as { version: number; regions: { id: string; label: string; attributes: object }[] }
@@ -421,7 +421,7 @@ describe('Outline step', () => {
     ])
     expect(within(toolbar).getByRole('button', { name: 'Undo' })).toBeDisabled()
     expect(within(toolbar).getByRole('button', { name: 'Save' })).toBeDisabled()
-    expect(within(toolbar).getByText('Saved')).toBeInTheDocument()
+    expect(within(toolbar).getByText('All changes saved')).toBeInTheDocument()
     expect(await screen.findByText('All changes saved')).toBeInTheDocument() // the header, via useReportSaveState
 
     // the other tools are one press away
@@ -436,7 +436,7 @@ describe('Outline step', () => {
 
     await pickOutline('Wall')
     fireEvent.change(await screen.findByLabelText('What is it?'), { target: { value: 'door' } })
-    expect(within(toolbar).getByText('Unsaved changes')).toBeInTheDocument()
+    expect(within(toolbar).getByText('Not saved yet')).toBeInTheDocument()
     expect(screen.getByText('Not saved yet')).toBeInTheDocument() // the header
     expect(within(toolbar).getByRole('button', { name: 'Save' })).toBeEnabled()
   })
@@ -547,11 +547,11 @@ describe('Outline step', () => {
     fireEvent.change(await screen.findByLabelText('What is it?'), { target: { value: 'door' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    // the toolbar and the header
-    await waitFor(() => expect(screen.getAllByText("Couldn't save")).toHaveLength(2))
+    // beside the Save button (the project header leaves its own out on this step)
+    await waitFor(() => expect(screen.getAllByText("Couldn't save")).toHaveLength(1))
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     fireEvent.change(screen.getByLabelText('What is it?'), { target: { value: 'window' } })
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument()
   })
 })
 
@@ -739,8 +739,8 @@ describe('Measure step', () => {
     expect(text).toMatch(/3 ft × 7 ft/)
     expect(text).toMatch(/30%/)
     expect(text).toMatch(/not for a wrongly typed length/)
-    expect(text).toMatch(/15% too low gave an area about 13% too small/)
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(text).toMatch(/15% too low gives an area about 13% too small/)
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument()
 
     // and the way back
     fireEvent.click(screen.getByRole('button', { name: 'Type the width and height instead' }))
@@ -790,7 +790,7 @@ describe('Measure step', () => {
     const field = await screen.findByLabelText(/real length of the across line/i)
     fireEvent.change(field, { target: { value: '3' } })
     expect(field).toHaveValue(3)
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument()
     // one length is all that is needed on a wall seen straight on
     expect(screen.queryByRole('button', { name: /^Mark a length$/ })).toBeNull()
     expect(screen.queryByLabelText(/real length of the upward line/i)).toBeNull()
@@ -1174,10 +1174,10 @@ describe('Outline with help', () => {
       points: [{ x: expect.any(Number), y: expect.any(Number), label: 1 }],
       box: null,
     })
-    expect(screen.getByText('Saved')).toBeInTheDocument() // nothing was added yet
+    expect(screen.getByText('All changes saved')).toBeInTheDocument() // nothing was added yet
 
     fireEvent.click(screen.getByRole('button', { name: 'Use this outline' }))
-    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument()
+    expect(await screen.findByText('Not saved yet')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
     const sent = (calls.find((c) => c.method === 'PUT')!.body as { regions: { source: string; label: string }[] }).regions

@@ -151,7 +151,7 @@ async function run(kind) {
   )
   check(dashed === 7, `7 dashed suggestions are drawn on the photo (${dashed})`)
   check((await counts()) === 'Walls 0, Windows 0, Doors 0', 'nothing is added yet')
-  check(await page.getByText('Saved', { exact: true }).isVisible(), 'and nothing is unsaved')
+  check(await page.getByText('All changes saved', { exact: true }).isVisible(), 'and nothing is unsaved')
   await card.getByRole('checkbox', { name: 'Door 1' }).hover()
   await page.waitForTimeout(150)
   await shot('result', 'Parts we found')
@@ -164,7 +164,7 @@ async function run(kind) {
   // a click on the photo while the card is open adds nothing
   const stageBox = await page.locator('canvas').first().boundingBox()
   await page.mouse.click(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2)
-  check(await page.getByText('Saved', { exact: true }).isVisible(), 'a click on the photo adds nothing')
+  check(await page.getByText('All changes saved', { exact: true }).isVisible(), 'a click on the photo adds nothing')
   if (phone) check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'no sideways scroll on the phone')
 
   // 3. untick a window, add
@@ -173,7 +173,7 @@ async function run(kind) {
   await card.getByRole('button', { name: 'Add the ticked parts' }).click()
   await card.waitFor({ state: 'detached' })
   check((await counts()) === 'Walls 1, Windows 2, Doors 2', 'the checklist counts: Walls 1, Windows 2, Doors 2')
-  check(await page.getByText('Unsaved changes').isVisible(), 'the work is unsaved')
+  check(await page.getByText('Not saved yet').isVisible(), 'the work is unsaved')
   check(await page.getByRole('button', { name: /^Next: / }).isDisabled(), 'Next stays shut until saved')
   await shot('added', 'What to do')
 
@@ -181,7 +181,7 @@ async function run(kind) {
   step('undo')
   await page.getByRole('button', { name: 'Undo' }).click()
   check((await counts()) === 'Walls 0, Windows 0, Doors 0', 'one Undo removes every added part')
-  check(await page.getByText('Saved', { exact: true }).isVisible(), 'and the work is as saved again')
+  check(await page.getByText('All changes saved', { exact: true }).isVisible(), 'and the work is as saved again')
 
   // 5. add again, save, Next opens
   step('add again, save')
@@ -199,7 +199,7 @@ async function run(kind) {
   await page.getByText('Those parts are already outlined, so nothing new was added.').waitFor()
 
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByText('Saved', { exact: true }).waitFor()
+  await page.getByText('All changes saved', { exact: true }).waitFor()
   const next = page.getByRole('button', { name: /^Next: / })
   await page.waitForTimeout(600)
   check(await next.isEnabled(), 'saved: Next opens')

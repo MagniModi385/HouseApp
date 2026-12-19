@@ -264,7 +264,7 @@ export function PreviewStep({ project }: { project: Project }) {
       {anyStale && <ReportStale />}
       <Card>
         <CardBody className="space-y-4">
-          <Field label="Design">
+          <Field label="Design in use">
             <Select value={designId} onChange={(e) => setDesignId(e.target.value)}>
               {(designs ?? []).map((v) => (
                 <option key={v.id} value={v.id}>

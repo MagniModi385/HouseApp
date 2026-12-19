@@ -76,8 +76,9 @@ Only the photo check goes to an outside service.
 
 ## How it is run, and what that means
 
-- It runs on **one Mac at home**, in Docker, reached over the home network at an address like `http://192.168.1.9:8088`. The page is **plain http**, with no
-  encryption, so use it only on a network you trust. The Mac must be awake and the address should be fixed in the router.
+- It runs on **one Mac at home**, in Docker, reached over the home network at an address like `http://192.168.1.9:8088`, and (when the owner opens it) through an
+  **ngrok link** such as `https://xxxx.ngrok-free.app` that changes each time. On the home network the page is **plain http**, with no encryption: use it only on a network you trust.
+  Through ngrok the link is https, but anyone who has it can register: do not put anything private in it. The Mac must be awake and the address should be fixed in the router.
 - It is built for **one tester**: it has not been load tested, and there is **no password reset by e-mail**. Data lives in Docker volumes on that Mac and is
   backed up only when someone runs a backup.
 - The photo check needs internet and a Groq key; without it the stand-in check accepts every photo.

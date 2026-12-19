@@ -155,7 +155,7 @@ describe('Find the parts for me', () => {
     const button = await findButton()
     fireEvent.click(button)
 
-    expect(await screen.findByText(/Looking at your photo… this takes about 15 seconds/)).toBeInTheDocument()
+    expect(await screen.findByText(/Looking at your photo… this takes about 20 seconds/)).toBeInTheDocument()
     expect(button).toBeDisabled()
     expect(button).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('region', { name: 'Find the parts for me' })).toHaveAttribute('aria-busy', 'true')
@@ -208,7 +208,7 @@ describe('Find the parts for me', () => {
     fireEvent.click(list.getByRole('checkbox', { name: 'Window 2' }))
     expect(dashedOutlines().filter((l) => l.getParent()!.opacity() < 1)).toHaveLength(2)
     // they are not outlines yet
-    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(screen.getByText('All changes saved')).toBeInTheDocument()
   })
 
   it('picks out an outline on the photo while its row is hovered or focused', async () => {
@@ -238,7 +238,7 @@ describe('Find the parts for me', () => {
     // the card is gone, the button is back, and the work is waiting to be saved
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Parts we found' })).toBeNull())
     expect(screen.getByRole('button', { name: 'Find the parts for me' })).toBeEnabled()
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument()
     expect(dashedOutlines()).toHaveLength(0)
     expect(counts('Walls 1, Windows 2, Doors 2')).toBeInTheDocument()
     expect(screen.getByText('Added 6 parts. Check them on the photo and drag any corner that is off.')).toBeInTheDocument()
@@ -251,7 +251,7 @@ describe('Find the parts for me', () => {
     // one Undo takes them all away
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(counts('Walls 0, Windows 0, Doors 0')).toBeInTheDocument()
-    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(screen.getByText('All changes saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
   })
 
@@ -263,7 +263,7 @@ describe('Find the parts for me', () => {
     })
     const list = await runFind()
     fireEvent.click(list.getByRole('button', { name: 'Add the ticked parts' }))
-    await screen.findByText('Unsaved changes')
+    await screen.findByText('Not saved yet')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true))
 
@@ -275,14 +275,14 @@ describe('Find the parts for me', () => {
     expect(sent.find((r) => r.label === 'window')!.attributes).toEqual({ treat_as_opening: true })
     // the wall goes first, so the openings are drawn over it
     expect(sent.find((r) => r.label === 'wall')!.z_order).toBeLessThan(Math.min(...sent.filter((r) => r.label !== 'wall').map((r) => r.z_order)))
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(await screen.findByText('All changes saved')).toBeInTheDocument()
   })
 
   it('leaves out a part that is already outlined (same label, boxes overlap by more than half)', async () => {
     setup({}, { regions: [existingRegion()] })
     const list = await runFind()
     fireEvent.click(list.getByRole('button', { name: 'Add the ticked parts' }))
-    await screen.findByText('Unsaved changes')
+    await screen.findByText('Not saved yet')
     expect(counts('Walls 1, Windows 3, Doors 2')).toBeInTheDocument() // 1 of the 3 windows was there already
     expect(screen.getByText(/1 was already outlined, so we left it out/)).toBeInTheDocument()
   })
@@ -291,7 +291,7 @@ describe('Find the parts for me', () => {
     setup()
     const list = await runFind()
     fireEvent.click(list.getByRole('button', { name: 'Add the ticked parts' }))
-    await screen.findByText('Unsaved changes')
+    await screen.findByText('Not saved yet')
 
     fireEvent.click(await findButton())
     const again = within(await card())
@@ -306,7 +306,7 @@ describe('Find the parts for me', () => {
     setup({}, { regions: [existingRegion({ label: 'door' })] })
     const list = await runFind()
     fireEvent.click(list.getByRole('button', { name: 'Add the ticked parts' }))
-    await screen.findByText('Unsaved changes')
+    await screen.findByText('Not saved yet')
     expect(counts('Walls 1, Windows 3, Doors 3')).toBeInTheDocument()
   })
 
@@ -316,7 +316,7 @@ describe('Find the parts for me', () => {
     fireEvent.click(list.getByRole('button', { name: 'Not now' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Parts we found' })).toBeNull())
     expect(dashedOutlines()).toHaveLength(0)
-    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(screen.getByText('All changes saved')).toBeInTheDocument()
     expect(counts('Walls 0, Windows 0, Doors 0')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Find the parts for me' })).toBeEnabled()
   })
@@ -333,7 +333,7 @@ describe('Find the parts for me', () => {
     await runFind()
     clickPhoto(400, 400)
     clickPhoto(450, 450)
-    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(screen.getByText('All changes saved')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Parts we found' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Drawing an outline' })).toBeNull()
   })

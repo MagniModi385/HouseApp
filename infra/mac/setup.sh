@@ -6,6 +6,9 @@
 #   infra/mac/setup.sh up           build the images and start everything (first run: 10 to 20 minutes)
 #   infra/mac/setup.sh start        bring everything up again WITHOUT rebuilding (opens Docker Desktop if needed, waits until the
 #                                   models are loaded, prints the address). Use this after a restart of the Mac.
+#   infra/mac/setup.sh public       make the site reachable from the internet through ngrok and print the link
+#                                   (needs ngrok signed in on this Mac; `start --public` does it after starting)
+#   infra/mac/setup.sh unpublic     close the ngrok tunnel
 #   infra/mac/setup.sh status       what is running and where to open it
 #   infra/mac/setup.sh update       rebuild from the files in this folder and switch to the new build
 #   infra/mac/setup.sh rollback     go back to the build before this one
@@ -97,9 +100,12 @@ prepare() {
   mkdir -p "$run/media"
   set_env MEDIA_DIR "$run/media"
   local ip; ip="$(lan_ip)"
-  set_env SITE_ADDRESS "http://$ip"
-  set_env S3_PUBLIC_ENDPOINT_URL "http://$ip:$(grep '^S3_PORT=' "$APP_DIR/.env" | cut -d= -f2)"
-  set_env CSP_IMG_EXTRA "http://$ip:$(grep '^S3_PORT=' "$APP_DIR/.env" | cut -d= -f2)"
+  # any host name: the same site answers on the Mac's address and on a tunnel's address
+  set_env SITE_ADDRESS ":80"
+  # photos and renders are fetched through the site itself (/files/...), so one address is enough
+  set_env S3_PUBLIC_PATH_PREFIX "/files"
+  set_env S3_PUBLIC_ENDPOINT_URL ""
+  set_env CSP_IMG_EXTRA ""
   set_env PUBLIC_IP "$ip"
 }
 
@@ -153,8 +159,39 @@ ensure_awake() {
   if [ -f "$plist" ] && ! launchctl list 2>/dev/null | grep -q com.houseapp.caffeinate; then launchctl load "$plist" 2>/dev/null || true; fi
 }
 
+# the address the ngrok agent is serving, if one is running
+tunnel_url() {
+  curl -s --max-time 3 http://127.0.0.1:4040/api/tunnels 2>/dev/null |
+    python3 -c "import sys,json; t=json.load(sys.stdin).get('tunnels',[]); print(t[0]['public_url'] if t else '')" 2>/dev/null || true
+}
+
+# ngrok refuses agents that are too old: a current copy kept in ~/houseproject/bin is used before the installed one
+ngrok_bin() {
+  local own; own="$(cd "$repo/.." && pwd)/bin/ngrok"
+  if [ -x "$own" ]; then echo "$own"; else command -v ngrok || true; fi
+}
+
+open_tunnel() {
+  local ngrok; ngrok="$(ngrok_bin)"
+  [ -n "$ngrok" ] || die "ngrok is not installed on this Mac (download it from ngrok.com into ~/houseproject/bin)"
+  local url; url="$(tunnel_url)"
+  if [ -z "$url" ]; then
+    local domain args port
+    port="$(grep '^HTTP_PORT=' "$APP_DIR/.env" | cut -d= -f2)"
+    domain="$(grep '^NGROK_DOMAIN=' "$APP_DIR/.env" 2>/dev/null | cut -d= -f2 || true)"
+    args=(http "127.0.0.1:$port" --log=stdout)
+    [ -n "$domain" ] && args+=("--url=$domain")
+    mkdir -p "$run"
+    nohup "$ngrok" "${args[@]}" > "$run/ngrok.log" 2>&1 &
+    for _ in $(seq 1 30); do sleep 1; url="$(tunnel_url)"; [ -n "$url" ] && break; done
+  fi
+  [ -n "$url" ] || die "the ngrok tunnel did not open: see $run/ngrok.log"
+  echo
+  echo "PUBLIC LINK (anyone with it can open the site): $url"
+}
+
 cmd="${1:-help}"; shift || true
-case "$cmd" in start|help) ;; *) ensure_docker ;; esac
+case "$cmd" in start|help|unpublic) ;; *) ensure_docker ;; esac
 case "$cmd" in
   start)
     ensure_docker open
@@ -168,7 +205,10 @@ case "$cmd" in
       sleep 3
     done
     wait_for_models
-    status ;;
+    status
+    case " $* " in *" --public "*) open_tunnel ;; *) [ -z "$(tunnel_url)" ] || echo "public link: $(tunnel_url)" ;; esac ;;
+  public) open_tunnel ;;
+  unpublic) pkill -f "ngrok http" 2>/dev/null && echo "the public link is closed" || echo "no tunnel was running" ;;
   up|update)
     prepare
     tag="$(new_tag)"
@@ -176,7 +216,7 @@ case "$cmd" in
     say "starting :$tag"
     deploy "$tag"
     status ;;
-  status) status ;;
+  status) status; [ -z "$(tunnel_url)" ] || echo "public link: $(tunnel_url)" ;;
   rollback) "$scripts/rollback.sh"; status ;;
   admin) dcm exec -T api python -m app.cli create-admin "${1:?usage: setup.sh admin <email>}" ;;
   backup) "$scripts/backup.sh" manual ;;

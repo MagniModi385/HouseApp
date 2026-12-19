@@ -326,6 +326,11 @@ export function MaterialsStep({ project }: { project: Project }) {
       {variants.data.length > 0 && designs && (
         <DesignBar designs={designs} design={design} onSelect={setDesignId} actions={actions} />
       )}
+      {variants.data.length > 0 && (
+        <p className="-mt-2 text-small text-ink-soft">
+          A design is one set of material choices for the house. Copy it to try another and compare what they cost.
+        </p>
+      )}
 
       <GuidanceSummary
         guidance={guidance.data}
@@ -345,7 +350,7 @@ export function MaterialsStep({ project }: { project: Project }) {
         </div>
         {parts.length === 0 ? (
           <p className="rounded-card border border-line bg-surface p-4 text-body text-ink-soft">
-            Nothing to put materials on yet. Outline the parts of the house in step 3, then measure them in step 4.
+            Nothing to put materials on yet. First use Outline the parts, then Measure.
           </p>
         ) : (
           <PartsList rows={rows} units={units} hovered={hovered} onHover={setHovered} onChoose={choose} />

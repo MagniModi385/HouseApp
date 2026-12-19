@@ -143,7 +143,7 @@ function Workspace({ project }: { project: Project }) {
 
   return (
     <WorkspaceContext value={value}>
-      <WorkspaceHeader project={project} overview={overview} onDesignChange={setDesignId} />
+      <WorkspaceHeader project={project} overview={overview} onDesignChange={setDesignId} step={step} />
 
       <Container width="wide" className={cn('py-4 sm:py-6', !desktop && 'pb-44')}>
         <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">

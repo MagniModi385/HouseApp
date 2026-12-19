@@ -177,9 +177,9 @@ export function SizeQuestion({ plane, door, units, marking, problem, onChange, o
           {way === 'door' && (
             <Notice tone="warn" title="The result is only as good as the door is standard">
               We take the door to be about {doorSize(units)}. If yours is wider or taller, every area on this wall is
-              off with it: in a real-photo check, a wide, non-standard door gave an area about 30% off. The percentage
-              shown with the result is for the method, not for a wrongly typed length: a height typed 15% too low gave
-              an area about 13% too small.
+              off with it: a wide, non-standard door can throw the areas off by about 30%. The percentage shown with
+              the result is for the method, not for a wrongly typed length: a height typed 15% too low gives an area
+              about 13% too small.
             </Notice>
           )}
 

@@ -169,7 +169,7 @@ describe('Preview', () => {
     const api = setup({ 'GET /variants/v2/renders?light=left': () => ({ body: [photo({ has_materials: false, render: null })] }) })
     await open()
     await screen.findByRole('article', { name: 'Front' })
-    fireEvent.change(screen.getByLabelText('Design'), { target: { value: 'v2' } })
+    fireEvent.change(within(screen.getByRole('region', { name: 'Preview' })).getByLabelText('Design in use'), { target: { value: 'v2' } })
     await waitFor(() => expect(api.calls.some((c) => c.path.startsWith('/variants/v2/renders'))).toBe(true))
   })
 

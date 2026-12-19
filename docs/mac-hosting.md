@@ -52,10 +52,27 @@ bash ~/houseproject/start-houseapp.sh
 It opens Docker Desktop if it is not running, starts every container (nothing is rebuilt), waits until the models are loaded, keeps the Mac awake
 and prints the address. Use it after a restart of the Mac. `infra/mac/setup.sh update` is for a new version of the code, and `infra/mac/setup.sh down` stops it all.
 
+## A link anyone can open (ngrok)
+
+```bash
+bash ~/houseproject/start-houseapp.sh --public     # or, when it is already running:  HouseApp/infra/mac/setup.sh public
+```
+
+It prints something like `https://xxxx.ngrok-free.app`. Anyone with that link can use the whole site from anywhere. `setup.sh unpublic` closes it.
+
+- ngrok must be signed in on the Mac (it already is). It needs agent version 3.31 or newer, so a current copy is kept in `~/houseproject/bin/ngrok` and used first.
+- A free ngrok link **changes every time it is opened** and shows each new visitor a one-time "visit site" page. For a fixed address, reserve a free domain in
+  the ngrok dashboard and put `NGROK_DOMAIN=<name>.ngrok-free.app` in `~/houseproject/run/app/.env`.
+- Photos and renders are now served through the site itself (`/files/...`, signed and short-lived), so the one link is enough; nothing else is opened on the network.
+- **Be aware:** anyone can register, upload photos, use the photo check (Groq's free daily limit is shared by everybody) and make the Mac's CPU work (about 20 s per
+  Find the parts). Per-person limits exist (Settings, administrators). Do not put real customers' photos or details in it, and close the link when you are not testing.
+  The page the link serves is the same plain-http app; ngrok adds the https in front.
+
 ## Everyday commands (run in `~/houseproject/HouseApp`)
 
 | Command | What it does |
 |---|---|
+| `infra/mac/setup.sh public` / `unpublic` | open / close the ngrok link |
 | `infra/mac/setup.sh start` | bring everything up again without rebuilding (same as the start script) |
 | `infra/mac/setup.sh status` | what is running, which build, the address |
 | `infra/mac/setup.sh update` | rebuild from the files in the folder and switch to the new build; if the new build does not become healthy it returns to the old one by itself |

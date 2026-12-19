@@ -8,8 +8,9 @@ interface StepNoticeProps {
 }
 
 /**
- * Shown above a step that is locked: what is missing and a button to the step that fixes it. The
- * step below it still works; this is guidance, not a wall.
+ * Shown above a step that is locked: what is missing and a button to the step that fixes it. (A locked
+ * step normally sends you to the step that holds it up, so this is only seen for a moment, or where a
+ * page shows a locked step on its own.)
  */
 export function StepNotice({ status, onGoTo }: StepNoticeProps) {
   if (status.state !== 'locked' || !status.reason) return null
@@ -26,7 +27,7 @@ export function StepNotice({ status, onGoTo }: StepNoticeProps) {
         )
       }
     >
-      {status.reason}. You can look around, but there is nothing to work on until it is done.
+      {status.reason}. This step opens as soon as that one is complete.
     </Notice>
   )
 }

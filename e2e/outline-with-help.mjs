@@ -81,7 +81,7 @@ await page.screenshot({ path: 'shots/assist-box.png' })
 await page.getByRole('button', { name: 'Use this outline' }).click()
 
 await page.getByRole('button', { name: 'Save' }).click()
-await page.getByText('Saved', { exact: true }).waitFor()
+await page.getByText('All changes saved', { exact: true }).waitFor()
 step('saved')
 const list = await page.getByRole('region', { name: 'What to do' }).innerText().catch(() => '')
 console.log(list.replace(/\n+/g, ' | ').slice(0, 300))

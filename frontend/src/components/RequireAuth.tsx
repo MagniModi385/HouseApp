@@ -41,7 +41,8 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
             </Link>
           }
         >
-          Your account can't open this page.
+          Your account can't open this page. Settings are for administrators: ask whoever runs this app to make your
+          account one.
         </EmptyState>
       </Container>
     )

@@ -73,7 +73,7 @@ interface ReportListProps {
 /** Every report made for this project, newest first, each with its own download. */
 export function ReportList({ reports, error }: ReportListProps) {
   return (
-    <Card as="section" aria-label="Earlier reports" className="overflow-hidden">
+    <Card as="section" aria-label="Your reports" className="overflow-hidden">
       <CardHeader
         as="h3"
         title="Your reports"

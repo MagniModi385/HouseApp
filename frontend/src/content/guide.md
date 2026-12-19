@@ -54,7 +54,7 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 
 **You should see**
 
-- A green **Saved** next to the buttons, and **All changes saved** in the project header.
+- **All changes saved** next to the buttons (in the project header on the other steps).
 - If you leave a field wrong (for example a percentage above 50), a red message under it after you press **Save**: "Enter a number from 0 to 50."
 
 **Why it matters / what to check**
@@ -102,7 +102,7 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 **Do**
 
 1. If the photo list has several photos, pick one in the row of small photos above the photo.
-2. Optional shortcut: press **Find the parts for me** and wait about 20 seconds (the card says "about 15 seconds"). The app suggests the wall, windows and doors as dashed outlines on the photo and lists them. Tick the ones that are right and press **Add the ticked parts**. Press **Not now** to put the suggestions away.
+2. Optional shortcut: press **Find the parts for me** and wait about 20 seconds. The app suggests the wall, windows and doors as dashed outlines on the photo and lists them. Tick the ones that are right and press **Add the ticked parts**. Press **Not now** to put the suggestions away.
 3. Or draw by hand: press **Wall**, **Window** or **Door** under **What do you want to outline?**, then click around the part on the photo. Double-click or press Enter to finish (or press **Finish outline**). **More parts** folds out Part of a wall, Gate, Balcony, Parapet, Compound wall, Pillar, Railing, Roof edge and **Tree, car or pole in front**.
 4. Optional help: press **Outline with help**, then click on the part (or choose **Draw a box around it** and click two opposite corners). A suggested outline appears; press **Use this outline** or **Start again**.
 5. Fine-tune: drag the white dots to move a corner. Click a small circle on a side to add a dot. Double-click a dot (press and hold on a phone) to remove it. Press **Undo** for mistakes.
@@ -112,7 +112,7 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 **You should see**
 
 - The **What to do** checklist: "1. Trace the whole wall (needed)", "2. Trace each window and door (optional, they are taken off the wall)", "3. Press Save, then Next", with a count line "Walls 1, Windows 4, Doors 1".
-- After saving a wall: "Your wall is saved. You are ready to go on: press Next." and **Saved** beside the Save button.
+- After saving a wall: "Your wall is saved. You are ready to go on: press Next." and **All changes saved** beside the Save button.
 - Under the photo: "Choose a part, then click around it on the photo. Drag the white dots to fine-tune a shape." After **Find the parts for me**: "The dashed outlines are suggestions. Nothing is added until you press Add the ticked parts."
 
 **Why it matters / what to check**
@@ -160,6 +160,8 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 
 ### Step 5. Choose materials
 
+> A **design** is one set of material choices for the house. The first one, **Design 1**, is made for you when you open this step. Copy it to try another and compare what they cost.
+
 **Do**
 
 1. Under **Parts of the house**, find a part (for example "Front: Wall 1") and press **Choose**. Or click the part on the photo.
@@ -191,7 +193,7 @@ Every step has **Back** and **Next: ...** buttons at the bottom. If **Next** is 
 
 **Do**
 
-1. Check **Design** (and the **Design in use** switcher in the header) shows the design you want.
+1. Check **Design in use** (here, and the switcher in the header) shows the design you want.
 2. Choose **Light comes from**: **The left** or **The right**.
 3. Choose how to compare: **Slide** (drag the handle across the photo) or **Side by side**.
 4. Press **Make preview** and wait about 15 to 30 seconds.
@@ -340,7 +342,7 @@ The file names are relative to `frontend/src/`.
 - **Top bar** (`App.tsx`, `TopBar`): the **HouseApp** logo (back to your projects), **Projects**, the Help links, and the account menu. On a project it lines up with the wide workspace. A hidden "Skip to the main content" link is for keyboard users.
 - **Account menu** (`App.tsx`, `AccountMenu`, `ui/Menu.tsx`): your initial and name. It opens **Settings** (administrators only) and **Sign out**.
 - **Toasts** (`components/ToastHost.tsx`, `store/uiStore.ts`, `lib/toastError.ts`): small messages at the bottom. Good news goes away after six seconds. A problem stays until you press **Dismiss notification**. Their wording comes from `i18n/errors.ts`.
-- **The save indicator** (`workspace/SaveStateIndicator.tsx`, `ui/SaveState.tsx`, `store/saveStateStore.ts`, `workspace/useSaveState.ts`): top right of the project header. It says **All changes saved**, **Saving...**, **Not saved yet**, **Needs updating** or **Couldn't save**. Some steps replace the words (for example **Estimate needs updating**, **Making the report...**).
+- **The save indicator** (`workspace/SaveStateIndicator.tsx`, `ui/SaveState.tsx`, `store/saveStateStore.ts`, `workspace/useSaveState.ts`): top right of the project header (on the Outline and Measure steps the same words sit beside the **Save** button instead). It says **All changes saved**, **Saving...**, **Not saved yet**, **Needs updating** or **Couldn't save**. Some steps replace the words (for example **Estimate needs updating**, **Making the report...**).
 - **Notices** (`ui/Notice.tsx`): coloured boxes with a title, a sentence and sometimes a button. Blue is information, green is good, amber asks you to check, red is a problem.
 - **Step notice** (`workspace/StepNotice.tsx`): "This step is not ready yet", shown over a locked step, with a button to the step that fixes it.
 - **Confirmation dialogs** (`ui/ConfirmDialog.tsx`, `ui/Dialog.tsx`): ask before anything is lost: deleting a project (**Yes, delete** / **Keep it**), removing a photo (**Remove photo** / **Keep it**), deleting a design (**Delete design**).
@@ -364,7 +366,7 @@ The file names are relative to `frontend/src/`.
 - **Wall condition** card: **Wall condition today**.
 - **Display units** card: a two-way switch **Show areas in** (**Square feet** / **Square metres**).
 - **Costs** card: **Contingency**, **GST on materials**, **GST on labour**, **Scaffolding** (**Not needed** / **By area** / **Fixed amount**) and the matching rate field ("Scaffolding rate per square foot", "per square metre", or "Scaffolding amount per storey and side").
-- **Save**, **Discard changes** and the green **Saved** line.
+- **Save**, **Discard changes** and the green "Saved. Changes apply within 30 seconds." line.
 
 ### Step 2. Upload photos (`components/UploadStep.tsx`)
 
@@ -383,7 +385,7 @@ The file names are relative to `frontend/src/`.
 - **Part buttons** (`components/outline/PartButtons.tsx`): **What do you want to outline?** with big **Wall**, **Window**, **Door** buttons and a folded **More parts** list (`components/MoreOptions.tsx`).
 - **Draw card** (`components/outline/DrawCard.tsx`): while drawing, "Drawing: wall", how many points are placed, **Cancel** and **Finish outline**.
 - **Assist card** (`components/outline/AssistCard.tsx`): **Outline with help**: **Click on the part** or **Draw a box around it**, a status line, a tick box **The next click marks what to leave out**, and **Cancel**, **Start again**, **Use this outline**.
-- **Toolbar** (`components/outline/EditorToolbar.tsx`, `components/outline/ToolButton.tsx`): **Outline with help** (greyed with a reason when it cannot be used, for example "Not for railings or roof edges"), **Undo**, **More tools**, the **save state** and **Save**. **More tools** opens **Select and edit**, **Move the photo**, **Redo**, **Fit to screen**, and "Zoom with the scroll wheel or by pinching."
+- **Toolbar** (`components/outline/EditorToolbar.tsx`, `components/outline/ToolButton.tsx`): **Outline with help** (greyed with a reason when it cannot be used, for example "Not for railings or roof edges"), **Undo**, **More tools**, the **save state** (**All changes saved** or **Not saved yet**) and **Save**. **More tools** opens **Select and edit**, **Move the photo**, **Redo**, **Fit to screen**, and "Zoom with the scroll wheel or by pinching."
 - **Photo switcher** (`components/outline/PhotoSwitcher.tsx`): small photos in a row, only when you have more than one.
 - **Photo canvas** (`components/PhotoCanvas.tsx`): the photo with your outlines in colour and white corner dots to drag.
 - **Selected outline card** (`components/RegionPanel.tsx`): **What is it?**, **Delete outline**, and **More options** (a few settings for the kind, such as **Cut it out of the wall area** for windows and doors, **Which wall is it on?**, **Bring forward**, **Send back**).
@@ -433,7 +435,7 @@ The file names are relative to `frontend/src/`.
 
 - **What is in the report** (`components/report/ReportContents.tsx`): nine items, from "Photos and the preview" to "A blank page for the contractor".
 - **Make a report** (`components/ReportStep.tsx`): the big button, the **Before it is made** list, and the progress box.
-- **Your reports** (`components/report/ReportList.tsx`): the table of earlier reports (**Design**, **Made**, **Size**, **Status**) with **Download PDF** on each ready one. Its accessible name is **Earlier reports**.
+- **Your reports** (`components/report/ReportList.tsx`): the table of earlier reports (**Design**, **Made**, **Size**, **Status**) with **Download PDF** on each ready one. 
 
 ## Things that can look wrong, and what to do
 

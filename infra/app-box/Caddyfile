@@ -21,6 +21,8 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		# photos and previews are loaded from private S3 links (signed, short-lived)
 		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://*.amazonaws.com {$CSP_IMG_EXTRA:}; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		# a site reached through a tunnel must not be listed by search engines
+		X-Robots-Tag "noindex, nofollow"
 		-Server
 	}
 
@@ -28,6 +30,14 @@
 	@api path /api/* /ready /health
 	handle @api {
 		reverse_proxy api:8000
+	}
+
+	# the photo and render storage, on the site's own address: the API makes relative links
+	# (/files/<bucket>/<key>?signature) that are signed for the storage's own host, so the Host header is set to it
+	handle_path /files/* {
+		reverse_proxy s3:9000 {
+			header_up Host s3:9000
+		}
 	}
 
 	# files kept next to the server, not inside the app: the walkthrough video of the Help page

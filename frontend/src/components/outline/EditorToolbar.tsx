@@ -75,10 +75,8 @@ export function EditorToolbar(props: EditorToolbarProps) {
       />
 
       <div className="ml-auto flex items-center gap-3 pr-1">
-        <SaveState
-          state={saveState}
-          label={saveState === 'saved' ? 'Saved' : saveState === 'unsaved' ? 'Unsaved changes' : undefined}
-        />
+        {/* the same words as everywhere else; the project header leaves its own out on these steps */}
+        <SaveState state={saveState} />
         <Button
           variant="primary"
           size="sm"

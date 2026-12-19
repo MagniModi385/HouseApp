@@ -11,7 +11,7 @@ const WARNINGS: Record<string, string> = {
   COPY_SOURCE_MISSING: 'This side should copy another one, but no side to copy is chosen.',
   MANUAL_SIZE_MISSING: 'Type this side\u2019s width and height.',
   REGION_NOT_ON_A_WALL: 'An outline is not on any wall, so it is not measured.',
-  WALL_SIZE_IMPLAUSIBLE: 'A wall is shorter than 1 m or longer than 40 m. Check the width and height you typed.',
+  WALL_SIZE_IMPLAUSIBLE: 'A wall is narrower than 1 m, wider than 40 m or taller than 25 m. Check the width and height you typed.',
   WALL_TOO_TALL_FOR_STOREYS: 'A wall is taller than the number of storeys allows. Check its height, or the storeys in the project details.',
   OPENINGS_TAKE_MOST_OF_THE_WALL: 'Windows and doors take most of a wall. Check that they are outlined correctly.',
   WINDOW_SIZE_IMPLAUSIBLE: 'A window looks unusually large. Check the size you gave for its wall.',
