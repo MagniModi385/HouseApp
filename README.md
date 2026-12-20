@@ -23,7 +23,7 @@ The app has three **Read me pages** that anyone can open (even before signing in
 | **Limitations** | `/help/limitations` | The models used and where they run, and what the application cannot do |
 
 The pages are written in `frontend/src/content/` (`guide.md`, `limitations.md`, `samples.ts`); the photos are in `frontend/public/samples/`.
-The walkthrough video (`walkthrough.mp4`, about 450 MB) is **not in git**: it sits in a folder next to the server and is served at `/media/walkthrough.mp4`
+The walkthrough video (`walkthrough.mp4`, about 50 MB, 11 minutes, 1080p) is **not in git**: it sits in a folder next to the server and is served at `/media/walkthrough.mp4`
 (on the Mac set-up: `~/houseproject/run/media/walkthrough.mp4`; elsewhere set `MEDIA_DIR`; to change the video, replace that file).
 
 The shortest test: register, create a project, upload `01-gokarna-two-storey.jpg` from the sample photos, press **Find the parts for me** in step 3, add the
