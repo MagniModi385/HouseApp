@@ -161,7 +161,7 @@ describe('Outline step', () => {
       'Pillar or column',
       'Gate',
       'Railing',
-      'Roof edge',
+      'Roof',
       'Parapet',
     ])
 

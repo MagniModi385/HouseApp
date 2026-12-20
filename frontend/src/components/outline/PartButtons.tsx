@@ -7,9 +7,9 @@ import { MoreOptions } from '../MoreOptions'
 /** The three parts nearly every house has: big buttons. */
 const MAIN = ['wall', 'window', 'door']
 /** The other parts the brief asks for: visible, but smaller. */
-const SECOND = ['balcony', 'pillar', 'gate', 'railing', 'roof_edge', 'parapet']
+const SECOND = ['balcony', 'pillar', 'gate', 'railing', 'roof', 'parapet']
 /** What is left folded away under "More parts". */
-const OTHER = LABELS.filter((l) => !MAIN.includes(l.id) && !SECOND.includes(l.id))
+const OTHER = LABELS.filter((l) => !MAIN.includes(l.id) && !SECOND.includes(l.id) && l.id !== 'roof_edge')
 
 /** The words on a button, where they are not the part's usual name. */
 const BUTTON_NAMES: Record<string, string> = { pillar: 'Pillar or column' }

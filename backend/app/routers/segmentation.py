@@ -72,7 +72,7 @@ FINDABLE = {
     "railing",
     "gate",
     "parapet",
-    "roof_edge",
+    "roof",
 }
 
 

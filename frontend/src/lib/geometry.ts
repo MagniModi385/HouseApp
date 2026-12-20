@@ -26,7 +26,9 @@ export const LABELS: LabelInfo[] = [
   { id: 'compound_wall', name: 'Compound wall', kind: 'polygon', color: '#475569', help: 'The boundary wall' },
   { id: 'pillar', name: 'Pillar', kind: 'polygon', color: '#9f1239', help: 'A column' },
   { id: 'railing', name: 'Railing', kind: 'polyline', color: '#0e7490', help: 'Click along the railing' },
-  { id: 'roof_edge', name: 'Roof edge', kind: 'polyline', color: '#b45309', help: 'Click along the edge' },
+  { id: 'roof', name: 'Roof', kind: 'polygon', color: '#b45309', help: 'The roof, outlined like a wall' },
+  // Older projects only: roof edges are no longer drawn, a roof is outlined instead.
+  { id: 'roof_edge', name: 'Roof edge', kind: 'polyline', color: '#92400e', help: 'Click along the edge' },
   { id: 'occluder', name: 'Tree, car or pole in front', kind: 'polygon', color: '#dc2626', help: 'Hides the wall; kept in front of the new colours' },
 ]
 
@@ -39,6 +41,7 @@ export const PLURAL_NAMES: Record<string, string> = {
   balcony: 'Balconies',
   pillar: 'Pillars',
   railing: 'Railings',
+  roof: 'Roofs',
   roof_edge: 'Roof edges',
   parapet: 'Parapets',
 }

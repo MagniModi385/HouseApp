@@ -321,6 +321,7 @@ function EditorBody({
     pillars: countOf('pillar'),
     gates: countOf('gate'),
     railings: countOf('railing'),
+    roofs: countOf('roof'),
     roofEdges: countOf('roof_edge'),
     parapets: countOf('parapet'),
   }

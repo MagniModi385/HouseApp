@@ -178,7 +178,7 @@ def test_the_number_of_storeys_changes_the_fire_warning(client, scene):
 
 def test_every_outlined_type_of_part_has_something_to_recommend(client, scene):
     for label in (
-        "wall", "custom_zone", "parapet", "compound_wall", "pillar", "balcony", "roof_edge",
+        "wall", "custom_zone", "parapet", "compound_wall", "pillar", "balcony", "roof_edge", "roof",
         "railing", "gate", "door",
     ):  # fmt: skip
         materials = _ranked(client, scene, label)["materials"]
@@ -195,14 +195,14 @@ def test_a_part_the_catalogue_has_nothing_for_says_so(client, scene):
 def test_the_part_must_be_named_and_known(client, scene):
     missing = client.get(f"{URL}/{scene.project}/guidance/materials", headers=scene.headers)
     assert missing.status_code == 422
-    for bad in ("roof", "occluder", "WALL", "", "x" * 40):
+    for bad in ("sky", "occluder", "WALL", "", "x" * 40):
         response = client.get(
             f"{URL}/{scene.project}/guidance/materials",
             params={"label": bad},
             headers=scene.headers,
         )
         assert response.status_code == 422, bad
-    unknown = _ranked(client, scene, "roof", expect=422)
+    unknown = _ranked(client, scene, "sky", expect=422)
     assert unknown["error_code"] == "LABEL_INVALID" and "wall" in unknown["message"]
 
 

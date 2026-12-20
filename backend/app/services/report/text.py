@@ -18,6 +18,7 @@ LABEL_NAMES = {
     "pillar": "Pillar",
     "railing": "Railing",
     "roof_edge": "Roof edge",
+    "roof": "Roof",
     "occluder": "Tree, car or pole in front",
 }
 SIDE_NAMES = {"front": "Front", "left": "Left side", "right": "Right side", "rear": "Back"}

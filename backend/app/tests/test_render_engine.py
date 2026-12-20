@@ -133,6 +133,39 @@ def test_openings_are_left_alone_and_trees_stay_in_front():
     assert not np.array_equal(out[60:90, 60:140], img[60:90, 60:140])  # the wall is
 
 
+def test_anything_outlined_inside_a_wall_with_no_material_is_left_out_of_its_paint():
+    img = photo()
+    balcony = rect(200, 150, 300, 260)
+    roof = rect(350, 60, 560, 130)
+    scene = Scene(
+        {"p1": plane_for(FRONT)},
+        [
+            region("w", "wall", WALL, PAINT),
+            region("b", "balcony", balcony, None),  # outlined, "no material"
+            region("r", "roof", roof, None),
+        ],
+    )
+    out = render_scene(img, scene).image
+    bi = (slice(160, 250), slice(210, 290))
+    ri = (slice(70, 120), slice(360, 550))
+    assert np.array_equal(out[bi], img[bi])
+    assert np.array_equal(out[ri], img[ri])
+    assert not np.array_equal(out[300:400, 60:140], img[300:400, 60:140])  # the wall itself is painted
+
+
+def test_a_roof_with_a_material_is_painted_on_top_of_the_wall():
+    img = photo()
+    roof = rect(60, 60, 580, 130)
+    green = tx.SurfaceSpec("flat", (40, 150, 60))
+    scene = Scene(
+        {"p1": plane_for(FRONT)},
+        [region("w", "wall", WALL, PAINT), region("r", "roof", roof, green)],
+    )
+    out = render_scene(img, scene).image
+    only_wall = render_scene(img, Scene({"p1": plane_for(FRONT)}, [region("w", "wall", WALL, PAINT)])).image
+    assert not np.array_equal(out[80:110, 100:500], only_wall[80:110, 100:500])
+
+
 def test_a_part_with_no_material_is_not_touched_and_a_missing_scale_is_reported():
     img = photo()
     plane = plane_for(FRONT)

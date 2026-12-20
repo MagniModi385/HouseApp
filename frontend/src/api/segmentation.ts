@@ -29,7 +29,7 @@ export const segmentPart = (imageId: string, points: Click[], box: [number, numb
     ...jsonBody({ points, box }),
   })
 
-export type FoundLabel = 'wall' | 'window' | 'door' | 'balcony' | 'pillar' | 'railing' | 'gate' | 'parapet' | 'roof_edge'
+export type FoundLabel = 'wall' | 'window' | 'door' | 'balcony' | 'pillar' | 'railing' | 'gate' | 'parapet' | 'roof' | 'roof_edge'
 
 export interface FoundPart {
   label: FoundLabel

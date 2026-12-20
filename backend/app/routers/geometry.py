@@ -146,7 +146,9 @@ def put_planes(body: PlanesPut, image: OwnedImage, db: DbSession) -> PlanesRespo
     current = _planes(db, image.id)
     for region in _regions(db, image.id):
         if region.plane_id is None:
-            region.plane_id = geo.assign_plane(region.geometry_type, region.points, current)
+            region.plane_id = geo.assign_plane(
+                region.geometry_type, region.points, current, region.label
+            )
     db.commit()
     return _planes_response(db, project, image.id)
 
@@ -200,7 +202,7 @@ def put_regions(body: RegionsPut, image: OwnedImage, db: DbSession) -> RegionsRe
         if item.plane_id and item.plane_id not in plane_ids:
             db.rollback()
             raise AppError(404, "PLANE_NOT_FOUND", "That wall does not exist")
-        plane_id = item.plane_id or geo.assign_plane(geometry_type, points, planes)
+        plane_id = item.plane_id or geo.assign_plane(geometry_type, points, planes, item.label)
 
         if region is None:
             region = Region(id=item.id or uuid.uuid4(), image_id=image.id, source=item.source)

@@ -109,6 +109,7 @@ const SURFACE_ROWS: { id: string; title: string }[] = [
   { id: 'gate', title: 'Gates' },
   { id: 'balcony', title: 'Balconies' },
   { id: 'pillar', title: 'Pillars' },
+  { id: 'roof', title: 'Roofs' },
 ]
 /** Parts that are a line times a height. */
 const LINE_ROWS: { id: string; title: string }[] = [
@@ -122,6 +123,7 @@ const MEANINGS: Record<string, string> = {
   balcony: 'A balcony is its front face, plus the underside when you gave its depth.',
   pillar: 'A pillar is its height times its width times the faces you can paint.',
   railing: 'A railing is its length times its height.',
+  roof: 'A roof is its outline measured like a wall, so a sloping roof is really a little bigger.',
   roof_edge: 'A roof edge is its length times the height of the board along it.',
   parapet: 'A parapet counts both sides only when you ticked "Count both sides".',
 }

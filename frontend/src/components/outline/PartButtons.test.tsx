@@ -27,7 +27,7 @@ describe('Part buttons', () => {
       'Pillar or column',
       'Gate',
       'Railing',
-      'Roof edge',
+      'Roof',
       'Parapet',
     ])
     // the second row is not inside a folded-away group
@@ -63,7 +63,7 @@ describe('Part buttons', () => {
     ['Pillar or column', 'pillar'],
     ['Gate', 'gate'],
     ['Railing', 'railing'],
-    ['Roof edge', 'roof_edge'],
+    ['Roof', 'roof'],
     ['Parapet', 'parapet'],
     ['Part of a wall', 'custom_zone'],
     ['Compound wall', 'compound_wall'],
@@ -75,8 +75,8 @@ describe('Part buttons', () => {
   })
 
   it('shows which button is pressed, and only that one', () => {
-    setup({ label: 'roof_edge', armed: true })
-    expect(screen.getByRole('button', { name: 'Roof edge' })).toHaveAttribute('aria-pressed', 'true')
+    setup({ label: 'roof', armed: true })
+    expect(screen.getByRole('button', { name: 'Roof' })).toHaveAttribute('aria-pressed', 'true')
     for (const name of ['Wall', 'Balcony', 'Pillar or column', 'Gate', 'Railing', 'Parapet', 'Compound wall']) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false')
     }

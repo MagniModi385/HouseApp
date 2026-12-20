@@ -16,6 +16,7 @@ Label = Literal[
     "pillar",
     "railing",
     "roof_edge",
+    "roof",
     "occluder",
 ]
 

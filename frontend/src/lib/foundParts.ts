@@ -6,7 +6,7 @@ import { distance, labelInfo, minPoints, type Point } from './geometry'
 export const DUPLICATE_IOU = 0.5
 
 export interface PartGroup {
-  id: 'wall' | 'window' | 'door' | 'gate' | 'balcony' | 'pillar' | 'railing' | 'roof_edge' | 'parapet' | 'other'
+  id: 'wall' | 'window' | 'door' | 'gate' | 'balcony' | 'pillar' | 'railing' | 'roof' | 'roof_edge' | 'parapet' | 'other'
   /** The heading, with the count when there is more than one ("Windows (3)"). */
   title: string
   /** Positions in the list of found parts. */
@@ -19,6 +19,7 @@ const EXTRA_GROUPS = [
   { id: 'balcony', title: 'Balconies' },
   { id: 'pillar', title: 'Pillars and columns' },
   { id: 'railing', title: 'Railings' },
+  { id: 'roof', title: 'Roofs' },
   { id: 'roof_edge', title: 'Roof edges' },
   { id: 'parapet', title: 'Parapets' },
 ] as const

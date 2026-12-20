@@ -47,7 +47,12 @@ def heavy_threshold_kg_m2() -> float:
 
 def seed_materials(db: Session) -> int:
     """Add catalogue entries that are missing. Existing rows, and any edits to them, stay."""
-    have = set(db.execute(select(Material.slug)).scalars())
+    existing = list(db.execute(select(Material)).scalars())
+    have = {m.slug for m in existing}
+    for m in existing:  # a roof takes the materials a roof edge does (added 2026-12-20)
+        labels = list(m.applicable_labels or [])
+        if "roof_edge" in labels and "roof" not in labels:
+            m.applicable_labels = [*labels, "roof"]
     added = 0
     for entry in load_seed()["materials"]:
         if entry["slug"] in have:

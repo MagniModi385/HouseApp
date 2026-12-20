@@ -50,7 +50,7 @@ OWL_MIN = {
     "parapet": 0.25,
     "roof": 0.20,
 }
-ROOF_EDGE_MAX = 2  # at most this many roofs give an edge line
+ROOF_MAX = 2  # at most this many roofs are suggested
 ROOF_EDGE_STEP = 24  # px between the points of the line before it is simplified
 DINO_CLASSES = ("window", "door")
 DINO_MIN = 0.20
@@ -63,14 +63,14 @@ MAX_PER_LABEL = {
     "railing": 6,
     "gate": 4,
     "parapet": 4,
-    "roof": ROOF_EDGE_MAX,
+    "roof": ROOF_MAX,
 }
 MIN_AREA = 0.0003  # share of the picture: smaller boxes are specks
 MAX_AREA = 0.35  # larger ones are not a window or a door
 MAX_AREA_OF = {"roof": 0.85}  # a roof can fill most of the picture
 WALL_MIN_AREA = 0.03
 WALL_NOTE = "It includes the roof. Drag the top edge down to the eaves."
-ROOF_EDGE_NOTE = "The lower edge of the roof. Drag the dots onto the eaves."
+ROOF_NOTE = "Check that the outline follows the roof, and drag the dots onto its edges."
 
 
 @dataclass
@@ -223,14 +223,7 @@ class FakeFinder:
             Part("balcony", 0.3, "check", rect(0.3, 0.2, 0.7, 0.3)),
             Part("gate", 0.3, "check", rect(0.05, 0.6, 0.15, 0.85)),
             Part("parapet", 0.3, "check", rect(0.1, 0.15, 0.9, 0.2)),
-            Part(
-                "roof_edge",
-                0.3,
-                "check",
-                [[0.1 * w, 0.2 * h], [0.5 * w, 0.18 * h], [0.9 * w, 0.2 * h]],
-                ROOF_EDGE_NOTE,
-                "polyline",
-            ),
+            Part("roof", 0.3, "check", rect(0.05, 0.05, 0.95, 0.2), ROOF_NOTE),
         ]
 
 
@@ -350,10 +343,7 @@ class PartFinder:
                 for b, r in zip(boxes, results, strict=True):
                     shape = polygon_or_box(b.box, r.polygons, r.score)
                     if b.label == "roof":
-                        # a roof is not outlined itself: its lower edge (the eaves) is the part
-                        line = edge_line(shape, image.size, "bottom") if r.polygons and r.score >= 0.6 else None
-                        if line:
-                            parts.append(Part("roof_edge", round(b.score, 3), "check", line, ROOF_EDGE_NOTE, "polyline"))
+                        parts.append(Part("roof", round(b.score, 3), "check", shape, ROOF_NOTE))
                     elif b.label == "railing":
                         line = edge_line(shape, image.size, "top") if r.polygons and r.score >= 0.6 else None
                         if line:
@@ -362,7 +352,7 @@ class PartFinder:
                             parts.append(Part("railing", round(b.score, 3), "check", shape))
                     else:
                         parts.append(Part(b.label, round(b.score, 3), confidence(b), shape))
-            order = {"wall": 0, "door": 1, "window": 2, "gate": 3, "balcony": 4, "pillar": 5, "railing": 6, "roof_edge": 7}
+            order = {"wall": 0, "door": 1, "window": 2, "gate": 3, "balcony": 4, "pillar": 5, "railing": 6, "roof": 7}
             parts.sort(key=lambda p: (order.get(p.label, 3), -p.score))
             logger.info("found %d parts in %.1fs", len(parts), time.monotonic() - started)
             return parts

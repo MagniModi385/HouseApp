@@ -13,7 +13,7 @@ from app.services.variant_quantities import HEAVY_LABELS
 
 pytestmark = pytest.mark.nodb
 
-WALL_LIKE = ["wall", "custom_zone", "parapet", "compound_wall", "pillar", "balcony", "roof_edge"]
+WALL_LIKE = ["wall", "custom_zone", "parapet", "compound_wall", "pillar", "balcony", "roof_edge", "roof"]
 REAL_CLIMATES = [c for c in g.CLIMATES if c != "none"]
 
 

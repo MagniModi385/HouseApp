@@ -154,10 +154,10 @@ def test_a_shape_too_narrow_for_a_line_gives_none():
     assert edge_line([[10, 10], [30, 10], [30, 50], [10, 50]], (200, 200), "bottom") is None
 
 
-def test_the_stand_in_finder_returns_gates_parapets_and_an_open_roof_edge_line(client):
+def test_the_stand_in_finder_returns_gates_parapets_and_a_closed_roof_outline(client):
     body = find(client).json()
     kinds = {p["label"]: p["geometry_type"] for p in body["parts"]}
     assert kinds["gate"] == "polygon" and kinds["parapet"] == "polygon"
-    assert kinds["roof_edge"] == "polyline"
-    edge = next(p for p in body["parts"] if p["label"] == "roof_edge")
-    assert len(edge["polygon"]) >= 2 and "eaves" in edge["note"]
+    assert kinds["roof"] == "polygon" and "roof_edge" not in kinds
+    roof = next(p for p in body["parts"] if p["label"] == "roof")
+    assert len(roof["polygon"]) >= 3 and "roof" in roof["note"]

@@ -267,6 +267,14 @@ def test_a_roof_edge_uses_the_fascia_height():
     assert edge.area_m2 == pytest.approx(8.0 * 0.3, rel=0.005)
 
 
+def test_a_roof_above_the_wall_is_measured_on_the_walls_scale():
+    corners, geometry = plane(GENTLE, "A")
+    above = project([(0, -2), (8, -2), (8, -0.5), (0, -0.5)], GENTLE)  # wholly above the wall frame
+    roof = m.measure_region("roof", "polygon", above, {}, geometry)
+    assert roof.measured
+    assert roof.area_m2 == pytest.approx(8.0 * 1.5, rel=0.01)
+
+
 def test_a_polyline_follows_its_bends():
     corners, geometry = plane(GENTLE, "A")
     bent = project([(0, 1), (3, 1), (3, 5)], GENTLE)  # 3 m across then 4 m down

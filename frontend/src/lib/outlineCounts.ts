@@ -7,6 +7,7 @@ export interface OutlineCounts {
   pillars?: number
   gates?: number
   railings?: number
+  roofs?: number
   roofEdges?: number
   parapets?: number
 }
@@ -18,6 +19,7 @@ export function countsLine(counts: OutlineCounts): string {
     ['Pillars', counts.pillars],
     ['Gates', counts.gates],
     ['Railings', counts.railings],
+    ['Roofs', counts.roofs],
     ['Roof edges', counts.roofEdges],
     ['Parapets', counts.parapets],
   ]

@@ -31,6 +31,7 @@ EDGE_TOLERANCE = 0.01  # a corner may sit this share of the image size outside t
 POLYGON_LABELS = (
     "wall",
     "custom_zone",
+    "roof",
     "window",
     "door",
     "gate",
@@ -43,7 +44,7 @@ POLYGON_LABELS = (
 POLYLINE_LABELS = ("railing", "roof_edge")
 ALL_LABELS = POLYGON_LABELS + POLYLINE_LABELS
 OPENING_LABELS = ("window", "door", "gate")
-SURFACE_LABELS = ("wall", "custom_zone", "parapet", "compound_wall")
+SURFACE_LABELS = ("wall", "custom_zone", "parapet", "compound_wall", "roof")
 
 
 class GeometryError(ValueError):
@@ -247,12 +248,15 @@ class PlaneGeometry:
         return cls(h, w, rh, calibration)
 
 
-def straighten_polygon(points, plane: PlaneGeometry):
-    """The outline in straightened space, repaired if it crosses itself, clipped to the wall."""
+def straighten_polygon(points, plane: PlaneGeometry, clip: bool = True):
+    """The outline in straightened space, repaired if it crosses itself, clipped to the wall.
+
+    A roof lies above its wall, so it is measured on the wall's scale without clipping."""
     pts = apply_homography(plane.h, points)
     geom = make_valid(Polygon(pts))
-    clipped = geom.intersection(box(0.0, 0.0, plane.rect_w, plane.rect_h))
-    return clipped
+    if not clip:
+        return geom
+    return geom.intersection(box(0.0, 0.0, plane.rect_w, plane.rect_h))
 
 
 def repair_polygon(points) -> list[tuple[float, float]]:
@@ -347,7 +351,7 @@ def measure_region(
         result.area_high_m2 = result.area_m2 * (1 + band)
         return result
 
-    geom = straighten_polygon(points, plane)
+    geom = straighten_polygon(points, plane, clip=label != "roof")
     if geom.is_empty:
         result.note = "OUTSIDE_PLANE"
         return result

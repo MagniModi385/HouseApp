@@ -159,15 +159,15 @@ def test_someone_elses_photo_is_not_found_and_a_sign_in_is_needed(client, regist
     assert client.post(f"/api/v1/images/{image}/find-parts").status_code == 401
 
 
-def test_gates_parapets_and_roof_edge_lines_come_through_and_lines_stay_open(client, register):
+def test_gates_parapets_and_roofs_come_through_and_lines_stay_open(client, register):
     me = register()
     _, image = _photo(client, me)  # 1200 x 900
     line = [[-40.0, 300.0], [400.0, 280.0], [800.0, 290.0], [1300.0, 300.0]]
     parts = [
         part("gate", DOOR, "check"),
         part("parapet", WINDOW, "check"),
-        part("roof_edge", line, "check", "The lower edge of the roof.", geometry="polyline"),
-        part("railing", [[100.0, 700.0], [500.0, 690.0]], "check", geometry="polyline"),
+        part("roof", WINDOW, "check", "Check the roof outline."),
+        part("railing", line, "check", geometry="polyline"),
         part("railing", WINDOW, "check"),  # an older answer: a closed shape for a railing
     ]
     _use(client, FakeFinderService(parts=parts))
@@ -176,11 +176,11 @@ def test_gates_parapets_and_roof_edge_lines_come_through_and_lines_stay_open(cli
     assert kinds == [
         ("gate", "polygon"),
         ("parapet", "polygon"),
-        ("roof_edge", "polyline"),
+        ("roof", "polygon"),
         ("railing", "polyline"),
         ("railing", "polygon"),
     ]
-    edge = body["parts"][2]
-    assert edge["note"] == "The lower edge of the roof."
+    assert body["parts"][2]["note"] == "Check the roof outline."
+    edge = body["parts"][3]
     assert len(edge["points"]) == 4  # an open line keeps its points
     assert all(0 <= x <= 1200 and 0 <= y <= 900 for x, y in edge["points"])  # inside the photo

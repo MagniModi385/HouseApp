@@ -72,7 +72,8 @@
     "compound_wall",
     "pillar",
     "balcony",
-    "roof_edge"
+    "roof_edge",
+    "roof"
    ],
    "default_coats": 2,
    "wastage_pct": 10,
@@ -158,7 +159,8 @@
     "compound_wall",
     "pillar",
     "balcony",
-    "roof_edge"
+    "roof_edge",
+    "roof"
    ],
    "default_coats": 2,
    "wastage_pct": 10,
@@ -579,7 +581,8 @@
     "pillar",
     "parapet",
     "balcony",
-    "roof_edge"
+    "roof_edge",
+    "roof"
    ],
    "default_coats": 1,
    "wastage_pct": 15,
@@ -614,7 +617,8 @@
     "custom_zone",
     "pillar",
     "parapet",
-    "roof_edge"
+    "roof_edge",
+    "roof"
    ],
    "default_coats": 1,
    "wastage_pct": 12,

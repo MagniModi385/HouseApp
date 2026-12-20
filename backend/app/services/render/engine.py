@@ -35,11 +35,12 @@ LIGHT_STRENGTH = 0.7
 PAINT_FINE_SHARE = 0.65
 PAINT_MIN_RATIO = 0.18  # the darkest shade a painted wall can have, relative to its lit colour
 PAINT_MAX_RATIO = 1.3  # highlights on mouldings may be brighter than the flat wall
-SURFACE_LABELS = ("wall", "custom_zone", "parapet", "compound_wall")
+SURFACE_LABELS = ("wall", "custom_zone", "parapet", "compound_wall", "roof")
 OPENING_LABELS = ("window", "door", "gate")
+WALL_LABELS = ("wall", "compound_wall")
 # Painted first to last: a zone sits on its wall, small parts on top of both.
 LABEL_RANK = {
-    "wall": 0, "compound_wall": 0, "custom_zone": 1, "parapet": 1, "balcony": 2,
+    "wall": 0, "compound_wall": 0, "custom_zone": 1, "parapet": 1, "roof": 1, "balcony": 2,
     "pillar": 2, "roof_edge": 3, "door": 4, "gate": 4, "window": 4, "railing": 5,
 }  # fmt: skip
 
@@ -355,9 +356,18 @@ def render_scene(
 
     openings_by_plane: dict[str | None, np.ndarray] = {}
     occluder = np.zeros((h, w), np.float32)
+    # Anything else outlined inside a wall is left out of the wall's paint: a balcony or roof set
+    # to "no material" stays as photographed, and one with a material is painted on top by itself.
+    other_parts = np.zeros((h, w), np.float32)
     for r in scene.regions:
         if r.label == "occluder" and r.geometry_type == "polygon":
             occluder = np.maximum(occluder, _fill(r.points, (h, w)))
+        elif (
+            r.geometry_type == "polygon"
+            and r.label not in WALL_LABELS
+            and r.label not in OPENING_LABELS
+        ):
+            other_parts = np.maximum(other_parts, _fill(r.points, (h, w)))
         elif r.label in OPENING_LABELS and r.treat_as_opening and r.geometry_type == "polygon":
             cur = openings_by_plane.get(r.plane_id)
             fill = _fill(r.points, (h, w))
@@ -384,6 +394,8 @@ def render_scene(
             openings = openings_by_plane.get(region.plane_id)
             if openings is not None:
                 mask = np.clip(mask - openings, 0, 1)
+            if region.label in WALL_LABELS and other_parts.any():
+                mask = np.clip(mask - other_parts, 0, 1)
         tex, height = cache.get(plane, region.spec)
         _paint_region(
             out, lab_orig, mask, tex, height, region.spec, light_v, cast, rng, diag,

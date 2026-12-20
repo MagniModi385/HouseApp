@@ -40,8 +40,12 @@ def clean_outline(geometry_type: str, points, image_w: float, image_h: float) ->
     return pts
 
 
-def assign_plane(geometry_type: str, points, planes: list[Plane]) -> uuid.UUID | None:
-    """The wall an outline sits on: the one it overlaps most (plan P5.3)."""
+def assign_plane(
+    geometry_type: str, points, planes: list[Plane], label: str | None = None
+) -> uuid.UUID | None:
+    """The wall an outline sits on: the one it overlaps most (plan P5.3).
+
+    A roof sits above its wall and often overlaps none, so it joins the nearest wall."""
     best, best_amount = None, 0.0
     for plane in planes:
         quad = Polygon(plane.corners)
@@ -54,6 +58,11 @@ def assign_plane(geometry_type: str, points, planes: list[Plane]) -> uuid.UUID |
             amount = shape.intersection(quad).area
         if amount > best_amount:
             best, best_amount = plane.id, amount
+    if best is None and label == "roof" and geometry_type == "polygon":
+        shape = m.make_valid(Polygon(points))
+        near = [(shape.distance(Polygon(p.corners)), p.id) for p in planes if Polygon(p.corners).is_valid]
+        if near:
+            best = min(near, key=lambda t: t[0])[1]
     return best
 
 
